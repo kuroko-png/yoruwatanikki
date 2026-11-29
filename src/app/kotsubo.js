@@ -871,7 +871,10 @@ export function kotsuboAct(a, v) {
     if (!ui.confirmReset) { ui.confirmReset = true; return true; }
     ui.confirmReset = false; fight = null;
     if (k.rankJoin && !H.devHost) H.postOnline({ type: 'kotsubo2_leave', keepRenda: true }).catch(() => {});  // マークのランキングからは抜ける（最初からの数字で参加し直せる）。連打王の回数は残す
-    delete H.prefs().kotsubo; H.toast('小壺のデータを最初からにしました'); return true;
+    // ランキングへの参加・今シーズンの連打の回数・順位の表示・ランキングの番号は残す（最初からにしても連打王から外れないように。マークは最初からの数字で送り直す）
+    const keep = {}; ['rankJoin', 'renda', 'rendaMe', 'rankMe'].forEach(x => { if (k[x] !== undefined) keep[x] = k[x]; });
+    delete H.prefs().kotsubo; Object.assign(st(), keep); rankSentAt = Date.now(); H.save();  // 抜ける知らせが先に届くように、次に送るのは少しあとにする
+    H.toast('小壺のデータを最初からにしました'); return true;
   }
   return false;
 }
