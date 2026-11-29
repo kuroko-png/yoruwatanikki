@@ -1574,3 +1574,155 @@ i.ico { display: inline-block; background-position: center; background-size: con
 .k-nb-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 2px 0 4px; }
 .k-board-info { margin: 2px 0 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255,255,255,.04); }
 .k-taps { text-align: center; font-size: 11px; color: var(--dim); font-variant-numeric: tabular-nums; margin-top: -2px; }
+/* 知識タブの図鑑（遺物辞典・アイテム・武器・魔術・祈祷） */
+.dex-search { display: flex; align-items: center; gap: 10px; }
+.dex-search input { flex: 1; min-width: 0; }
+.dex-hint { margin: 0; }
+.dex-row .enemy-head b { font-size: 14px; }
+.dex-badge { flex: none; font-size: 11px; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--dim); white-space: nowrap; }
+.dex-badge.ok { color: #8fd6a8; border-color: rgba(79,174,116,.6); }
+.dex-badge.ng { color: #ff8a7a; border-color: rgba(214,90,74,.6); }
+.dex-badge.r-UC, .dex-badge.r-U { color: #7fb0ff; border-color: rgba(79,139,224,.6); }
+.dex-badge.r-R { color: #c9b8ff; border-color: rgba(143,123,232,.6); }
+.dex-badge.r-L { color: #f2c46b; border-color: rgba(217,164,64,.6); }
+.dex-body { padding: 2px 12px 12px; display: grid; gap: 6px; font-size: 13px; }
+.dex-kv { display: flex; gap: 10px; align-items: baseline; }
+.dex-kv span { flex: none; width: 6.5em; color: var(--dim); font-size: 12px; }
+.dex-kv b { font-weight: 600; word-break: break-word; min-width: 0; }
+.dex-ok { color: #8fd6a8; } .dex-ng { color: #ff8a7a; }
+.dex-notes { margin: 0; padding-left: 1.2em; display: grid; gap: 3px; line-height: 1.5; }
+.dex-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.dex-tags span { font-size: 11px; padding: 1px 6px; border-radius: 6px; background: rgba(255,255,255,.06); color: var(--dim); }
+.dex-info { width: 26px; height: 26px; border-color: var(--line-strong); color: var(--accent); }
+/* 出典・権利表記（知識タブの一覧の下・データ管理の下） */
+.know-src, .menu-credit { margin: 4px 0 0; text-align: center; font-size: 11px; line-height: 1.6; color: var(--dim); }
+.menu-credit { margin-top: 10px; }
+.know-src a, .menu-credit a, .dex-hint a { color: var(--accent); }
+/* 図鑑の分類ボタン（ビルドの夜渡りボタンと同じ形）・分類の中の小見出し */
+.dex-ico { width: 26px; height: 26px; fill: var(--accent); }
+.char-sq[aria-pressed="true"] .dex-ico { fill: var(--accent-ink); }
+.dex-grid .char-sq span { font-size: 10px; }
+.dex-chars { margin-top: 2px; }
+.dex-sub { display: grid; gap: 6px; }
+.dex-sub + .dex-sub { margin-top: 10px; }
+.dex-sub-h { margin: 0; font-size: 12px; font-weight: 700; color: var(--dim); display: flex; gap: 6px; align-items: baseline; }
+.dex-sub-h small { font-weight: 400; }
+.dex-grid .char-sq span { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.15; text-align: center; word-break: keep-all; overflow-wrap: anywhere; }
+.dex-grid .char-sq { gap: 1px; }
+.know-src p { margin: 0; }
+.know-src .link-btn { font-size: inherit; padding: 0 2px; }
+.dex-text { margin: 0; line-height: 1.6; }
+.dex-lords { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.dex-lord { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.dex-lord .ico { width: 18px; height: 18px; margin: 0; top: 0; }
+.dex-kv b:empty { display: none; }
+/* 図鑑・効果辞典の上のボタン（図鑑は5つで1行・効果辞典は2つ） */
+.dex-pick.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.dex-pick.n2 .char-sq { aspect-ratio: auto; grid-auto-flow: column; justify-content: center; gap: 8px; padding: 12px 8px; }
+.dex-pick.n2 .char-sq span { font-size: 13px; font-weight: 700; }
+.dex-pick .char-sq span { font-weight: 700; }
+.dex-pick { padding-bottom: 12px; margin-bottom: 2px; border-bottom: 1px solid var(--line-strong); }
+/* 武器図鑑の一覧表（名前・レア・能力補正・火力・致命）。行を押すと詳しい中身が下に開く */
+.dex-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12px; background: rgba(255,255,255,.03); border: 1px solid var(--line-strong); border-radius: 10px; overflow: hidden; }
+.dex-table th, .dex-table td { padding: 7px 2px; text-align: center; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.dex-table th { font-size: 10.5px; color: var(--dim); font-weight: 700; background: rgba(255,255,255,.04); }
+.dex-table .nm { text-align: left; padding-left: 8px; width: 34%; word-break: break-word; line-height: 1.3; }
+.dex-table td.nm { font-weight: 600; }
+.dex-table tbody tr[data-act] { cursor: pointer; }
+.dex-table tbody tr.open td { background: rgba(232,196,106,.10); }
+.dex-table tr.dex-detail td { text-align: left; padding: 0; background: rgba(0,0,0,.15); }
+.dex-table tr.dex-detail .dex-body { padding: 10px 10px 12px; }
+.dex-rare { display: inline-block; min-width: 1.6em; padding: 1px 3px; border-radius: 5px; font-size: 10.5px; font-weight: 800; border: 1px solid var(--line-strong); color: var(--dim); }
+.dex-rare.r-UC, .dex-rare.r-U { color: #7fb0ff; border-color: rgba(79,139,224,.6); }
+.dex-rare.r-R { color: #c9b8ff; border-color: rgba(143,123,232,.6); }
+.dex-rare.r-L { color: #f2c46b; border-color: rgba(217,164,64,.6); }
+.dex-table th { white-space: nowrap; letter-spacing: -.04em; }
+@media (max-width: 359px) { .dex-table { font-size: 11px; } .dex-table th { font-size: 9.5px; } .dex-table .nm { width: 31%; } .dex-rare { min-width: 1.3em; padding: 1px 2px; } }
+/* 武器の表：補正の列は細く・名前を広く。火力の下に属性の帯（物理・魔力・炎・雷・聖）。レジェンド武器の加護 */
+.dex-table .nm { width: auto; }
+.dex-table .rr { width: 2.4em; }
+.dex-table .st { width: 1.45em; padding-left: 0; padding-right: 0; }
+.dex-table .atk { width: 2.9em; }
+.dex-table th:last-child { width: 2.5em; }
+.dex-atkbar { display: flex; height: 3px; margin: 2px auto 0; width: 2.2em; border-radius: 2px; overflow: hidden; background: rgba(255,255,255,.08); }
+.dex-atkbar i { display: block; height: 100%; }
+.dex-atkbar .phy { background: #b9bcc8; } .dex-atkbar .mag { background: #6fa3ff; } .dex-atkbar .fir { background: #ff8a4a; } .dex-atkbar .lit { background: #ffe066; } .dex-atkbar .hol { background: #f3dfa0; }
+.dex-bless { border: 1px solid rgba(217,164,64,.55); border-radius: 8px; padding: 8px 10px; display: grid; gap: 4px; background: rgba(217,164,64,.08); }
+.dex-bless > b { color: #f2c46b; }
+.dex-atkbar { height: 4px; width: 2.6em; margin-top: 3px; }
+/* 武器の表（直し）：補正の列は少しゆとりを戻す・属性は色の数字（赤＝炎・黄＝雷・青＝魔力・橙＝聖） */
+.dex-table .st { width: 1.7em; }
+.dex-table .atk { width: 2.6em; }
+.dex-table .crit, .dex-table th:last-child { width: 2.4em; }
+.dex-atkbar { display: none; }
+.dex-el { display: block; font-weight: 700; line-height: 1.25; }
+.dex-el.mag { color: #6fa3ff; } .dex-el.fir { color: #ff6b5a; } .dex-el.lit { color: #ffe066; } .dex-el.hol { color: #ffa94d; }
+@media (max-width: 359px) { .dex-table .st { width: 1.5em; } .dex-table .atk { width: 2.4em; } .dex-table .crit, .dex-table th:last-child { width: 2.2em; } }
+/* 武器の表：状態異常の札（出血＝赤・冷気＝青・毒＝緑・腐敗＝ピンク・発狂＝黄・死＝黒・睡眠＝紫） */
+.dex-ail { display: inline-block; min-width: 1.9em; padding: 1px 2px; border-radius: 5px; font-size: 10.5px; font-weight: 800; line-height: 1.3; }
+.dex-ail.bld { background: #d64545; color: #fff; }
+.dex-ail.frs { background: #4f8be0; color: #fff; }
+.dex-ail.psn { background: #3fa45a; color: #fff; }
+.dex-ail.rot { background: #e57bb0; color: #2a0f1d; }
+.dex-ail.mad { background: #f2cc3d; color: #2a2200; }
+.dex-ail.dth { background: #111; color: #eee; box-shadow: inset 0 0 0 1px #888; }
+.dex-ail.slp { background: #9a7be8; color: #fff; }
+/* 図鑑の小見出し（武器種など）：押すとたためる */
+button.dex-sub-h { width: 100%; border: 0; background: transparent; padding: 4px 2px; cursor: pointer; font: inherit; font-size: 12px; font-weight: 700; color: var(--dim); text-align: left; }
+button.dex-sub-h .chev { margin-left: auto; transform: rotate(-135deg); margin-top: 4px; }
+.dex-sub.shut button.dex-sub-h .chev { transform: rotate(45deg); margin-top: -4px; }
+.dex-sub.shut + .dex-sub { margin-top: 2px; }
+/* 戦技の表 */
+.dex-table .dmg { width: 4.6em; word-break: break-all; line-height: 1.25; }
+.dex-table .drv { width: 3.2em; }
+.dex-drv { display: block; margin: 1px auto; width: fit-content; padding: 0 4px; border-radius: 5px; font-size: 10px; font-weight: 700; color: var(--accent); border: 1px solid rgba(232,196,106,.5); line-height: 1.4; }
+.dex-table .dmg { width: 3.6em; } .dex-table td.dmg small { font-size: 9px; color: var(--dim); margin-left: 1px; }
+/* 戦技の表：ゆとりを持たせる。派生はボタンの札（L2・R1・R2） */
+.dex-table.t-skill th, .dex-table.t-skill td { padding: 10px 4px; }
+.dex-table.t-skill .nm { padding-left: 10px; }
+.dex-table.t-skill .dmg { width: 4.4em; }
+.dex-table.t-skill .atk { width: 3.3em; }
+.dex-table.t-skill .drv { width: 5.6em; padding-right: 8px; }
+.dex-table.t-skill td { font-size: 12.5px; }
+.dex-drvs { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 3px; }
+.dex-drv { display: inline-block; margin: 0; }
+.dex-drv.l2 { color: #c9b8ff; border-color: rgba(143,123,232,.6); }
+.dex-drv.r1 { color: #7fb0ff; border-color: rgba(79,139,224,.6); }
+.dex-drv.r2 { color: #ff8a7a; border-color: rgba(214,90,74,.6); }
+.dex-drv.unk { color: var(--dim); border-color: var(--line-strong); }
+@media (max-width: 359px) { .dex-table.t-skill th, .dex-table.t-skill td { padding: 8px 2px; } .dex-table.t-skill .drv { width: 4.8em; } }
+.dex-table.t-skill .drv { width: 6.6em; } .dex-drvs { flex-wrap: nowrap; gap: 2px; } .dex-table.t-skill .dex-drv { padding: 0 3px; font-size: 10px; }
+@media (max-width: 359px) { .dex-table.t-skill .drv { width: 6em; } .dex-table.t-skill .dmg { width: 3.8em; } .dex-table.t-skill .atk { width: 2.9em; } }
+@media (max-width: 359px) { .dex-table.t-skill .drv { width: 6.9em; padding-right: 4px; } .dex-table.t-skill .dex-drv { padding: 0 2px; } }
+.dex-drv.hold { color: #8fd6a8; border-color: rgba(79,174,116,.6); }
+
+/* 地変のくわしい知識 */
+.dex-shift { display: grid; gap: 4px; margin-top: 4px; }
+.dex-shift-h { margin: 6px 0 0; font-size: 12px; font-weight: 800; color: var(--accent); }
+.dex-shift .dex-notes small { color: var(--dim); }
+.dex-shift.rd .dex-shift-h { color: #ff8a4a; }
+/* 壺渡り：画面ロック中は「もどる」の右に知らせる（html.k-locked のときだけ出る） */
+.k-backrow { display: flex; align-items: center; gap: 12px; }
+.k-lock-note { display: none; color: #f2cc3d; font-size: 13px; font-weight: 800; }
+html.k-locked .k-lock-note { display: inline; }
+/* 履歴：札の幅を統一（深度・通常の札と同じ幅に、地変の札もそろえる。3文字の地変は字を詰める） */
+.run .run-tags { width: 34px; justify-items: stretch; }
+.run .run-tags .deep-tag, .run .run-tags .shift-tag { text-align: center; padding-left: 0; padding-right: 0; }
+.run .deep-tag.normal { color: var(--dim); border-color: var(--line-strong); background: rgba(255,255,255,.04); }
+.run .shift-tag.long { font-size: 8.5px; letter-spacing: -.1em; }
+/* 統計：連勝を通常と深き夜に分けて2つ並べる */
+.tile.streak2 .st2 { display: flex; justify-content: center; gap: 12px; margin: 2px 0; }
+.tile.streak2 .st2 span { display: grid; justify-items: center; line-height: 1.1; }
+.tile.streak2 .st2 small { font-size: 10px; color: var(--dim); }
+.tile.streak2 .st2 b { font-size: 22px; font-weight: 800; }
+/* 履歴：ビルド名は少し小さく（詳しく開いたところの「ビルドを見る」でビルドを開く） */
+.run .who .bn { font-size: .9em; }
+
+/* 統計：連勝のマス（押すと浅き夜・深き夜を切り替え） */
+button.tile.streak-flip { font: inherit; color: inherit; text-align: inherit; cursor: pointer; width: 100%; }
+button.tile.streak-flip:active { transform: scale(.98); }
+.streak-kind { margin-left: 6px; font-size: 10px; font-weight: 800; padding: 1px 5px; border-radius: 5px; color: var(--dim); border: 1px solid var(--line-strong); vertical-align: 1px; }
+.streak-kind.deep { color: var(--deep); border-color: color-mix(in srgb, var(--deep) 55%, transparent); }
+.streak-sw { margin-left: 6px; color: var(--accent); }
+.news .news-tab { margin: 10px 0 2px; font-size: 13px; font-weight: 800; color: var(--accent); }
+.news .news-tab:first-of-type { margin-top: 4px; }

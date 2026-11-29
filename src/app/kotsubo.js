@@ -254,6 +254,10 @@ const madeAt = r => r.createdAt || r.updatedAt || 0;
 // 戦果ボーナスは、マークの代わりに🩸消えぬ爪痕でも受け取れる（記録 SCAR_PER_RUNS 戦ごとに1つ。古い記録から使い、余った記録は次に残る）
 // 1日（日本時間）に爪痕で受け取れるのは SCAR_PER_DAY 個まで（記録を手早く足して集められないように）。k.scarDay = { day, n }
 const SCAR_PER_RUNS = 2, SCAR_PER_DAY = 3;
+// ビルドへのリアクションの褒美：みんなのビルドにリアクションすると、1件につき毎秒の稼ぎの REACT_SEC 秒ぶん（1日 REACT_PER_DAY 件まで・同じビルドは1回だけ・自分のビルドは数えない）。
+// 数えるのは app.js（リアクションを送れたとき）で、prefs().reactBonus.pending に貯まる。戦果ボーナスと一緒にマークで受け取る（爪痕にはならない）
+export const REACT_SEC = 120, REACT_PER_DAY = 5;
+const reactPending = () => H.prefs().reactBonus?.pending || 0;
 const jstDay = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 const scarTodayOf = k => k.scarDay?.day === jstDay() ? k.scarDay.n || 0 : 0;
 // 消えぬ爪痕は、深き壺にたどり着いた人（または持っている人）にだけ見せる（たどり着いた人だけが知る、の決めごと）
@@ -264,7 +268,8 @@ function warSpoils(k) {
   const w = runs.filter(r => r.result === 'win').length, l = runs.length - w;
   const room = ITEM_MAX - (itemsOf(k).scar || 0), today = SCAR_PER_DAY - scarTodayOf(k);
   const scars = Math.max(0, Math.min(Math.floor(runs.length / SCAR_PER_RUNS), room, today));
-  return { w, l, runs, scars, room, today, gain: w * Math.max(100, prodOf(k) * 300) + l * Math.max(20, prodOf(k) * 60) };
+  const re = reactPending();
+  return { w, l, re, runs, scars, room, today, gain: w * Math.max(100, prodOf(k) * 300) + l * Math.max(20, prodOf(k) * 60) + re * Math.max(40, prodOf(k) * REACT_SEC) };
 }
 
 // ---------- 動き（叩く・時間がたつ・常夜の小壺・戦い） ----------
@@ -623,7 +628,7 @@ export function viewKotsubo() {
     return `<div class="k-item ${open ? 'open' : ''} ${n ? '' : 'none'}"><button class="k-item-main" data-act="kItemInfo" data-v="${id}" aria-expanded="${open}"><span class="k-ico">${icon}</span><b>${esc(name)}</b><i id="k-item-${id}">${n}<small>/${ITEM_MAX}</small></i></button></div>
       <div class="k-flavor" data-flv="${id}" ${open ? '' : 'hidden'}><span class="k-eff">${esc(desc)}</span>${esc(flavor).replace(/\n/g, '<br>')}</div>`; }).join('');
   return `<div class="stack-lg kotsubo">
-    <button class="ghost back-btn" data-act="kotsuboBack">‹ もどる</button>
+    <div class="k-backrow"><button class="ghost back-btn" data-act="kotsuboBack">‹ もどる</button><span class="k-lock-note" role="status">画面ロック中です！</span></div>
     <section class="card-sec k-top">
       <div class="k-mark"><span id="k-mark" class="${k.fullDigits ? 'full' : ''}">${markText(k)}</span><small>マーク</small><button class="k-info" data-act="kUnits" aria-label="数の単位の読み方" title="数の単位">!</button></div>
       <div class="hint k-rate" id="k-rate">${rateText(k)}</div>
@@ -636,7 +641,7 @@ export function viewKotsubo() {
       <button class="primary small-primary k-rush-go" id="k-rush-go" data-act="kRushGo" ${rushHeld && !countdown ? '' : 'hidden'}>🔥 常夜ラッシュを始める</button>
       <p class="hint k-hint">小壺を叩くとマークがたまる。ときどき出る🏺（常夜の小壺）は、すぐ叩くとボーナス</p>
     </section>
-    ${spoils.w + spoils.l ? `<div class="k-spoils"><span>⚔️ 戦果ボーナス：記録した勝利${spoils.w}・敗北${spoils.l}<small>${[seesScar(k) ? `どちらかで受け取れます（爪痕は記録${SCAR_PER_RUNS}戦ごとに1つ・1日${SCAR_PER_DAY}つまで。余った記録は次に残ります）` : '', essNote(k, spoils.runs.length)].filter(Boolean).join('<br>')}</small></span>
+    ${spoils.w + spoils.l + spoils.re ? `<div class="k-spoils"><span>⚔️ 戦果ボーナス：${[spoils.w + spoils.l ? `記録した勝利${spoils.w}・敗北${spoils.l}` : '', spoils.re ? `ビルドへのリアクション${spoils.re}` : ''].filter(Boolean).join('・')}<small>${[seesScar(k) ? `どちらかで受け取れます（爪痕は記録${SCAR_PER_RUNS}戦ごとに1つ・1日${SCAR_PER_DAY}つまで。余った記録は次に残ります）` : '', essNote(k, spoils.runs.length)].filter(Boolean).join('<br>')}</small></span>
       <div class="k-spoils-btns"><button class="primary small-primary" data-act="kClaim">${fmtM(spoils.gain)} マーク</button>${seesScar(k) ? `<button class="ghost small-primary" data-act="kClaimScar" ${spoils.scars ? '' : 'disabled'}>${spoils.scars ? `🩸消えぬ爪痕 ×${spoils.scars}` : !spoils.room ? '🩸爪痕（持ちきれない）' : spoils.today <= 0 ? '🩸爪痕（今日はここまで）' : `🩸爪痕（あと${SCAR_PER_RUNS - spoils.runs.length % SCAR_PER_RUNS}戦）`}</button>` : ''}</div></div>` : ''}
     <section class="card-sec">${bossCard}<p class="hint k-scar" id="k-scar" ${scarText(k) ? '' : 'hidden'}>${scarText(k)}</p></section>
     <section class="card-sec k-items"><div class="sec-head"><h2>アイテム</h2></div><div class="k-item-list">${itemRows}</div></section>
@@ -858,7 +863,7 @@ export function kotsuboAct(a, v) {
     if (k.depth > SCAR_KEEP_DEPTH) { itemsOf(k).scar = 0; itemsOf(k).rush = 0; }  // 消えぬ爪痕・常夜の香は深度3までしか持ち越せない（深度4・5へ潜るときに消える）
     H.toast(`深き壺に潜った…深度${k.depth}。稼ぎは${fmtX(globalMult(k))}倍から`); H.save(); return true;
   }
-  if (a === 'kClaim') { const s = warSpoils(k); gain(k, s.gain); k.claimAt = Date.now(); const e = giveEss(k, s.runs.length); H.toast(`戦果ボーナス ${fmtM(s.gain)} マーク！${essToast(e)}`); H.save(); return true; }
+  if (a === 'kClaim') { const s = warSpoils(k); gain(k, s.gain); k.claimAt = Date.now(); if (H.prefs().reactBonus) H.prefs().reactBonus.pending = 0; const e = giveEss(k, s.runs.length); H.toast(`戦果ボーナス ${fmtM(s.gain)} マーク！${essToast(e)}`); H.save(); return true; }
   // 爪痕で受け取る：古い記録から（爪痕の数×SCAR_PER_RUNS）戦ぶんを使い、使った最後の記録の時刻までを受け取り済みにする
   if (a === 'kClaimScar') {
     const s = warSpoils(k); if (!s.scars || !seesScar(k)) return false;

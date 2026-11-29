@@ -1,15 +1,20 @@
 // 「知識」タブ（下のタブの id は昔のまま 'enemies'）。開くと項目の一覧が1行ずつ並び、押すとその項目の画面になる
 // 項目を足すとき：KNOW_TOPICS に1行足し、viewKnowledge の topics に画面を作る関数を足す（ボタンの data-act は know〜 で始める）
 import { LORDS } from '../data/lords.js';
+import { DEX, DEX_SETS, initDex, viewDex, viewDexSet, dexAct, dexSetAct, dexOf, dexInput } from './dex.js';
 import { NIGHT_PAIRS, NAMELESS_PAIRS, DAY1_ORDER, DLC_BOSSES, CLUE_EVENTS, CLUE_SHIFTS, NOT_NAMELESS_SHIFT } from '../data/boss_clues.js';
 
 let H;  // app.js から受け取る道具（ico, esc, pressed, wheel, viewEnemies, ui）
-export function initKnowledge(helpers) { H = helpers; }
+export function initKnowledge(helpers) { H = helpers; initDex(helpers); }
+export { dexInput };
 
 // icon：白い型の絵（色はアプリ側で付ける）
 export const KNOW_TOPICS = [
   { id: 'enemies', name: '敵詳細データ', icon: 'icons/tabs/enemies.png', sub: '敵のデータを調べる' },
   { id: 'boss', name: 'ボス不明チェッカー', icon: 'icons/know/unknown.png', sub: 'ボス不明の夜の王を絞り込む' },
+  { id: 'events', name: '地変・襲撃', icon: 'icons/know/event.svg', sub: '襲撃イベントの報酬・地変の恩寵を調べる' },
+  { id: 'zukan', name: '図鑑', icon: 'icons/know/weapon.svg', sub: '武器・戦技・魔術・祈祷・アイテムを調べる' },
+  { id: 'effects', name: '効果辞典', icon: 'icons/know/relic.svg', sub: '遺物効果・付帯効果と重ね掛けを調べる' },
 ];
 const topicOf = () => KNOW_TOPICS.find(t => t.id === H.ui().topic);
 export const knowledgeSub = () => topicOf()?.sub || 'ゲームの知識を調べる';
@@ -18,13 +23,16 @@ export function viewKnowledge() {
   const t = topicOf();
   if (!t) return viewMenu();
   const topics = { enemies: H.viewEnemies, boss: viewBossChecker };
-  return `<div class="stack-lg"><button class="know-back" data-act="knowTopic" data-v="">知識</button>${topics[t.id]()}</div>`;
+  return `<div class="stack-lg"><button class="know-back" data-act="knowTopic" data-v="">知識</button>${DEX_SETS[t.id] ? viewDexSet(t.id) : DEX[t.id] ? viewDex(t.id) : topics[t.id]()}</div>`;
 }
 const mask = src => `<span class="know-ico" style="-webkit-mask-image:url('${src}');mask-image:url('${src}')" aria-hidden="true"></span>`;
 function viewMenu() {
   return `<div class="know-menu">
     ${KNOW_TOPICS.map(t => `<button class="know-row" data-act="knowTopic" data-v="${t.id}">${mask(t.icon)}<b>${t.name}</b><span class="chev"></span></button>`).join('')}
     <p class="know-soon">今後の追加をお楽しみに</p>
+    <div class="know-src"><p>データ出典：<a href="https://kamikouryaku.net/nightreign_eldenring/" target="_blank" rel="noopener">神攻略wiki</a></p>
+      <p>敵詳細データ：Elden Ring Nightreign - PvE Stats</p>
+      <p>内容の誤り・修正のリクエストは<button class="link-btn" data-act="reportOpen" data-v="know">こちら</button>から</p></div>
   </div>`;
 }
 
@@ -32,6 +40,8 @@ function viewMenu() {
 export function knowledgeAct(a, v) {
   const ui = H.ui(), c = (ui.boss ||= {});
   if (a === 'knowTopic') { ui.topic = v; return true; }
+  if (a === 'knowDexSet') { if (DEX_SETS[ui.topic]) dexSetAct(ui.topic, v); return true; }  // 図鑑・効果辞典の上のボタン
+  if (a.startsWith('knowDex')) return dexOf(ui.topic) ? dexAct(dexOf(ui.topic), a, v) : false;
   if (a === 'knowReset') { ui.boss = { detail: c.detail }; return true; }
   if (a === 'knowDetail') { c.detail = !c.detail; return true; }
   const key = { knowEv: 'ev', knowShift: 'shift' }[a];

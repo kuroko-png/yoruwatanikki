@@ -9,8 +9,8 @@ import { HELP } from '../data/help.js';
 import { NIGHT_BOSSES } from '../data/night_bosses.js';
 import { load, save, exportJson, exportCsv, readJsonFile } from './store.js';
 import { scanRelics } from './scan.js';
-import { initKotsubo, viewKotsubo, kotsuboAct, kotsuboSub, startKotsubo, kotsuboBusy, takeKAnchor } from './kotsubo.js';
-import { initKnowledge, viewKnowledge, knowledgeAct, knowledgeSub, knowledgeWheel } from './knowledge.js';
+import { initKotsubo, viewKotsubo, kotsuboAct, kotsuboSub, startKotsubo, kotsuboBusy, takeKAnchor, REACT_PER_DAY } from './kotsubo.js';
+import { initKnowledge, viewKnowledge, knowledgeAct, knowledgeSub, knowledgeWheel, dexInput } from './knowledge.js';
 import { ngHit } from '../data/ngwords.js';
 import { PRIVACY, PRIVACY_UPDATED } from '../data/privacy.js';
 import { CHANGELOG } from '../data/changelog.js';
@@ -205,7 +205,8 @@ function seed() {
     let p = .45 + lordDiff[lordId] + charBias[charId] + learn - (everdark ? .15 : 0) - (mode === 'deep' ? .1 : 0) + (presetId === 'p1' ? .08 : 0);
     const win = rnd() < p;
     const lossAt = win ? null : (r => r < .2 ? 'd1' : r < .45 ? 'd2' : 'final')(rnd());
-    runs.push({ id: uid(), date: daysAgo(ago), lordId, everdark, mode, party: rnd() < .8 ? 'trio' : rnd() < .5 ? 'duo' : 'solo', charId, result: win ? 'win' : 'loss', lossAt, presetId, note: '', updatedAt: Date.now() - ago * 864e5 - i * 1000, deleted: false });
+    const depth = mode === 'deep' ? 1 + Math.floor(rnd() * 5) : 0, shift = rnd() < .35 ? pick(SHIFTS).id : '';  // 深度と地変も入れる（履歴の札の見た目を確かめるため）
+    runs.push({ id: uid(), date: daysAgo(ago), lordId, everdark, mode, depth, flags: shift ? ['shift'] : [], shift, party: rnd() < .8 ? 'trio' : rnd() < .5 ? 'duo' : 'solo', charId, result: win ? 'win' : 'loss', lossAt, presetId, note: '', updatedAt: Date.now() - ago * 864e5 - i * 1000, deleted: false });
   }
   return { runs, relics, presets };
 }
@@ -505,8 +506,8 @@ function runRow(r) {
   const pname = p ? presetLabel(p) : r.presetId ? '削除済みのプリセット' : r.style ? (STYLES.find(x => x.id === r.style)?.name || '') + ((r.spec || []).length ? `（${r.spec.join('・')}）` : '') : '';
   return `<button class="run ${r.result}" data-act="openRun" data-v="${r.id}" aria-expanded="${open}">
     <span class="stripe"></span>
-    <span class="main"><span class="who">${(() => { const sh = (r.flags || []).includes('shift') && r.shift ? SHIFT[r.shift]?.name : '';  // 深度の札の下に地変の名前
-      return r.mode === 'deep' || sh ? `<span class="run-tags">${r.mode === 'deep' ? `<span class="deep-tag">深${r.depth || ''}</span>` : ''}${sh ? `<span class="shift-tag">${esc(sh)}</span>` : ''}</span>` : ''; })()}<span class="nm-ico" title="${esc(LORD[r.lordId]?.name ?? r.lordId)}">${ico('lord', r.lordId, r.everdark)}</span><span class="x">×</span><span class="nm-ico">${ico('char', r.charId)}<span class="${pname ? 'bn' : 'bn dim'}">${pname ? esc(pname) : 'ビルドなし'}</span></span></span>
+    <span class="main"><span class="who">${(() => { const sh = (r.flags || []).includes('shift') && r.shift ? SHIFT[r.shift]?.name.replace('ノクラテオ', 'ノクラ') : '';  // 深度（浅き夜は「通常」）の札の下に地変の名前
+      return `<span class="run-tags">${r.mode === 'deep' ? `<span class="deep-tag">深${r.depth || ''}</span>` : '<span class="deep-tag normal">通常</span>'}${sh ? `<span class="shift-tag${sh.length > 2 ? ' long' : ''}">${esc(sh)}</span>` : ''}</span>`; })()}<span class="nm-ico" title="${esc(LORD[r.lordId]?.name ?? r.lordId)}">${ico('lord', r.lordId, r.everdark)}</span><span class="x">×</span><span class="nm-ico">${ico('char', r.charId)}<span class="${pname ? 'bn' : 'bn dim'}">${pname ? esc(pname) : 'ビルドなし'}</span></span></span>
 </span>
     <span class="res">${r.result === 'win' ? '勝利' : '敗北'}${(() => { const t = [r.lossAt && LOSS[r.lossAt].name + (r.lossBy ? `・${esc(r.lossBy)}` : ''), levelOf(r) && `Lv${levelOf(r)}`, deathsOf(r) != null && `ダウン${deathsOf(r)}`].filter(Boolean).join('・'); return t ? `<small>${t}</small>` : ''; })()}</span>
     <span class="more-dots" aria-hidden="true">${open ? '×' : '⋯'}</span>
@@ -515,6 +516,7 @@ function runRow(r) {
     <div class="run-info">${[CHAR[r.charId]?.name, r.everdark ? '常夜' : '通常', r.mode === 'deep' ? `深き夜${r.depth ? ' 深度' + r.depth : ''}` : '浅き夜', PARTYM[r.party]?.name, levelOf(r) && `レベル${levelOf(r)}`, deathsOf(r) != null && `ダウン${deathsOf(r)}回`, ...(r.flags || []).map(x => flagName(x, r))].filter(Boolean).join('・')}</div>
     ${r.note ? `<div>${esc(r.note)}</div>` : `<div style="color:var(--dim)">メモなし</div>`}
     <div class="row-actions">
+      ${p ? `<button class="ghost" data-act="runBuild" data-v="${p.id}">ビルドを見る</button>` : ''}
       <button class="ghost" data-act="editRun" data-v="${r.id}">編集</button>
       <button class="ghost danger" data-act="delRun" data-v="${r.id}">${S.confirmDel === r.id ? 'もう一度押すと削除' : '削除'}</button>
     </div></div>` : ''}`;
@@ -1029,7 +1031,9 @@ function newsSheet() {
   const md = d => `${+d.slice(5, 7)}/${+d.slice(8, 10)}${d.length > 10 ? ` ${+d.slice(11, 13)}:${d.slice(14, 16)}` : ''}`;
   return `<div class="scrim" data-act="sClose"></div><div class="sheet help" role="dialog" aria-label="アップデート情報">
     <div class="sheet-head"><h2>アップデート情報</h2><button class="ghost" data-act="sClose">閉じる</button></div>
-    <div class="sheet-list help-list news">${CHANGELOG.map((c, i) => { const head = `<h3>${verLabel(c)}<small>${md(c.date)}</small>${i === 0 ? '<span class="badge new">最新</span>' : ''}</h3>`, list = `<ul class="help-points">${c.items.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
+    <div class="sheet-list help-list news">${CHANGELOG.map((c, i) => { const head = `<h3>${verLabel(c)}<small>${md(c.date)}</small>${i === 0 ? '<span class="badge new">最新</span>' : ''}</h3>`, list = c.items.some(Array.isArray)  // [見出し, [行…]] の形なら、タブごとの見出しを付けて分ける
+      ? c.items.map(t => Array.isArray(t) ? `${t[0] ? `<h4 class="news-tab">${esc(t[0])}</h4>` : ''}<ul class="help-points">${t[1].map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : `<ul class="help-points"><li>${esc(t)}</li></ul>`).join('')
+      : `<ul class="help-points">${c.items.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
       return i === 0 ? `<section class="news-ver latest">${head}${list}</section>` : `<details class="news-ver"><summary>${head}</summary>${list}</details>`; }).join('')}</div></div>`;
 }
 // ビルドガチャ：次の試合で使うビルドを、今の一覧（夜渡りで絞り込んでいればその中）からランダムに1つ選ぶ
@@ -1069,13 +1073,13 @@ function requestSheet() {
 }
 function reportSheet() {
   const sh = S.sheet;
-  return `<div class="scrim" data-act="sClose"></div><div class="sheet" role="dialog" aria-label="誤りを知らせる">
-    <div class="sheet-head"><h2>誤りを知らせる</h2><button class="ghost" data-act="sClose">閉じる</button></div>
+  return `<div class="scrim" data-act="sClose"></div><div class="sheet" role="dialog" aria-label="${sh.general ? '誤り・修正を知らせる' : '誤りを知らせる'}">
+    <div class="sheet-head"><h2>${sh.general ? '誤り・修正を知らせる' : '誤りを知らせる'}</h2><button class="ghost" data-act="sClose">閉じる</button></div>
     <div class="sheet-list import-list">
-      <label class="label" for="report-enemy">敵の名前</label>
-      <input type="text" id="report-enemy" value="${esc(sh.enemy || '')}" placeholder="例：夜の獣、グラディウス" maxlength="100">
+      <label class="label" for="report-enemy">${sh.general ? 'どの項目か' : '敵の名前'}</label>
+      <input type="text" id="report-enemy" value="${esc(sh.enemy || '')}" placeholder="${sh.general ? '例：武器図鑑の〇〇、ボス不明チェッカー' : '例：夜の獣、グラディウス'}" maxlength="100">
       <label class="label" for="report-text">内容</label>
-      <textarea id="report-text" placeholder="例：トリオのHPが違う。正しくは〇〇（どこで確かめたかも書いてもらえると助かります）" maxlength="1000"></textarea>
+      <textarea id="report-text" placeholder="${sh.general ? '例：〇〇の効果が違う。正しくは〇〇／〇〇も載せてほしい（どこで確かめたかも書いてもらえると助かります）' : '例：トリオのHPが違う。正しくは〇〇（どこで確かめたかも書いてもらえると助かります）'}" maxlength="1000"></textarea>
       <p class="hint">名前などは送られません。返事はできないので、ご了承ください。</p>
       <div class="form-actions"><button class="ghost" data-act="sClose">やめる</button><button class="primary" data-act="reportSend" ${sh.sending ? 'disabled' : ''}>${sh.sending ? '送っています…' : '送る'}</button></div>
     </div></div>`;
@@ -1136,8 +1140,10 @@ function viewStats() {
   if (S.stats.scope === 'all') return `<div class="stack-lg">${scopeSeg}${globalStats()}</div>`;
   const runs = myRuns(), all = rate(runs), p = S.stats.period;
   const chrono = [...runs].sort((a, b) => a.date.localeCompare(b.date) || a.updatedAt - b.updatedAt);
-  let streak = 0; for (let i = chrono.length - 1; i >= 0 && chrono[i].result === 'win'; i--) streak++;
-  let best = 0, cur = 0; chrono.forEach(r => { cur = r.result === 'win' ? cur + 1 : 0; best = Math.max(best, cur); });
+  const streakOf = list => { let now = 0; for (let i = list.length - 1; i >= 0 && list[i].result === 'win'; i--) now++;
+    let best = 0, cur = 0; list.forEach(r => { cur = r.result === 'win' ? cur + 1 : 0; best = Math.max(best, cur); }); return { now, best }; };
+  const stN = streakOf(chrono.filter(r => r.mode !== 'deep')), stD = streakOf(chrono.filter(r => r.mode === 'deep'));
+  const splitStreak = S.stats.mode !== 'normal' && S.stats.mode !== 'deep', one = S.stats.mode === 'deep' ? stD : stN;
   const md = d => d ? `${+d.slice(5, 7)}/${+d.slice(8, 10)}` : '';
   const label = p === 'custom' ? (S.stats.mFrom === S.stats.mTo ? md(S.stats.mFrom) : `${md(S.stats.mFrom)}〜${md(S.stats.mTo)}`) : { all: '全期間', 30: '直近30日', 7: '直近7日', today: '今日' }[p];
   const periodBar = `<div class="g-period"><div class="chips">${[['all', '全期間'], ['30', '30日'], ['7', '7日'], ['today', '今日'], ['custom', '指定']].map(([v, l]) => `<button class="chip small" data-act="sf" data-k="period" data-v="${v}" ${pressed(p === v)}>${l}</button>`).join('')}</div>
@@ -1149,7 +1155,9 @@ function viewStats() {
     ${runs.length ? `<div class="tiles">
       <div class="tile"><div class="k">戦数</div><div class="v">${all.n}</div><div class="s">${all.w}勝 ${all.n - all.w}敗</div></div>
       <div class="tile"><div class="k">勝率</div><div class="v">${pct(all.p)}</div><div class="s">${esc(label)}</div></div>
-      <div class="tile"><div class="k">連勝</div><div class="v">${streak}</div><div class="s">最高 ${best}</div></div>
+      ${splitStreak ? (() => { const deep = S.stats.streak === 'deep', x = deep ? stD : stN;  // 押すたびに浅き夜・深き夜を切り替える
+          return `<button class="tile streak-flip" data-act="streakFlip" aria-label="連勝（押すと浅き夜と深き夜を切り替え）"><div class="k">連勝<span class="streak-kind ${deep ? 'deep' : ''}">${deep ? '深き' : '浅き'}</span></div><div class="v">${x.now}</div><div class="s">最高 ${x.best}<span class="streak-sw">⇄</span></div></button>`; })()
+        : `<div class="tile"><div class="k">連勝</div><div class="v">${one.now}</div><div class="s">最高 ${one.best}</div></div>`}
     </div>
     ${matrixCard(myAgg(runs), 'm') + rankCard(myAgg(rkFilterRuns(runs, 'm')), 'm')}` : `<div class="empty-state">この期間の記録はありません</div>`}
   </div>`;
@@ -1238,6 +1246,15 @@ function relicDetail(d) {
 const REACTIONS = [['like', '👍', 'いいね'], ['lol', '😂', '笑った'], ['strong', '🔥', '強そう'], ['tips', '💡', '参考'], ['wow', '🤯', 'すごい']];
 // 自分が付けたリアクション。前の「いいね」（prefs().votes が 1）は 👍 を付けたものとして扱う
 const myReacts = id => { const m = { ...((prefs().reacts || {})[id] || {}) }; if ((prefs().votes || {})[id] === 1) m.like = true; return m; };
+// 壺渡りの褒美（ビルドへのリアクション）：送れたときに数える。1日（日本時間）REACT_PER_DAY 件まで・同じビルドは一度きり・自分のビルドは数えない
+function reactBonus(id) {
+  if (db.presets.some(p => p.id === id)) return;
+  const day = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), rb = (prefs().reactBonus ||= { day, today: 0, got: {}, pending: 0 });
+  if (rb.day !== day) { rb.day = day; rb.today = 0; }
+  if ((rb.got ||= {})[id] || rb.today >= REACT_PER_DAY) return;
+  rb.got[id] = 1; rb.today++; rb.pending = (rb.pending || 0) + 1; save(db);
+  if (prefs().kotsubo) toast(`壺渡りの戦果ボーナスに＋1（今日はあと${REACT_PER_DAY - rb.today}件）`);  // 壺渡りを始めている人だけに知らせる
+}
 const reactCounts = b => { const r = { ...(b.reactions || {}) }; if (!b.reactions && b.likes) r.like = b.likes; return r; };  // 古い受け取り口は likes だけ
 const reactSummary = b => { const r = reactCounts(b); return REACTIONS.filter(([k]) => r[k]).map(([k, e]) => `${e} ${+r[k] || 0}`).join('　'); };
 function voteRow(pub) {
@@ -2048,6 +2065,7 @@ function menuSheet() {
       ${DEV_HOST ? item('loadSample', S.confirmDel === 'sample' ? 'もう一度押すとサンプルに置き換えます' : 'サンプルデータを入れる', '（開発用）今のデータは消えて、試し用の戦績64件とプリセット3件になります', S.confirmDel === 'sample' ? 'danger' : '') : ''}
       ${item('adminOpen', '管理人モード', adminKey() ? 'オン' : '', 'dim-item')}
       ${item('wipe', S.confirmDel === 'wipe' ? 'もう一度押すとすべて削除します' : 'すべてのデータを削除', '戦績とプリセットをすべて消します。元に戻せません', 'danger')}
+      <p class="menu-credit">夜渡り日記は非公式のファンアプリです。<br>データ出典：<a href="https://kamikouryaku.net/nightreign_eldenring/" target="_blank" rel="noopener">神攻略wiki</a><br>敵詳細データ：Elden Ring Nightreign - PvE Stats<br>©Bandai Namco Entertainment Inc. / ©2024 FromSoftware, Inc.</p>
     </div></div>`;
 }
 // バックアップの画面：自動バックアップ（引き継ぎコード）・コードで戻す・予備のファイル
@@ -2324,6 +2342,8 @@ document.addEventListener('click', e => {
     case 'draftDel': if (S.confirmDel !== 'draft') { S.confirmDel = 'draft'; break; } delete prefs().draft; S.confirmDel = null; toast('未完成のプリセットを破棄しました'); break;
     case 'newPreset': if (prefs().draft && S.confirmDel !== 'newPreset') { S.confirmDel = 'newPreset'; break; } S.confirmDel = null; S.edit = { type: 'preset', isNew: true, open: { char: true }, data: { id: uid(), name: '', nameAuto: true, charId: null, vesselId: null, normal: [null, null, null], deep: [null, null, null] } }; scrollTop(); break;
     case 'editPreset': S.edit = { type: 'preset', open: {}, data: structuredClone(presetById(v)) }; scrollTop(); break;
+    case 'streakFlip': S.stats.streak = S.stats.streak === 'deep' ? 'normal' : 'deep'; break;  // 統計の連勝：浅き夜 ⇄ 深き夜
+    case 'runBuild': if (!presetById(v)) return; S.tab = 'builds'; S.buildView = ''; S.sheet = null; S.edit = { type: 'preset', open: {}, data: structuredClone(presetById(v)) }; scrollTop(); break;  // 履歴のビルド名から、そのビルドを開く
     case 'eChar': {
       const d = S.edit.data; d.charId = v; S.edit.open.char = false;  // 遺物はそのまま。献器は遺物の色から自動で決め直す
       break;
@@ -2549,7 +2569,7 @@ document.addEventListener('click', e => {
       renderSheet(); render();
       // 前の「いいね」を取り消すときは、前の形（vote）でも取り消す
       const send = oldLike && !on ? postOnline({ type: 'vote', id, value: 0 }) : postOnline({ type: 'react', id, r: v, on });
-      send.then(res => { if (!res?.ok) throw new Error(res?.error); })
+      send.then(res => { if (!res?.ok) throw new Error(res?.error); if (on) reactBonus(id); })
         .catch(err => { apply(!on); if (oldLike && !on) (prefs().votes ||= {})[id] = 1; renderSheet(); render(); toast(err?.message === 'limit' ? '今日はもうリアクションできません（1日20回まで）' : '送れませんでした。通信できる所でもう一度お試しください'); });
       return;
     }
@@ -2667,7 +2687,7 @@ document.addEventListener('click', e => {
         .catch(() => { sh.sending = false; renderSheet(); const b = document.getElementById('request-text'); if (b) b.value = text; toast('送れませんでした。通信できる所でもう一度お試しください'); });
       return;
     }
-    case 'reportOpen': S.sheet = { type: 'report', enemy: document.querySelector('.enemy.open .enemy-head b')?.textContent || '' }; break;
+    case 'reportOpen': S.sheet = v === 'know' ? { type: 'report', general: true, enemy: '' } : { type: 'report', enemy: document.querySelector('.enemy.open .enemy-head b')?.textContent || '' }; break;  // know＝知識タブの一覧の下から（どの項目でも）
     case 'reportSend': {
       const sh = S.sheet, text = document.getElementById('report-text')?.value.trim(), enemy = document.getElementById('report-enemy')?.value.trim();
       if (!text) { toast('内容を書いてください'); return; }
@@ -2710,6 +2730,7 @@ document.addEventListener('input', e => {
     S.enemy.q = t.value; S.enemy.open = null; S.enemy.limit = ENEMY_PAGE;
     render('enemy-q');
   }
+  if (t.dataset.dexq) { dexInput(t.dataset.dexq, t.value); render('dex-q'); }  // 知識タブの図鑑：名前で探す（入力欄そのものは入れ替えない）
   if (t.hasAttribute('data-sheetq')) {
     S.sheet.q = t.value;
     const pos = t.selectionStart;
@@ -2739,7 +2760,7 @@ initKotsubo({ prefs, save: () => save(db), toast, render: () => render(), liveRu
   // 壺渡りのランキング：送る（一覧は送った返事に付いてくる）・管理人の操作（合言葉は app.js の管理人モードのもの）
   postOnline, adminKey, devHost: DEV_HOST });
 // 知識タブ（敵の情報・ボス判別など）に、使う道具を渡す
-initKnowledge({ ico, esc, pressed, wheel, viewEnemies, ui: () => (S.know ||= {}) });
+initKnowledge({ ico, esc, pressed, wheel, viewEnemies, ui: () => (S.know ||= {}), render: () => render(), toKata });
 // 読み込み直したとき（下に引いて更新・ブラウザの更新）は、そのとき開いていたタブに戻す（sessionStorage なので、アプリを閉じて開き直したときは記録タブから）
 if (!S.sheet) try { const t = JSON.parse(sessionStorage.getItem('ptr-tab') || 'null');  // 共有リンクで開いたとき（取り込み画面）は戻さない
   if (t && TABS.some(x => x.id === t.tab)) S.tab = t.tab;
