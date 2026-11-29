@@ -425,7 +425,7 @@ const rendaIco = i => i === 0
 let SEASON = RENDA;
 function seasonBase(k) { if (Date.now() >= SEASON.start && k.rankSeason !== SEASON.id) { k.rankSeason = SEASON.id; k.rankBase = k.total || 0; } }
 // ── 壺の主（シーズン2から）：総合の「壺の主」と、その下の「マーク王」「連打王」「周回王」 ──
-// 周回王＝そのシーズンに倒した夜の王の点数（1体10点。深度1つにつき＋2点、★は1〜3が＋5点・4〜7が＋3点・8〜20が＋1点・21からは＋0.5点ずつ）
+// 周回王＝そのシーズンに倒した夜の王の点数（1体10点。深度1つにつき＋2点、そのシーズンに増やした★は1〜3が＋5点・4〜7が＋3点・8〜20が＋1点・21からは＋0.5点ずつ）
 // 壺の主＝決まった点数の足し算：夜の王の点（周回王と同じ）＋ 小壺1万回で4点 ＋ マークの桁1つで6点（全員を足すと、周回45%・連打30%・マーク25%くらい。ずれてきたらシーズンの終わりに見直す）
 // 🔰＝まだ深き壺を開けていない人（1周目の夜の王を倒しきっていない）。🔰だけの順位も見られる
 // 周回王で数える討伐は1日10体まで（★が増えるほど速く倒せるので、何周もして点が青天井にならないように）
@@ -440,17 +440,20 @@ function addKillPts(k) {
   const t = Date.now(); if (!H.devHost && (t < SEASON.start || t >= SEASON.end)) return;
   const sp = seasonPts(k), day = jstDay(), today = sp.day === day ? sp.today || 0 : 0;
   if (today >= KILL_PER_DAY) return;  // 今日はもう10体数えた
-  k.sp = { id: SEASON.id, pts: Math.round((sp.pts + killPt(depthOf(k), loopsOf(k))) * 10) / 10, kills: sp.kills + 1, day, today: today + 1 };
+  // ★の点は「そのシーズンに増やした★」だけで数える（★の多い人がずっと有利にならないように）。loop0＝そのシーズンで最初に数えたときの★
+  // （シーズン2の途中から入れたので、シーズン2は、この直しのあとで初めて数えたときの★から）。最初からにして★が減ったときは0
+  const loop0 = sp.loop0 ?? loopsOf(k), gained = Math.max(0, loopsOf(k) - loop0);
+  k.sp = { id: SEASON.id, pts: Math.round((sp.pts + killPt(depthOf(k), gained)) * 10) / 10, kills: sp.kills + 1, day, today: today + 1, loop0 };
 }
 const digitsOf = n => n >= 1 ? Math.floor(Math.log10(n)) + 1 : 0;
 // 壺の主の点（ppl＝{ mark, taps, pts } の一覧。受け取り口でも同じ数え方をする）
 function masterPts(ppl) { ppl.forEach(x => { x.master = Math.round((x.pts + x.taps / MASTER_TAPS + MASTER_DIGIT * digitsOf(x.mark)) * 10) / 10; }); }
 const isNewbie = k => maxDepthOf(k) === 0 && (k.lords || 0) < BOSSES.length;  // 🔰：まだ深き壺を開けていない
 const BOARDS = [
-  ['master', '👑 壺の主', '総合の王。夜の王を1体倒すと10点（深度1つにつき＋2点、★1〜3は1つ＋5点・★4〜7は＋3点・★8〜20は＋1点・★21からは＋0.5点）／小壺を1万回叩くと4点／マークの桁が1つ増えると6点'],
+  ['master', '👑 壺の主', '総合の王。夜の王を1体倒すと10点（深度1つにつき＋2点。そのシーズンに増やした★は、1〜3が1つ＋5点・4〜7が＋3点・8〜20が＋1点・21からは＋0.5点）／小壺を1万回叩くと4点／マークの桁が1つ増えると6点'],
   ['mark', '💰 マーク王', 'シーズンの間に稼いだマーク'],
   ['renda', '🥊 連打王', 'シーズンの間に小壺を叩いた回数（夜の王との戦いの中も数えます）'],
-  ['loop', '🔁 周回王', '夜の王を1体倒すと10点（深度1つにつき＋2点、★1〜3は1つ＋5点・★4〜7は＋3点・★8〜20は＋1点・★21からは＋0.5点）。数えるのは1日10体まで'],
+  ['loop', '🔁 周回王', '夜の王を1体倒すと10点（深度1つにつき＋2点。そのシーズンに増やした★は、1〜3が1つ＋5点・4〜7が＋3点・8〜20が＋1点・21からは＋0.5点）。数えるのは1日10体まで'],
 ];
 const PAGE = 10;
 // 開発用：20人が参加している想定の見本（自分は、この端末の本当の数字で入る）。[★, 深度, マーク, 連打, 倒した夜の王]
