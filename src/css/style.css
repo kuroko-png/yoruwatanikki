@@ -1726,3 +1726,7 @@ button.tile.streak-flip:active { transform: scale(.98); }
 .streak-sw { margin-left: 6px; color: var(--accent); }
 .news .news-tab { margin: 10px 0 2px; font-size: 13px; font-weight: 800; color: var(--accent); }
 .news .news-tab:first-of-type { margin-top: 4px; }
+
+/* 履歴の一覧：地図欠損・ボス不明の札（地変の札と同じ大きさ）／壺渡りの画面ロック中は下のタブを隠す（うっかり押して常夜ラッシュが切れないように） */
+.run .flag-tag { font-size: 9.5px; font-weight: 700; line-height: 1; padding: 2px 0; border-radius: 5px; text-align: center; white-space: nowrap; color: var(--loss); border: 1px solid color-mix(in srgb, var(--loss) 45%, transparent); }
+html.k-locked nav.tabs { display: none; }
