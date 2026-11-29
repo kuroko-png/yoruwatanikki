@@ -172,7 +172,7 @@ function orderOf(k) { if (!depthOf(k)) return null; if (!Array.isArray(k.order) 
 const foeAt = (k, i) => orderOf(k)?.[i] || { id: BOSSES[i][0], ever: false };
 const foeName = f => `${f.ever ? '常夜の' : ''}${H.LORD[f.id]?.name ?? f.id}`;
 const foeIco = f => H.ico('lord', f.id, f.ever);
-const bossHp = (k, i) => BOSSES[i][1] * DEPTH_HP[depthOf(k)] * essHp(k) * Math.sqrt(loopMult(k)) * (i === (k.lords || 0) ? weakOf(k) : 1);
+const bossHp = (k, i) => BOSSES[i][1] * DEPTH_HP[depthOf(k)] * essHp(k) * loopMult(k) * (i === (k.lords || 0) ? weakOf(k) : 1);
 const FIGHT_SEC = 30, FIGHT_TAP = 10;  // 戦いでは、叩く力の10倍のダメージ
 // 夜渡りの加勢：戦いで1回叩くたびに、雇った夜渡りの毎秒マークの2%も上乗せ（×10）。1秒に5回叩くと、毎秒マークと同じくらい削れる。
 // 夜渡りは自分では戦わない（叩かないと勝てない）が、雇うほど1回の叩きが重くなる
@@ -189,7 +189,7 @@ const st = () => {
 // ---------- 数え方 ----------
 const hireMult = (k, id) => (k.ups[`h10:${id}`] ? 2 : 1) * (k.ups[`h25:${id}`] ? 2 : 1);
 // 夜の王の討伐ボーナス（前の周回の分 bank も含む）×深度の稼ぎ
-// 周回の加護（シーズン2から）：★1つごとに、すべての稼ぎ（叩く力も）が10倍。夜の王の体力は、その平方根だけ上げる（真髄と同じ考え方）
+// 周回の加護（シーズン2から）：★1つごとに、すべての稼ぎ（叩く力も）が10倍。夜の王の体力も同じだけ（10倍）上げる（v65＋：平方根だと深度3がワンパンになり、周回が簡単になりすぎたため）
 const LOOP_GAIN = 10, loopOn = () => H.devHost || Date.now() >= LORDS_FROM;
 const loopMult = k => loopOn() ? Math.pow(LOOP_GAIN, loopsOf(k)) : 1;
 const globalMult = k => Math.pow(1.25, (k.bank || 0) + (k.lords || 0)) * DEPTH_GAIN[depthOf(k)] * loopMult(k);
@@ -425,14 +425,16 @@ const rendaIco = i => i === 0
 let SEASON = RENDA;
 function seasonBase(k) { if (Date.now() >= SEASON.start && k.rankSeason !== SEASON.id) { k.rankSeason = SEASON.id; k.rankBase = k.total || 0; } }
 // ── 壺の主（シーズン2から）：総合の「壺の主」と、その下の「マーク王」「連打王」「周回王」 ──
-// 周回王＝そのシーズンに倒した夜の王の点数（1体10点。深度1つにつき＋2点、★1つにつき＋5点）
+// 周回王＝そのシーズンに倒した夜の王の点数（1体10点。深度1つにつき＋2点、★は1〜3が＋5点・4〜7が＋3点・8〜20が＋1点・21からは＋0.5点ずつ）
 // 壺の主＝決まった点数の足し算：夜の王の点（周回王と同じ）＋ 小壺1万回で4点 ＋ マークの桁1つで6点（全員を足すと、周回45%・連打30%・マーク25%くらい。ずれてきたらシーズンの終わりに見直す）
 // 🔰＝まだ深き壺を開けていない人（1周目の夜の王を倒しきっていない）。🔰だけの順位も見られる
 // 周回王で数える討伐は1日10体まで（★が増えるほど速く倒せるので、何周もして点が青天井にならないように）
 // 受け取り口が一覧（boards）を返してきたときだけ、この形で出す（返さない間は、今までのランキングのまま）。開発用の画面では見本を出す
 const LORDS_FROM = Date.parse('2026-11-30T00:00:00+09:00');
 const KILL_PT = 10, KILL_DEPTH = 2, KILL_LOOP = 5, KILL_PER_DAY = 10, MASTER_TAPS = 2500, MASTER_DIGIT = 6;
-const killPt = (d, loops) => KILL_PT + KILL_DEPTH * d + KILL_LOOP * loops;
+// ★の点は、★が増えるほど1つあたりを小さくする（頑張った分は残しつつ、青天井にしない）：★1〜3は5点・★4〜7は3点・★8〜20は1点・★21からは0.5点ずつ
+const loopScore = L => 5 * Math.min(L, 3) + 3 * Math.max(0, Math.min(L, 7) - 3) + Math.max(0, Math.min(L, 20) - 7) + 0.5 * Math.max(0, L - 20);
+const killPt = (d, loops) => KILL_PT + KILL_DEPTH * d + loopScore(loops);
 const seasonPts = k => k.sp && k.sp.id === SEASON.id ? k.sp : { id: SEASON.id, pts: 0, kills: 0 };
 function addKillPts(k) {
   const t = Date.now(); if (!H.devHost && (t < SEASON.start || t >= SEASON.end)) return;
@@ -445,10 +447,10 @@ const digitsOf = n => n >= 1 ? Math.floor(Math.log10(n)) + 1 : 0;
 function masterPts(ppl) { ppl.forEach(x => { x.master = Math.round((x.pts + x.taps / MASTER_TAPS + MASTER_DIGIT * digitsOf(x.mark)) * 10) / 10; }); }
 const isNewbie = k => maxDepthOf(k) === 0 && (k.lords || 0) < BOSSES.length;  // 🔰：まだ深き壺を開けていない
 const BOARDS = [
-  ['master', '👑 壺の主', '総合の王。夜の王を1体倒すと10点（深度1つにつき＋2点、★1つにつき＋5点）／小壺を1万回叩くと4点／マークの桁が1つ増えると6点'],
+  ['master', '👑 壺の主', '総合の王。夜の王を1体倒すと10点（深度1つにつき＋2点、★1〜3は1つ＋5点・★4〜7は＋3点・★8〜20は＋1点・★21からは＋0.5点）／小壺を1万回叩くと4点／マークの桁が1つ増えると6点'],
   ['mark', '💰 マーク王', 'シーズンの間に稼いだマーク'],
   ['renda', '🥊 連打王', 'シーズンの間に小壺を叩いた回数（夜の王との戦いの中も数えます）'],
-  ['loop', '🔁 周回王', '夜の王を1体倒すと10点（深度1つにつき＋2点、★1つにつき＋5点）。数えるのは1日10体まで'],
+  ['loop', '🔁 周回王', '夜の王を1体倒すと10点（深度1つにつき＋2点、★1〜3は1つ＋5点・★4〜7は＋3点・★8〜20は＋1点・★21からは＋0.5点）。数えるのは1日10体まで'],
 ];
 const PAGE = 10;
 // 開発用：20人が参加している想定の見本（自分は、この端末の本当の数字で入る）。[★, 深度, マーク, 連打, 倒した夜の王]

@@ -79,12 +79,14 @@ const RENDA_NEW_MAX = 100000, RENDA_BURST_SEC = 600, RENDA_LONG_PER_SEC = 10;
 // マークのランキングも同じ期間で比べる（開催ごとに表が別になる）
 const SEASON_ID = RENDA_ID, SEASON_END = RENDA_END, SEASON_SHEET = 'kotsubo_' + SEASON_ID.replace(/-/g, '');
 // 壺の主（シーズン2から）：期間ごとの表から「壺の主・マーク王・連打王・周回王」の一覧（全員）を返す。アプリの kotsubo.js と同じ数え方
-// 周回王の点＝夜の王1体10点＋深度1つにつき2点＋★1つにつき5点（1日10体まで）。壺の主＝周回王の点＋連打2500回で1点＋マークの桁1つで6点
+// 周回王の点＝夜の王1体10点＋深度1つにつき2点＋★の点（★1〜3は5点・4〜7は3点・8〜20は1点・21からは0.5点ずつ）（1日10体まで）。壺の主＝周回王の点＋連打2500回で1点＋マークの桁1つで6点
 // 周回王の点はアプリが数えて送ってくる。シーズンが始まってからの日数×10体×1体の最大点 を超える分は受け付けない（減ったときは前の点のまま）
 // ★（周回）1つごとに稼ぎが10倍になるので、マークの上限（KOTSUBO_CAP_LOG10）も★1つにつき1桁ゆるめる
 const LORDS_FROM_ = Date.parse('2026-11-30T00:00:00+09:00'), LORDS_ON = CUR_SEASON_.start >= LORDS_FROM_;
 const KILL_PER_DAY = 10, MASTER_TAPS = 2500, MASTER_DIGIT = 6, BOARD_MAX = 2000;
-const killMax_ = loops => 10 + 2 * 5 + 5 * loops;
+// ★の点はアプリと同じ：★1〜3は5点・★4〜7は3点・★8〜20は1点・★21からは0.5点ずつ（v65＋：青天井にしない）
+const loopScore_ = L => 5 * Math.min(L, 3) + 3 * Math.max(0, Math.min(L, 7) - 3) + Math.max(0, Math.min(L, 20) - 7) + 0.5 * Math.max(0, L - 20);
+const killMax_ = loops => 10 + 2 * 5 + loopScore_(loops);
 const digits_ = n => n >= 1 ? Math.floor(Math.log10(n)) + 1 : 0;
 const KOTSUBO_TOP = 10;  // 上位10人だけ返す。参加している人数は返さない（分母は見せない）
 const ridOf_ = clientId => Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, 'kotsubo:' + clientId).slice(0, 6).map(b => ((b + 256) % 256).toString(16).padStart(2, '0')).join('');
@@ -236,7 +238,13 @@ function doPost(e) {
       const lg = x => Math.log10(Math.max(1, x));
       // ① 急に増えすぎていないか（前回の記録があるときだけ）② 深度にくらべて大きすぎないか
       // 前回の記録が0（はじかれた行だけある）ときは、①では比べない
-      const tooFast = prev && prevTotal > 0 && total > Math.max(prevTotal, KOTSUBO_FLOOR) && lg(total) > lg(Math.max(prevTotal, KOTSUBO_FLOOR)) + KOTSUBO_SLACK_LOG10 + KOTSUBO_RATE_LOG10_PER_H * hours;
+      // シーズンの表は、シーズンの始まりに全員が新しい行になる。前のシーズンの表か、ふだんの表（kotsubo2）にマークの記録がある端末は「初めて」ではない
+      // （v65 の不具合：これがなく、シーズン2の始まりに全員が「初めての端末の上限」1e11 で止まった。その行は前回の記録がないものとして数え直す）
+      const knownDevice = season && [KSHEET, ...SEASONS.filter(x => x.id < SEASON_ID).map(x => 'kotsubo_' + x.id.replace(/-/g, ''))].some(n => {
+        const s2 = sheet_(n, KOTSUBO_COLS), h2 = s2.getRange('A:A').createTextFinder(clientId).matchEntireCell(true).findNext();
+        return !!h2 && Number(s2.getRange(h2.getRow(), 3).getValue()) > 0; });
+      const stuck = knownDevice && prevTotal === KOTSUBO_NEW_MAX;
+      const tooFast = !stuck && prev && prevTotal > 0 && total > Math.max(prevTotal, KOTSUBO_FLOOR) && lg(total) > lg(Math.max(prevTotal, KOTSUBO_FLOOR)) + KOTSUBO_SLACK_LOG10 + KOTSUBO_RATE_LOG10_PER_H * hours;
       const tooBig = lg(total) > KOTSUBO_CAP_LOG10[maxDepth] + (LORDS_ON ? loops : 0);  // ★1つで稼ぎが10倍になるぶん、上限も1桁ゆるめる
       let accepted = true;
       const frozen = season && now.getTime() >= SEASON_END;  // 期間が終わったら、数字はそのまま（順位と一覧だけ返す）
@@ -246,7 +254,7 @@ function doPost(e) {
         if (hit) sh.getRange(hit.getRow(), 7).setValue((Number(prev[6]) || 0) + 1);
         else sh.getRange(sh.getLastRow() + 1, 1, 1, KOTSUBO_COLS.length).setNumberFormat('@').setValues([[clientId, rid, '0', String(maxDepth), now.toISOString(), now.toISOString(), '1', String(depth), String(loops), '0', '']]);
       } else {
-        if (!(prev && prevTotal > 0) && total > KOTSUBO_NEW_MAX) total = KOTSUBO_NEW_MAX;  // 初めて載る端末は、まず上限まで
+        if (!knownDevice && !(prev && prevTotal > 0) && total > KOTSUBO_NEW_MAX) total = KOTSUBO_NEW_MAX;  // 初めて載る端末は、まず上限まで（前に記録がある端末は除く）
         const row = [clientId, rid, String(total), String(maxDepth), now.toISOString(), prev ? String(prev[5]) : now.toISOString(), prev ? String(prev[6] || 0) : '0', String(depth), String(loops), prev ? String(prev[9] || 0) : '0', prev ? String(prev[10] || '') : ''];
         sh.getRange(hit ? hit.getRow() : sh.getLastRow() + 1, 1, 1, row.length).setNumberFormat('@').setValues([row]);
       }
