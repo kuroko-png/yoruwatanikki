@@ -172,7 +172,7 @@ function orderOf(k) { if (!depthOf(k)) return null; if (!Array.isArray(k.order) 
 const foeAt = (k, i) => orderOf(k)?.[i] || { id: BOSSES[i][0], ever: false };
 const foeName = f => `${f.ever ? '常夜の' : ''}${H.LORD[f.id]?.name ?? f.id}`;
 const foeIco = f => H.ico('lord', f.id, f.ever);
-const bossHp = (k, i) => BOSSES[i][1] * DEPTH_HP[depthOf(k)] * essHp(k) * loopMult(k) * (i === (k.lords || 0) ? weakOf(k) : 1);
+const bossHp = (k, i) => BOSSES[i][1] * DEPTH_HP[depthOf(k)] * essHp(k) * loopCost(k) * (i === (k.lords || 0) ? weakOf(k) : 1);
 const FIGHT_SEC = 30, FIGHT_TAP = 10;  // 戦いでは、叩く力の10倍のダメージ
 // 夜渡りの加勢：戦いで1回叩くたびに、雇った夜渡りの毎秒マークの2%も上乗せ（×10）。1秒に5回叩くと、毎秒マークと同じくらい削れる。
 // 夜渡りは自分では戦わない（叩かないと勝てない）が、雇うほど1回の叩きが重くなる
@@ -189,16 +189,19 @@ const st = () => {
 // ---------- 数え方 ----------
 const hireMult = (k, id) => (k.ups[`h10:${id}`] ? 2 : 1) * (k.ups[`h25:${id}`] ? 2 : 1);
 // 夜の王の討伐ボーナス（前の周回の分 bank も含む）×深度の稼ぎ
-// 周回の加護（シーズン2から）：★1つごとに、すべての稼ぎ（叩く力も）が10倍。夜の王の体力も同じだけ（10倍）上げる（v65＋：平方根だと深度3がワンパンになり、周回が簡単になりすぎたため）
+// 周回の加護（シーズン2から）：★1つごとに、すべての稼ぎ（叩く力も）が10倍。夜の王の体力は9倍ずつ上げる（v65＋：平方根だと深度3がワンパンになり、周回が簡単になりすぎたため。稼ぎの10倍より少し小さくして、周回するほどほんの少し楽に）
 const LOOP_GAIN = 10, loopOn = () => H.devHost || Date.now() >= LORDS_FROM;
 const loopMult = k => loopOn() ? Math.pow(LOOP_GAIN, loopsOf(k)) : 1;
+// 周回で上がる「夜の王の硬さ」と「雇う値段」は★1つごとに9倍（稼ぎの10倍より少しだけ小さくして、周回するほどほんの少し楽になる）
+const LOOP_COST = 9, loopCost = k => loopOn() ? Math.pow(LOOP_COST, loopsOf(k)) : 1;
 const globalMult = k => Math.pow(1.25, (k.bank || 0) + (k.lords || 0)) * DEPTH_GAIN[depthOf(k)] * loopMult(k);
 const prodOf = k => HIRE.reduce((a, [id, , base]) => a + (k.hires[id] || 0) * base * hireMult(k, id), 0) * globalMult(k) * essMult(k);
 const tapOf = k => { const p = prodOf(k); return ((k.ups.tap1 ? 2 : 1) * (k.ups.tap2 ? 2 : 1) * (k.ups.tap5 ? 3 : 1) * globalMult(k) + p * ((k.ups.tap3 ? .01 : 0) + (k.ups.tap4 ? .03 : 0))) * (rushUntil > Date.now() ? 7 : 1); };
 // 深き壺では、雇う値段（心得・極意も）を、その深度の稼ぎの倍率（潜る前の討伐ボーナス×深度の倍率）と同じだけ高くする。
 // 値段が1周目のままだと、潜った直後から葬儀屋まで一瞬で雇えて、稼ぎが一気に跳ね上がってしまうため（v59 の公開直後に深度5まで1時間で抜けられた）。
 // こうすると、深度ごとの「稼ぎ・値段・夜の王の硬さ」の釣り合いが1周目と同じになり、潜るたびに一から積み上げ直す形になる
-const priceMult = k => depthOf(k) ? Math.pow(1.25, k.bank || 0) * DEPTH_GAIN[depthOf(k)] : 1;
+// 周回（★）でも同じ：★1つで稼ぎが10倍になるので、雇う値段も9倍にする（値段がそのままだと、周回するほど一瞬で雇えてインフレするため。11/30）
+const priceMult = k => (depthOf(k) ? Math.pow(1.25, k.bank || 0) * DEPTH_GAIN[depthOf(k)] : 1) * loopCost(k);
 const priceOf = (i, owned, n = 1, m = 1, up = PRICE_UP) => { let s = 0; for (let j = 0; j < n; j++) s += Math.ceil(HIRE[i][1] * m * Math.pow(up, owned + j)); return s; };
 // 「!」で開く、数の単位の早見表：[10の何乗, 漢字, 読み, ひとこと（たとえは大まかな数）]
 const UNIT_INFO = [
