@@ -53,12 +53,18 @@ const adminNeta_ = () => { const sh = sheet_('build_admin', ADMIN_COLS); const n
 const banned_ = () => { const sh = sheet_('build_bans', BAN_COLS); const n = sh.getLastRow() - 1; const set = {}; (n > 0 ? sh.getRange(2, 1, n, 1).getDisplayValues() : []).forEach(v => { if (v[0]) set[String(v[0]).trim()] = 1; }); return set; };
 const MAX_RUNS_PER_DAY = 30, MAX_VOTES_PER_DAY = 20;
 // 壺渡りのランキング
-const KOTSUBO_COLS = ['clientId', 'rid', 'total', 'maxDepth', 'updatedAt', 'firstAt', 'flags', 'depth', 'loops', 'pts', 'nb'];  // loops＝深度5を抜けて深度1へ戻った回数（周回の印★）。pts＝周回王の点・nb＝🔰（シーズン2から。期間ごとの表だけで使う）
+const KOTSUBO_COLS = ['clientId', 'rid', 'total', 'maxDepth', 'updatedAt', 'firstAt', 'flags', 'depth', 'loops', 'pts', 'nb', 'kills', 'loop0', 'fix'];  // kills＝そのシーズンに倒した夜の王（1日10体まで）・loop0＝シーズンの始まりの★・fix＝★の直しを終えた印  // loops＝深度5を抜けて深度1へ戻った回数（周回の印★）。pts＝周回王の点・nb＝🔰（シーズン2から。期間ごとの表だけで使う）
 const KSHEET = 'kotsubo2';  // Ver.1.2.4 から数え直した表（前の kotsubo は使わない）
 const KBAN_COLS = ['rid', 'memo', 'at'];
-// 周回（★）の直し（11/30）：調整前の古いアプリで★を安く重ねた人（★8以上の4人）を、★7（8周目の始まり）に合わせる。ユーザーの判断
-// アプリには返事の fix で知らせる（アプリが1回だけ★・マーク・雇った夜渡りを直す）。古いアプリを開いたままの間は、ここで★7として割り引いて載せる
-const LOOP_FIX_ID = 'f1130', LOOP_FIX = { 'cdf723bd5775': 7, '6df161e536f6': 7, 'a283444913b0': 7, '894854ef02af': 7 };
+// 周回（★）の直し（11/30 夜。ユーザーの判断）：調整前の古いアプリで★を安く重ねた5人の★を、4つ下げる（★7→★3・★10→★6）。マークは下げた★の分の稼ぎで割る
+// アプリには返事の fix で知らせる（アプリが1回だけ★・マーク・雇った夜渡りを直し、そのあとは fixed で知らせてくる）。直す前の行は、表に出すときに割り引いて見せる
+const LOOP_FIX_ID = 'f1201', LOOP_FIX = { '88127c504cf8': 3, 'cdf723bd5775': 3, '6df161e536f6': 3, '894854ef02af': 3, 'a283444913b0': 6 };
+// 表の1行（★を下げる人で、まだ直していない行）を割り引く。v＝B列から（0:rid 1:total 7:loops 12:fix）
+function adjRow_(v) {
+  const rid = String(v[0]), ft = LOOP_FIX[rid], loops = Number(v[7]) || 0, total = Number(v[1]) || 0;
+  if (ft == null || String(v[12] ?? '') === LOOP_FIX_ID || !(loops > ft)) return { rid: rid, total: total, loops: loops };
+  return { rid: rid, total: Math.floor(total / (loopGain_(loops) / loopGain_(ft))), loops: ft };
+}
 const loopGain_ = L => Math.pow(10, Math.min(L, 11)) * Math.pow(8, Math.max(0, L - 11));  // アプリの loopMult と同じ（★1〜11は10倍・★12からは8倍ずつ）
 // たどり着いた深度（0〜5）ごとの「これまでのマーク」の上限（10の何乗か）。高難易度の最後の夜の王の体力のおよそ1億倍（遊び続けても届かない大きさ）
 // v62：数字が伸びきった人がはじかれたとのおたよりで、どの深度も10万倍ゆるくした
@@ -83,14 +89,17 @@ const RENDA_NEW_MAX = 100000, RENDA_BURST_SEC = 600, RENDA_LONG_PER_SEC = 10;
 // マークのランキングも同じ期間で比べる（開催ごとに表が別になる）
 const SEASON_ID = RENDA_ID, SEASON_END = RENDA_END, SEASON_SHEET = 'kotsubo_' + SEASON_ID.replace(/-/g, '');
 // 壺の主（シーズン2から）：期間ごとの表から「壺の主・マーク王・連打王・周回王」の一覧（全員）を返す。アプリの kotsubo.js と同じ数え方
-// 周回王の点＝夜の王1体10点＋深度1つにつき2点＋★の点（★1〜3は5点・4〜7は3点・8〜20は1点・21からは0.5点ずつ）（1日10体まで）。壺の主＝周回王の点＋連打2500回で1点＋マークの桁1つで6点
-// 周回王の点はアプリが数えて送ってくる。シーズンが始まってからの日数×10体×1体の最大点 を超える分は受け付けない（減ったときは前の点のまま）
+// 周回王の点（11/30 作り直し）＝夜の王1体10点（1日10体まで）＋ そのシーズンに★を上げた点（★1〜7は1つ50点・★8〜20は20点・★21からは10点）。壺の主＝周回王の点＋連打2500回で1点＋マークの桁1つで6点
+// 周回王の点は、ここで「倒した数（kills）」と「★」から数える（アプリの点は使わない）。倒した数は、シーズンが始まってからの日数×10体まで
 // ★（周回）1つごとに稼ぎが10倍になるので、マークの上限（KOTSUBO_CAP_LOG10）も★1つにつき1桁ゆるめる
 const LORDS_FROM_ = Date.parse('2026-11-30T00:00:00+09:00'), LORDS_ON = CUR_SEASON_.start >= LORDS_FROM_;
 const KILL_PER_DAY = 10, MASTER_TAPS = 2500, MASTER_DIGIT = 6, BOARD_MAX = 2000;
-// ★の点はアプリと同じ：★1〜3は5点・★4〜7は3点・★8〜20は1点・★21からは0.5点ずつ（v65＋：青天井にしない）
-const loopScore_ = L => 5 * Math.min(L, 3) + 3 * Math.max(0, Math.min(L, 7) - 3) + Math.max(0, Math.min(L, 20) - 7) + 0.5 * Math.max(0, L - 20);
-const killMax_ = loops => 10 + 2 * 5 + loopScore_(loops);
+// ★を上げた点はアプリの loopBonus と同じ。シーズン2は★がこのシーズンから始まったので、シーズンの始まりの★は全員0
+const loopBonus_ = L => 50 * Math.min(L, 7) + 20 * Math.max(0, Math.min(L, 20) - 7) + 10 * Math.max(0, L - 20);
+const LOOP0_ZERO = SEASON_ID === '2026-11-30';
+const killsOf_ = v => String(v[10] ?? '') === '' ? Math.round((Number(v[8]) || 0) / 20) : Number(v[10]) || 0;  // v＝B列から。kills がまだない行（前の数え方の点）は、点から倒した数を見積もる
+const loopPts_ = (kills, loops, loop0, days) => 10 * Math.min(Math.max(0, kills), days * KILL_PER_DAY) + loopBonus_(loops) - loopBonus_(Math.min(Math.max(0, loop0), loops));
+const seasonDays_ = () => Math.min(7, Math.max(1, Math.floor((Date.now() - CUR_SEASON_.start) / 864e5) + 1));
 const digits_ = n => n >= 1 ? Math.floor(Math.log10(n)) + 1 : 0;
 const KOTSUBO_TOP = 10;  // 上位10人だけ返す。参加している人数は返さない（分母は見せない）
 const ridOf_ = clientId => Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, 'kotsubo:' + clientId).slice(0, 6).map(b => ((b + 256) % 256).toString(16).padStart(2, '0')).join('');
@@ -240,15 +249,7 @@ function doPost(e) {
       const fixTo0 = LOOP_FIX[rid], fixDone = fixTo0 != null && body.fixed === LOOP_FIX_ID;
       // アプリで直し終えた端末（fixed が届く）は、そのあと稼いだ分をふつうに数える（上限を付けたままだと、9割で止まって進まなくなるため）
       const fixTo = fixDone ? undefined : fixTo0, oldApp = fixTo != null && loops > fixTo;  // 直す人で、まだ直していないアプリから送ってきたとき（直したあとに★を上げた分は割り引かない）
-      let ptsScale = 1;
-      if (oldApp) { total = Math.floor(total / (loopGain_(loops) / loopGain_(fixTo))); ptsScale = killMax_(fixTo) / killMax_(loops); loops = fixTo; }
-      // さらにシーズンの間は、ふつうに遊んでいる人の一番のマークのすぐ下（9割）までにする（安く雇えた分の得が残るため。ユーザーの判断 B）
-      let fixCap;
-      if (fixTo != null && season) {
-        const bans0 = kbanned_(), rows0 = sh.getLastRow() > 1 ? sh.getRange(2, 2, sh.getLastRow() - 1, 2).getValues() : [];
-        const best = rows0.reduce((m, v) => v[0] && LOOP_FIX[v[0]] == null && !bans0[v[0]] ? Math.max(m, Number(v[1]) || 0) : m, 0);
-        fixCap = Math.floor(best * 0.9); total = Math.min(total, fixCap);
-      }
+      if (oldApp) { total = Math.floor(total / (loopGain_(loops) / loopGain_(fixTo))); loops = fixTo; }
       if (!isFinite(total) || total < 0 || !(maxDepth >= 0 && maxDepth <= 5)) return json_({ ok: false, error: 'bad data' });
       const prev = hit ? sh.getRange(hit.getRow(), 1, 1, KOTSUBO_COLS.length).getValues()[0] : null;
       const prevTotal = prev ? Number(prev[2]) || 0 : 0, prevAt = prev ? Date.parse(prev[4]) || now.getTime() : now.getTime();
@@ -280,23 +281,26 @@ function doPost(e) {
       if (season && LORDS_ON && !frozen) {
         const h3 = sh.getRange('A:A').createTextFinder(clientId).matchEntireCell(true).findNext();
         if (h3) {
-          const prevPts = prev ? Number(prev[9]) || 0 : 0, days = Math.floor((now.getTime() - CUR_SEASON_.start) / 864e5) + 1;
-          const cap = days * KILL_PER_DAY * killMax_(loops), want = Math.max(0, Number(body.pts) || 0) * ptsScale;
-          const pts = fixTo != null ? Math.min(want, cap) : Math.max(prevPts, Math.min(want, cap));  // 直す人は、前の点より下がってもよい
-          if (want > cap) sh.getRange(h3.getRow(), 7).setValue((Number(sh.getRange(h3.getRow(), 7).getValue()) || 0) + 1);
-          sh.getRange(h3.getRow(), 10, 1, 2).setNumberFormat('@').setValues([[String(Math.round(pts * 10) / 10), body.nb === true ? '1' : '']]);
+          const days = seasonDays_(), capK = days * KILL_PER_DAY;
+          // 倒した数：新しいアプリは kills を送ってくる。前のアプリは点だけなので、点から見積もる
+          const wantK = body.kills != null ? Math.max(0, Math.floor(Number(body.kills)) || 0) : Math.round(Math.max(0, Number(body.pts) || 0) / 20);
+          const loop0 = prev && String(prev[12] ?? '') !== '' ? Number(prev[12]) || 0 : LOOP0_ZERO ? 0 : loops;
+          const kills = Math.min(wantK, capK), pts = loopPts_(kills, loops, loop0, days);
+          if (body.kills != null && wantK > capK) sh.getRange(h3.getRow(), 7).setValue((Number(sh.getRange(h3.getRow(), 7).getValue()) || 0) + 1);
+          const fixMark = fixDone ? LOOP_FIX_ID : prev ? String(prev[13] || '') : '';
+          sh.getRange(h3.getRow(), 10, 1, 5).setNumberFormat('@').setValues([[String(pts), body.nb === true ? '1' : '', String(kills), String(Math.min(loop0, loops)), fixMark]]);
         }
         CacheService.getScriptCache().remove('boards_' + SEASON_ID);
       }
       // 自分の順位（受け付けなかったときは、前の記録で数える）。人数は返さない
       const mine = accepted && !frozen ? total : prevTotal, bans = kbanned_();
-      const all = sh.getLastRow() > 1 ? sh.getRange(2, 2, sh.getLastRow() - 1, 2).getValues().filter(v => v[0] && !bans[v[0]] && Number(v[1]) > 0) : [];
-      const rank = mine > 0 ? all.filter(v => Number(v[1]) > mine).length + 1 : 0;
+      const all = sh.getLastRow() > 1 ? sh.getRange(2, 2, sh.getLastRow() - 1, 13).getValues().filter(v => v[0] && !bans[v[0]] && String(v[0]) !== rid).map(adjRow_).filter(x => x.total > 0) : [];
+      const rank = mine > 0 ? all.filter(x => x.total > mine).length + 1 : 0;
       // 上位の一覧は、ここ（参加して数字を送ってきた端末への返事）でだけ返す。参加していない人は見られない
       // 連打王：期間の始まりから、終わって1週間までは、叩いた回数も受け取って順位と上位を返す
       const renda = body.rendaId === RENDA_ID && now.getTime() >= RENDA_START && now.getTime() < RENDA_END + RENDA_SHOW_MS ? renda_(clientId, rid, body.renda, now, bans) : undefined;
       const boards = season && LORDS_ON ? boards_(SEASON_ID, bans) : undefined;  // 壺の主の一覧（期間ごとの表で参加している人だけ）
-      return json_({ ok: true, accepted: accepted, why: accepted ? undefined : tooBig ? 'big' : 'fast', rank: rank, rid: rid, fix: fixTo0 != null ? { id: LOOP_FIX_ID, loops: fixTo0, cap: fixCap } : undefined, top: kotsuboTop_(sheetName, season ? 'kotsubo_rank_' + SEASON_ID : 'kotsubo_rank2'), renda: renda, boards: boards });
+      return json_({ ok: true, accepted: accepted, why: accepted ? undefined : tooBig ? 'big' : 'fast', rank: rank, rid: rid, fix: fixTo0 != null ? { id: LOOP_FIX_ID, loops: fixTo0 } : undefined, top: kotsuboTop_(sheetName, season ? 'kotsubo_rank_' + SEASON_ID : 'kotsubo_rank2'), renda: renda, boards: boards });
     }
     if (body.type === 'build_put' || body.type === 'build_del') {
       const presetId = str_(body.id, 60);
@@ -530,9 +534,11 @@ function boards_(id, bans) {
   const cache = CacheService.getScriptCache(), key = 'boards_' + id, hit = cache.get(key);
   if (hit) return JSON.parse(hit);
   const tag = id.replace(/-/g, ''), ks = sheet_('kotsubo_' + tag, KOTSUBO_COLS), rs = sheet_('renda_' + tag, RENDA_COLS), ppl = {};
-  // 列：B=rid, C=total, I=loops, J=pts, K=nb
-  (ks.getLastRow() > 1 ? ks.getRange(2, 2, ks.getLastRow() - 1, 10).getValues() : []).forEach(v => { if (!v[0] || bans[v[0]]) return;
-    ppl[v[0]] = { rid: String(v[0]), mark: Number(v[1]) || 0, loops: Number(v[7]) || 0, pts: Number(v[8]) || 0, nb: String(v[9]) === '1', taps: 0 }; });
+  // 列：B=rid, C=total, I=loops, J=pts, K=nb, L=kills, M=loop0, N=fix。周回王の点は、倒した数と★からここで数え直す（前の数え方の点の行も、新しい数え方で出す）
+  const days = seasonDays_();
+  (ks.getLastRow() > 1 ? ks.getRange(2, 2, ks.getLastRow() - 1, 13).getValues() : []).forEach(v => { if (!v[0] || bans[v[0]]) return;
+    const a = adjRow_(v), l0 = String(v[11] ?? '') === '' ? (LOOP0_ZERO ? 0 : a.loops) : Number(v[11]) || 0;
+    ppl[v[0]] = { rid: a.rid, mark: a.total, loops: a.loops, pts: loopPts_(killsOf_(v), a.loops, l0, days), nb: String(v[9]) === '1', taps: 0 }; });
   (rs.getLastRow() > 1 ? rs.getRange(2, 2, rs.getLastRow() - 1, 2).getValues() : []).forEach(v => { const p = ppl[v[0]]; if (p) p.taps = Number(v[1]) || 0; });
   const list = Object.keys(ppl).map(r => ppl[r]);
   list.forEach(x => { x.master = Math.round((x.pts + x.taps / MASTER_TAPS + MASTER_DIGIT * digits_(x.mark)) * 10) / 10; });
@@ -547,8 +553,8 @@ function kotsuboTop_(sheetName, key) {
   const hit = cache.get(key);
   if (hit) return JSON.parse(hit);
   const sh = sheet_(sheetName, KOTSUBO_COLS), bans = kbanned_();
-  const all = sh.getLastRow() > 1 ? sh.getRange(2, 2, sh.getLastRow() - 1, 8).getValues().filter(v => v[0] && !bans[v[0]] && Number(v[1]) > 0) : [];
-  const top = all.map(v => ({ rid: String(v[0]), total: Number(v[1]), loops: Number(v[7]) || 0 })).sort((a, b) => b.total - a.total).slice(0, KOTSUBO_TOP);
+  const all = sh.getLastRow() > 1 ? sh.getRange(2, 2, sh.getLastRow() - 1, 13).getValues().filter(v => v[0] && !bans[v[0]]).map(adjRow_).filter(x => x.total > 0) : [];
+  const top = all.sort((a, b) => b.total - a.total).slice(0, KOTSUBO_TOP);
   cache.put(key, JSON.stringify(top), 180);
   return top;
 }

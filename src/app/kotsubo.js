@@ -433,37 +433,35 @@ const rendaIco = i => i === 0
 // マークのランキングも、連打王と同じ期間で比べる（期間中に稼いだマーク）。期間が始まってから最初に数えたときの「これまでのマーク」を起点にする。
 // 期間が終わったら、受け取り口がそのときの数字で止める（結果は連打王と同じく1週間出す）
 let SEASON = RENDA;
-function seasonBase(k) { if (Date.now() >= SEASON.start && k.rankSeason !== SEASON.id) { k.rankSeason = SEASON.id; k.rankBase = k.total || 0; k.rankGain = 0; } }
+function seasonBase(k) { if (Date.now() >= SEASON.start && k.rankSeason !== SEASON.id) { k.rankSeason = SEASON.id; k.rankBase = k.total || 0; k.rankGain = 0; k.rankLoop0 = loopsOf(k); } }  // rankLoop0＝シーズンの始まりの★（周回王の★の点は、ここから上げた分）
 // ── 壺の主（シーズン2から）：総合の「壺の主」と、その下の「マーク王」「連打王」「周回王」 ──
-// 周回王＝そのシーズンに倒した夜の王の点数（1体10点。深度1つにつき＋2点、そのシーズンに増やした★は1〜3が＋5点・4〜7が＋3点・8〜20が＋1点・21からは＋0.5点ずつ）
-// 壺の主＝決まった点数の足し算：夜の王の点（周回王と同じ）＋ 小壺1万回で4点 ＋ マークの桁1つで6点（全員を足すと、周回45%・連打30%・マーク25%くらい。ずれてきたらシーズンの終わりに見直す）
+// 周回王（11/30 作り直し。ユーザーの判断）＝夜の王1体10点（1日10体まで）＋ そのシーズンに★を上げた点（上げたときに1回だけ：★1〜7は1つ50点・★8〜20は20点・★21からは10点）
+// 深度の点や「1体ごとの★の点」はやめた（★を上げて深度1に戻ると点が下がり、周回した人がしていない人より下になったため）。シーズン2は★がこのシーズンから始まったので、全員★0から数える
+// 壺の主＝決まった点数の足し算：周回王の点 ＋ 小壺1万回で4点 ＋ マークの桁1つで6点（全員を足すと、周回45%・連打30%・マーク25%くらい。ずれてきたらシーズンの終わりに見直す）
 // 🔰＝まだ深き壺を開けていない人（1周目の夜の王を倒しきっていない）。🔰だけの順位も見られる
 // 周回王で数える討伐は1日10体まで（★が増えるほど速く倒せるので、何周もして点が青天井にならないように）
 // 受け取り口が一覧（boards）を返してきたときだけ、この形で出す（返さない間は、今までのランキングのまま）。開発用の画面では見本を出す
 const LORDS_FROM = Date.parse('2026-11-30T00:00:00+09:00');
-const KILL_PT = 10, KILL_DEPTH = 2, KILL_LOOP = 5, KILL_PER_DAY = 10, MASTER_TAPS = 2500, MASTER_DIGIT = 6;
-// ★の点は、★が増えるほど1つあたりを小さくする（頑張った分は残しつつ、青天井にしない）：★1〜3は5点・★4〜7は3点・★8〜20は1点・★21からは0.5点ずつ
-const loopScore = L => 5 * Math.min(L, 3) + 3 * Math.max(0, Math.min(L, 7) - 3) + Math.max(0, Math.min(L, 20) - 7) + 0.5 * Math.max(0, L - 20);
-const killPt = (d, loops) => KILL_PT + KILL_DEPTH * d + loopScore(loops);
+const KILL_PT = 10, KILL_PER_DAY = 10, MASTER_TAPS = 2500, MASTER_DIGIT = 6;
+// ★を上げた点（受け取り口の loopBonus_ と同じ）：★が増えるほど1つあたりを小さくする（頑張った分は残しつつ、青天井にしない）
+const loopBonus = L => 50 * Math.min(L, 7) + 20 * Math.max(0, Math.min(L, 20) - 7) + 10 * Math.max(0, L - 20);
 const seasonPts = k => k.sp && k.sp.id === SEASON.id ? k.sp : { id: SEASON.id, pts: 0, kills: 0 };
+const loopPtsOf = k => KILL_PT * (seasonPts(k).kills || 0) + loopBonus(loopsOf(k)) - loopBonus(Math.min(k.rankLoop0 || 0, loopsOf(k)));  // 上げた★の段の点（★7→★8なら20点）
 function addKillPts(k) {
   const t = Date.now(); if (!H.devHost && (t < SEASON.start || t >= SEASON.end)) return;
   const sp = seasonPts(k), day = jstDay(), today = sp.day === day ? sp.today || 0 : 0;
   if (today >= KILL_PER_DAY) return;  // 今日はもう10体数えた
-  // ★の点は「そのシーズンに増やした★」だけで数える（★の多い人がずっと有利にならないように）。loop0＝そのシーズンで最初に数えたときの★
-  // （シーズン2の途中から入れたので、シーズン2は、この直しのあとで初めて数えたときの★から）。最初からにして★が減ったときは0
-  const loop0 = sp.loop0 ?? loopsOf(k), gained = Math.max(0, loopsOf(k) - loop0);
-  k.sp = { id: SEASON.id, pts: Math.round((sp.pts + killPt(depthOf(k), gained)) * 10) / 10, kills: sp.kills + 1, day, today: today + 1, loop0 };
+  k.sp = { id: SEASON.id, pts: (sp.kills + 1) * KILL_PT, kills: sp.kills + 1, day, today: today + 1 };
 }
 const digitsOf = n => n >= 1 ? Math.floor(Math.log10(n)) + 1 : 0;
 // 壺の主の点（ppl＝{ mark, taps, pts } の一覧。受け取り口でも同じ数え方をする）
 function masterPts(ppl) { ppl.forEach(x => { x.master = Math.round((x.pts + x.taps / MASTER_TAPS + MASTER_DIGIT * digitsOf(x.mark)) * 10) / 10; }); }
 const isNewbie = k => maxDepthOf(k) === 0 && (k.lords || 0) < BOSSES.length;  // 🔰：まだ深き壺を開けていない
 const BOARDS = [
-  ['master', '👑 壺の主', '総合の王。夜の王を1体倒すと10点（深度1つにつき＋2点。そのシーズンに増やした★は、1〜3が1つ＋5点・4〜7が＋3点・8〜20が＋1点・21からは＋0.5点）／小壺を1万回叩くと4点／マークの桁が1つ増えると6点'],
+  ['master', '👑 壺の主', '総合の王。周回王の点（夜の王1体10点・1日10体まで。★を1つ上げると★1〜7は＋50点・★8〜20は＋20点・★21〜は＋10点）／小壺を1万回叩くと4点／マークの桁が1つ増えると6点'],
   ['mark', '💰 マーク王', 'シーズンの間に稼いだマーク'],
   ['renda', '🥊 連打王', 'シーズンの間に小壺を叩いた回数（夜の王との戦いの中も数えます）'],
-  ['loop', '🔁 周回王', '夜の王を1体倒すと10点（深度1つにつき＋2点。そのシーズンに増やした★は、1〜3が1つ＋5点・4〜7が＋3点・8〜20が＋1点・21からは＋0.5点）。数えるのは1日10体まで'],
+  ['loop', '🔁 周回王', '夜の王討伐：1体10点／※数えるのは1日10体まで／★を1つ上げる：／　★1〜7　＋50点／　★8〜20　＋20点／　★21〜　＋10点／例）10体倒して、★を1つ上げた＝150点'],
 ];
 const PAGE = 10;
 // 開発用：20人が参加している想定の見本（自分は、この端末の本当の数字で入る）。[★, 深度, マーク, 連打, 倒した夜の王]
@@ -471,8 +469,8 @@ function devBoards(k) {
   const ppl = [[3, 5, 1e44, 480000, 30], [2, 5, 3e40, 260000, 24], [1, 5, 8e37, 520000, 18], [1, 4, 2e33, 150000, 14], [0, 5, 6e31, 90000, 6], [0, 4, 9e29, 310000, 9],
     [0, 4, 3e28, 60000, 7], [0, 3, 5e24, 210000, 12], [0, 3, 7e22, 40000, 10], [0, 2, 1e19, 180000, 15], [0, 2, 4e17, 20000, 9], [0, 1, 9e13, 330000, 18],
     [0, 1, 2e12, 12000, 11], [0, 0, 5e9, 260000, 10], [0, 0, 8e8, 70000, 10], [0, 0, 3e7, 5000, 8], [0, 0, 9e5, 120000, 5], [0, 0, 4e4, 800, 3], [0, 0, 2e3, 30, 1]]
-    .map(([loops, d, mark, taps, kills], i) => ({ rid: `dev-${i}`, loops, nb: !loops && !d && kills < 10, mark, taps, pts: Math.round(kills * killPt(d, loops) * 10) / 10 }));
-  const sp = seasonPts(k); ppl.push({ rid: 'dev-me', loops: loopsOf(k), nb: isNewbie(k), mark: rankValue(k), taps: rendaOf(k), pts: sp.pts });
+    .map(([loops, d, mark, taps, kills], i) => ({ rid: `dev-${i}`, loops, nb: !loops && !d && kills < 10, mark, taps, pts: kills * KILL_PT + loopBonus(loops) }));
+  ppl.push({ rid: 'dev-me', loops: loopsOf(k), nb: isNewbie(k), mark: rankValue(k), taps: rendaOf(k), pts: loopPtsOf(k) });
   masterPts(ppl);
   const by = key => ppl.map(x => ({ rid: x.rid, loops: x.loops, nb: x.nb, v: x[key] })).filter(x => x.v > 0 || x.rid === 'dev-me').sort((a, b) => b.v - a.v);
   return { master: by('master'), mark: by('mark'), renda: by('taps'), loop: by('pts') };
@@ -487,7 +485,7 @@ function lordsBody(k) {
   const page = Math.min(pages - 1, Math.max(0, ui.page ?? (idx >= 0 ? Math.floor(idx / PAGE) : 0)));
   const fmt = n => k.fullDigits ? Math.floor(n).toLocaleString('ja-JP') : fmtM(n);
   const val = v => id === 'mark' ? `${fmt(v)} マーク` : id === 'renda' ? `${Math.floor(v).toLocaleString('ja-JP')} 回` : `${(+v).toLocaleString('ja-JP', { maximumFractionDigits: 1 })} 点`;
-  const sp = seasonPts(k), mineV = id === 'master' ? all.find(x => x.rid === me)?.v ?? 0 : { mark: rankValue(k), renda: rendaOf(k), loop: sp.pts }[id];
+  const mineV = id === 'master' ? all.find(x => x.rid === me)?.v ?? 0 : { mark: rankValue(k), renda: rendaOf(k), loop: loopPtsOf(k) }[id];
   const admin = !!H.adminKey?.();
   const adm = x => admin && x.rid !== me ? ['rank_del', 'rank_ban'].map(op => { const key = `${op}:${x.rid}`; return `<button class="link-btn k-rank-adm" data-act="kRankAdmin" data-v="${key}">${ui.rankConfirm === key ? 'もう一度押す' : op === 'rank_del' ? '消す' : '締め出す'}</button>`; }).join('') : '';
   const rows = list.slice(page * PAGE, page * PAGE + PAGE).map((x, j) => { const i = page * PAGE + j, self = x.rid === me;
@@ -517,7 +515,7 @@ function rankSend(force) {
   if (!navigator.onLine) { rankFailed = true; paintRank(); return; }
   rankLoading = true; rankFailed = false;
   const now = Date.now(), renda = now >= RENDA.start && now < RENDA_SHOW ? { rendaId: RENDA.id, renda: rendaOf(k) } : {};
-  const season = k.rankSeason === SEASON.id ? { season: SEASON.id, pts: seasonPts(k).pts, nb: isNewbie(k) } : {};  // pts＝周回王の点・nb＝🔰（受け取り口はシーズン2から使う）
+  const season = k.rankSeason === SEASON.id ? { season: SEASON.id, pts: loopPtsOf(k), kills: seasonPts(k).kills || 0, nb: isNewbie(k) } : {};  // pts＝周回王の点（受け取り口は kills と★から数え直す）・nb＝🔰
   H.postOnline({ type: 'kotsubo2', total: rankValue(k), maxDepth: maxDepthOf(k), depth: depthOf(k), loops: loopsOf(k), fixed: k.loopFix, ...season, ...renda }).then(r => {
     if (!r?.ok) { if (r?.error === 'banned') { k.rankJoin = false; k.rankMe = null; rankList = null; H.save(); } else rankFailed = true; return; }
     k.rankMe = { rank: r.rank, rid: r.rid, accepted: r.accepted !== false, why: r.why === 'big' ? 'big' : 'fast', at: Date.now() }; applyLoopFix(k, r.fix); H.save();
@@ -538,7 +536,7 @@ function applyLoopFix(k, fix) {
   const cap = Number(fix.cap) >= 0 ? Number(fix.cap) : Infinity;  // シーズン中のマークは、ふつうに遊んでいる人の一番のすぐ下まで（受け取り口が数える）
   k.total = Math.floor((k.total || 0) / r); if (k.rankGain != null) k.rankGain = Math.min(Math.floor(k.rankGain / r), cap);
   k.rankBase = Math.min(k.rankBase || 0, k.total);
-  if (k.sp && k.sp.id === SEASON.id) { const l0 = Math.min(k.sp.loop0 ?? to, to); k.sp = { ...k.sp, loop0: l0, pts: Math.round(Math.min(k.sp.pts, (k.sp.kills || 0) * killPt(DEPTH_MAX, to - l0)) * 10) / 10 }; }
+  if ((k.rankLoop0 || 0) > to) k.rankLoop0 = to;
   fight = null; rushUntil = itemRushUntil = 0;
   Object.assign(k, { loops: to, bank: BOSSES.length, lords: 0, lordAt: Date.now(), scarHp: null, scarReady: false, depth: 1, order: makeOrder(), mark: 0, hires: {}, maxDepth: DEPTH_MAX });
   H.toast(`調整のため、周回を★${to}（${to + 1}周目の始まり）に合わせました`); rankSentAt = 0; if (H.tab() === 'kotsubo') H.render();
