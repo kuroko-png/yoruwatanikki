@@ -194,7 +194,8 @@ const LOOP_GAIN = 10, loopOn = () => H.devHost || Date.now() >= LORDS_FROM;
 // ★の倍率は2段：★1〜11は（稼ぎ10倍・夜の王の硬さ9倍・雇う値段9倍）、★12からは1つごとに（稼ぎ8倍・硬さ15倍・値段10倍）。
 // ★12からは周回するほど硬くなる（ユーザーの判断 11/30：★11まででも楽すぎたため。消えぬ爪痕を使って頑張って倒す）
 const LOOP_EASY = 11;
-const loopPow = (k, a, b) => { if (!loopOn()) return 1; const L = loopsOf(k); return Math.pow(a, Math.min(L, LOOP_EASY)) * Math.pow(b, Math.max(0, L - LOOP_EASY)); };
+const powAt = (L, a, b) => Math.pow(a, Math.min(L, LOOP_EASY)) * Math.pow(b, Math.max(0, L - LOOP_EASY));
+const loopPow = (k, a, b) => loopOn() ? powAt(loopsOf(k), a, b) : 1;
 const loopMult = k => loopPow(k, LOOP_GAIN, 8);
 // 周回で上がる「夜の王の硬さ」と「雇う値段」：★11までは9倍ずつ（稼ぎの10倍より少しだけ小さく、周回するほどほんの少し楽に）、★12からは硬さ15倍・値段10倍ずつ
 const loopHp = k => loopPow(k, 9, 15), loopPrice = k => loopPow(k, 9, 10);
@@ -517,15 +518,30 @@ function rankSend(force) {
   rankLoading = true; rankFailed = false;
   const now = Date.now(), renda = now >= RENDA.start && now < RENDA_SHOW ? { rendaId: RENDA.id, renda: rendaOf(k) } : {};
   const season = k.rankSeason === SEASON.id ? { season: SEASON.id, pts: seasonPts(k).pts, nb: isNewbie(k) } : {};  // pts＝周回王の点・nb＝🔰（受け取り口はシーズン2から使う）
-  H.postOnline({ type: 'kotsubo2', total: rankValue(k), maxDepth: maxDepthOf(k), depth: depthOf(k), loops: loopsOf(k), ...season, ...renda }).then(r => {
+  H.postOnline({ type: 'kotsubo2', total: rankValue(k), maxDepth: maxDepthOf(k), depth: depthOf(k), loops: loopsOf(k), fixed: k.loopFix, ...season, ...renda }).then(r => {
     if (!r?.ok) { if (r?.error === 'banned') { k.rankJoin = false; k.rankMe = null; rankList = null; H.save(); } else rankFailed = true; return; }
-    k.rankMe = { rank: r.rank, rid: r.rid, accepted: r.accepted !== false, why: r.why === 'big' ? 'big' : 'fast', at: Date.now() }; H.save();
+    k.rankMe = { rank: r.rank, rid: r.rid, accepted: r.accepted !== false, why: r.why === 'big' ? 'big' : 'fast', at: Date.now() }; applyLoopFix(k, r.fix); H.save();
     if (Array.isArray(r.top)) { rankList = { top: r.top.slice(0, 10), boards: r.boards && typeof r.boards === 'object' ? r.boards : null }; rankListAt = Date.now(); }
     if (r.renda && Array.isArray(r.renda.top)) { k.rendaMe = { rank: r.renda.rank, accepted: r.renda.accepted !== false }; rendaList = { top: r.renda.top.slice(0, 10) };
       // 受け取り口の回数のほうが多いとき（最初からにした・別の端末から戻したなど）は、そちらに合わせて続きから数える
       const srv = Math.floor(Number(r.renda.taps)) || 0; if (srv > rendaOf(k)) k.renda = { id: RENDA.id, n: srv };
       H.save(); }
   }).catch(() => { rankFailed = true; }).finally(() => { rankLoading = false; paintRank(); });
+}
+// 周回（★）の直し（11/30。ユーザーの判断）：調整前の古いアプリで★を安く重ねた人に、受け取り口が「★をいくつに合わせるか」を返す。1回だけ、
+// ★をその数にして、その周回の始まり（深度1・手持ち0・雇った夜渡りなし）に戻す。これまでのマーク・シーズン中のマークは、★を下げた分の稼ぎで割り引く。
+// 周回王の点は「1体あたりの最大の点」を★に合わせて小さくする。遺物・心得と極意・アイテム・討伐ボーナスはそのまま
+function applyLoopFix(k, fix) {
+  const to = Math.floor(Number(fix?.loops)); if (!fix || !(to >= 0) || k.loopFix === fix.id) return;
+  k.loopFix = fix.id; const from = loopsOf(k); if (from <= to) return;
+  const r = powAt(from, LOOP_GAIN, 8) / powAt(to, LOOP_GAIN, 8);
+  const cap = Number(fix.cap) >= 0 ? Number(fix.cap) : Infinity;  // シーズン中のマークは、ふつうに遊んでいる人の一番のすぐ下まで（受け取り口が数える）
+  k.total = Math.floor((k.total || 0) / r); if (k.rankGain != null) k.rankGain = Math.min(Math.floor(k.rankGain / r), cap);
+  k.rankBase = Math.min(k.rankBase || 0, k.total);
+  if (k.sp && k.sp.id === SEASON.id) { const l0 = Math.min(k.sp.loop0 ?? to, to); k.sp = { ...k.sp, loop0: l0, pts: Math.round(Math.min(k.sp.pts, (k.sp.kills || 0) * killPt(DEPTH_MAX, to - l0)) * 10) / 10 }; }
+  fight = null; rushUntil = itemRushUntil = 0;
+  Object.assign(k, { loops: to, bank: BOSSES.length, lords: 0, lordAt: Date.now(), scarHp: null, scarReady: false, depth: 1, order: makeOrder(), mark: 0, hires: {}, maxDepth: DEPTH_MAX });
+  H.toast(`調整のため、周回を★${to}（${to + 1}周目の始まり）に合わせました`); rankSentAt = 0; if (H.tab() === 'kotsubo') H.render();
 }
 // ランキングを開いたとき：一覧が古ければ（3分）、送り直して新しい一覧をもらう
 function loadRank(force) { if (force || !rankList || Date.now() - rankListAt >= RANK_LIST_TTL) rankSend(true); }

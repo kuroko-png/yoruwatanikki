@@ -56,6 +56,10 @@ const MAX_RUNS_PER_DAY = 30, MAX_VOTES_PER_DAY = 20;
 const KOTSUBO_COLS = ['clientId', 'rid', 'total', 'maxDepth', 'updatedAt', 'firstAt', 'flags', 'depth', 'loops', 'pts', 'nb'];  // loops＝深度5を抜けて深度1へ戻った回数（周回の印★）。pts＝周回王の点・nb＝🔰（シーズン2から。期間ごとの表だけで使う）
 const KSHEET = 'kotsubo2';  // Ver.1.2.4 から数え直した表（前の kotsubo は使わない）
 const KBAN_COLS = ['rid', 'memo', 'at'];
+// 周回（★）の直し（11/30）：調整前の古いアプリで★を安く重ねた人（★8以上の4人）を、★7（8周目の始まり）に合わせる。ユーザーの判断
+// アプリには返事の fix で知らせる（アプリが1回だけ★・マーク・雇った夜渡りを直す）。古いアプリを開いたままの間は、ここで★7として割り引いて載せる
+const LOOP_FIX_ID = 'f1130', LOOP_FIX = { 'cdf723bd5775': 7, '6df161e536f6': 7, 'a283444913b0': 7, '894854ef02af': 7 };
+const loopGain_ = L => Math.pow(10, Math.min(L, 11)) * Math.pow(8, Math.max(0, L - 11));  // アプリの loopMult と同じ（★1〜11は10倍・★12からは8倍ずつ）
 // たどり着いた深度（0〜5）ごとの「これまでのマーク」の上限（10の何乗か）。高難易度の最後の夜の王の体力のおよそ1億倍（遊び続けても届かない大きさ）
 // v62：数字が伸びきった人がはじかれたとのおたよりで、どの深度も10万倍ゆるくした
 const KOTSUBO_CAP_LOG10 = [25, 29, 33, 38, 44, 51];
@@ -230,7 +234,17 @@ function doPost(e) {
       }
       if (kbanned_()[rid]) { if (hit) sh.deleteRow(hit.getRow()); return json_({ ok: false, error: 'banned' }); }
       let total = Math.floor(Number(body.total)); const maxDepth = Math.floor(Number(body.maxDepth)), depth = Math.min(5, Math.max(0, Math.floor(Number(body.depth)) || 0));
-      const loops = maxDepth >= 5 ? Math.min(99, Math.max(0, Math.floor(Number(body.loops)) || 0)) : 0;
+      let loops = maxDepth >= 5 ? Math.min(99, Math.max(0, Math.floor(Number(body.loops)) || 0)) : 0;
+      const fixTo = LOOP_FIX[rid], oldApp = fixTo != null && body.fixed !== LOOP_FIX_ID && loops > fixTo;  // 直す人で、まだ直していないアプリから送ってきたとき（直したあとに★を上げた分は割り引かない）
+      let ptsScale = 1;
+      if (oldApp) { total = Math.floor(total / (loopGain_(loops) / loopGain_(fixTo))); ptsScale = killMax_(fixTo) / killMax_(loops); loops = fixTo; }
+      // さらにシーズンの間は、ふつうに遊んでいる人の一番のマークのすぐ下（9割）までにする（安く雇えた分の得が残るため。ユーザーの判断 B）
+      let fixCap;
+      if (fixTo != null && season) {
+        const bans0 = kbanned_(), rows0 = sh.getLastRow() > 1 ? sh.getRange(2, 2, sh.getLastRow() - 1, 2).getValues() : [];
+        const best = rows0.reduce((m, v) => v[0] && LOOP_FIX[v[0]] == null && !bans0[v[0]] ? Math.max(m, Number(v[1]) || 0) : m, 0);
+        fixCap = Math.floor(best * 0.9); total = Math.min(total, fixCap);
+      }
       if (!isFinite(total) || total < 0 || !(maxDepth >= 0 && maxDepth <= 5)) return json_({ ok: false, error: 'bad data' });
       const prev = hit ? sh.getRange(hit.getRow(), 1, 1, KOTSUBO_COLS.length).getValues()[0] : null;
       const prevTotal = prev ? Number(prev[2]) || 0 : 0, prevAt = prev ? Date.parse(prev[4]) || now.getTime() : now.getTime();
@@ -263,8 +277,8 @@ function doPost(e) {
         const h3 = sh.getRange('A:A').createTextFinder(clientId).matchEntireCell(true).findNext();
         if (h3) {
           const prevPts = prev ? Number(prev[9]) || 0 : 0, days = Math.floor((now.getTime() - CUR_SEASON_.start) / 864e5) + 1;
-          const cap = days * KILL_PER_DAY * killMax_(loops), want = Math.max(0, Number(body.pts) || 0);
-          const pts = Math.max(prevPts, Math.min(want, cap));
+          const cap = days * KILL_PER_DAY * killMax_(loops), want = Math.max(0, Number(body.pts) || 0) * ptsScale;
+          const pts = fixTo != null ? Math.min(want, cap) : Math.max(prevPts, Math.min(want, cap));  // 直す人は、前の点より下がってもよい
           if (want > cap) sh.getRange(h3.getRow(), 7).setValue((Number(sh.getRange(h3.getRow(), 7).getValue()) || 0) + 1);
           sh.getRange(h3.getRow(), 10, 1, 2).setNumberFormat('@').setValues([[String(Math.round(pts * 10) / 10), body.nb === true ? '1' : '']]);
         }
@@ -278,7 +292,7 @@ function doPost(e) {
       // 連打王：期間の始まりから、終わって1週間までは、叩いた回数も受け取って順位と上位を返す
       const renda = body.rendaId === RENDA_ID && now.getTime() >= RENDA_START && now.getTime() < RENDA_END + RENDA_SHOW_MS ? renda_(clientId, rid, body.renda, now, bans) : undefined;
       const boards = season && LORDS_ON ? boards_(SEASON_ID, bans) : undefined;  // 壺の主の一覧（期間ごとの表で参加している人だけ）
-      return json_({ ok: true, accepted: accepted, why: accepted ? undefined : tooBig ? 'big' : 'fast', rank: rank, rid: rid, top: kotsuboTop_(sheetName, season ? 'kotsubo_rank_' + SEASON_ID : 'kotsubo_rank2'), renda: renda, boards: boards });
+      return json_({ ok: true, accepted: accepted, why: accepted ? undefined : tooBig ? 'big' : 'fast', rank: rank, rid: rid, fix: fixTo != null ? { id: LOOP_FIX_ID, loops: fixTo, cap: fixCap } : undefined, top: kotsuboTop_(sheetName, season ? 'kotsubo_rank_' + SEASON_ID : 'kotsubo_rank2'), renda: renda, boards: boards });
     }
     if (body.type === 'build_put' || body.type === 'build_del') {
       const presetId = str_(body.id, 60);
