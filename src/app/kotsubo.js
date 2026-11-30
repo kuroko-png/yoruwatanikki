@@ -189,7 +189,7 @@ const st = () => {
 // ---------- 数え方 ----------
 const hireMult = (k, id) => (k.ups[`h10:${id}`] ? 2 : 1) * (k.ups[`h25:${id}`] ? 2 : 1);
 // 夜の王の討伐ボーナス（前の周回の分 bank も含む）×深度の稼ぎ
-// 周回の加護（シーズン2から）：★1つごとに、すべての稼ぎ（叩く力も）が10倍。夜の王の体力は9倍ずつ上げる（v65＋：平方根だと深度3がワンパンになり、周回が簡単になりすぎたため。稼ぎの10倍より少し小さくして、周回するほどほんの少し楽に）
+// 周回の加護（シーズン2から）：★1つごとに、すべての稼ぎ（叩く力も）が10倍。夜の王の体力と雇う値段は、下の loopHp・loopPrice（★11までは9倍ずつ、★12からは15倍・10倍ずつ）
 const LOOP_GAIN = 10, loopOn = () => H.devHost || Date.now() >= LORDS_FROM;
 // ★の倍率は2段：★1〜11は（稼ぎ10倍・夜の王の硬さ9倍・雇う値段9倍）、★12からは1つごとに（稼ぎ8倍・硬さ15倍・値段10倍）。
 // ★12からは周回するほど硬くなる（ユーザーの判断 11/30：★11まででも楽すぎたため。消えぬ爪痕を使って頑張って倒す）
@@ -287,7 +287,7 @@ let prep = null, countdown = null, lastTick0 = 0;
 // 常夜の小壺から出た常夜ラッシュは、すぐには始めず、ためておく（1つまで）。「始める」を押すと「3・2・1」のあとに始まる（戦い中はすぐ）。壺渡りの画面を離れると消える
 let rushHeld = false;
 const $ = id => document.getElementById(id);
-function gain(k, n) { k.mark += n; k.total += n; }
+function gain(k, n) { k.mark += n; k.total += n; if (k.rankGain != null) k.rankGain += n; }
 // 常夜の小壺：次に出るまで100〜300秒（v62 で前の2倍に。多すぎたため）。常夜の嗅覚で半分
 function scheduleJar(k) { nextJarAt = Date.now() + (100 + Math.random() * 200) * 1000 / (k.ups.jar1 ? 2 : 1); }
 function tick() {
@@ -404,7 +404,9 @@ const loopsOf = k => k.loops != null ? k.loops : (k.maxDepth || 0) >= DEPTH_MAX 
 const loopTag = n => n > 0 ? `<span class="k-loop" title="周回">★${n}</span>` : '';
 // ランキングで比べるのは「Ver.1.2.4 から後に稼いだマーク」：この版で初めて壺渡りを開いたときの「これまでのマーク」を起点（k.rankBase）にして、そこから増えた分だけを送る
 // （v59 の公開直後の不具合で一気に稼いだ分を入れないため。最初からやり直すと、起点も0に戻る）
-const rankValue = k => Math.max(0, Math.floor((k.total || 0) - (k.rankBase || 0)));
+// 期間中に稼いだマークは、引き算ではなく足し算（k.rankGain）で数える（v66＋）。★で深度1に戻ると、1回の稼ぎが「これまでのマーク」にくらべて小さすぎて
+// 足しても数字が変わらず（小数の桁が足りない）、引き算だと0のままになって、マーク王に載らなかったため
+const rankValue = k => Math.max(0, Math.floor(k.rankGain != null ? k.rankGain : (k.total || 0) - (k.rankBase || 0)));
 const RANK_SEND_GAP = 5 * 60e3, RANK_LIST_TTL = 3 * 60e3;
 let rankSentAt = 0, rankList = null, rankListAt = 0, rankLoading = false, rankFailed = false;
 // 連打王（期間限定のおまけのランキング）：期間中に小壺を叩いた回数（戦いの中も数える。常夜の小壺は数えない）。参加はランキングと同じ。
@@ -430,7 +432,7 @@ const rendaIco = i => i === 0
 // マークのランキングも、連打王と同じ期間で比べる（期間中に稼いだマーク）。期間が始まってから最初に数えたときの「これまでのマーク」を起点にする。
 // 期間が終わったら、受け取り口がそのときの数字で止める（結果は連打王と同じく1週間出す）
 let SEASON = RENDA;
-function seasonBase(k) { if (Date.now() >= SEASON.start && k.rankSeason !== SEASON.id) { k.rankSeason = SEASON.id; k.rankBase = k.total || 0; } }
+function seasonBase(k) { if (Date.now() >= SEASON.start && k.rankSeason !== SEASON.id) { k.rankSeason = SEASON.id; k.rankBase = k.total || 0; k.rankGain = 0; } }
 // ── 壺の主（シーズン2から）：総合の「壺の主」と、その下の「マーク王」「連打王」「周回王」 ──
 // 周回王＝そのシーズンに倒した夜の王の点数（1体10点。深度1つにつき＋2点、そのシーズンに増やした★は1〜3が＋5点・4〜7が＋3点・8〜20が＋1点・21からは＋0.5点ずつ）
 // 壺の主＝決まった点数の足し算：夜の王の点（周回王と同じ）＋ 小壺1万回で4点 ＋ マークの桁1つで6点（全員を足すと、周回45%・連打30%・マーク25%くらい。ずれてきたらシーズンの終わりに見直す）
@@ -593,6 +595,11 @@ export function startKotsubo() {
   syncSeason();
   const k = st(), now = Date.now(), away = Math.min(8 * 3600e3, now - (k.lastAt || now));
   if (k.rankBase == null) k.rankBase = k.total || 0;  // ランキングの起点（この版で初めて開いたとき。留守の稼ぎより前）
+  if (k.rankGain == null) {  // 足し算で数え始める（それまでの分は引き算のまま引き継ぐ）
+    k.rankGain = Math.max(0, (k.total || 0) - (k.rankBase || 0));
+    // 引き算が0のまま止まっていた人（シーズン2で★を上げた人）は、今の手持ちのマーク（★のあとに稼いだ分）を最初の数字にする（ユーザーの判断 11/30。雇うのに使った分は戻らない）
+    if (!k.rankGain && k.rankSeason === SEASON.id && loopsOf(k) > 0) k.rankGain = Math.max(0, Math.floor(k.mark || 0));
+  }
   if (k.loops == null) k.loops = loopsOf(k);  // 周回の印：数え始める前に戻った人の★1を、ここで残しておく（このあと深度5まで潜っても消えないように）
   if (away > 1000 && prodOf(k) > 0) { const g = prodOf(k) * away / 1000 * (k.ups.off1 ? .9 : .5); gain(k, g); if (away > 60e3) H.toast(`留守の間に ${fmtM(g)} マーク稼いでいました`); }
   seasonBase(k);  // 期間が始まって初めて開いたときは、留守の稼ぎを入れたあとを起点にする（期間の前の留守の分を入れないため）
