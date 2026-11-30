@@ -477,10 +477,11 @@ function devBoards(k) {
 }
 const boardsOn = () => !!(rankList && rankList.boards);
 // 別の「連打王」の欄をしまうか（壺の主の一覧が来たとき。シーズン2からは、参加する前も「ランキングに参加する」1つにまとめる）
-const rendaBoxOff = k => boardsOn() || (loopOn() && !k.rankJoin);
+// （シーズン2からは、一覧が届く前から壺の主の形で出す。前は届くまで数秒、シーズン1の形の画面が出ていた）
+const rendaBoxOff = k => boardsOn() || loopOn();
 const boardId = () => BOARDS.some(b => b[0] === S().board) ? S().board : 'master';
 function lordsBody(k) {
-  const ui = S(), id = boardId(), b = BOARDS.find(x => x[0] === id), all = rankList.boards[id] || [], nbOnly = !!ui.nbOnly, list = nbOnly ? all.filter(x => x.nb) : all;
+  const ui = S(), id = boardId(), b = BOARDS.find(x => x[0] === id), loaded = boardsOn(), all = loaded ? rankList.boards[id] || [] : [], nbOnly = !!ui.nbOnly, list = nbOnly ? all.filter(x => x.nb) : all;
   const me = k.rankMe?.rid, idx = list.findIndex(x => x.rid === me), pages = Math.max(1, Math.ceil(list.length / PAGE));
   const page = Math.min(pages - 1, Math.max(0, ui.page ?? (idx >= 0 ? Math.floor(idx / PAGE) : 0)));
   const fmt = n => k.fullDigits ? Math.floor(n).toLocaleString('ja-JP') : fmtM(n);
@@ -497,8 +498,8 @@ function lordsBody(k) {
     <div class="k-nb-row"><button class="chip mini" data-act="kNbOnly" aria-pressed="${nbOnly}">🔰だけ見る</button><button class="k-info" data-act="kBoardInfo" aria-expanded="${!!ui.boardInfo}" aria-label="点数の説明" title="説明">!</button></div>
     ${ui.boardInfo ? `<p class="hint k-board-info">${b[2].replace(/／/g, '<br>')}<br>${SEASON.name}（${SEASON.label}）${now >= SEASON.end ? '。終わりました。おつかれさまでした！' : ''}<br>🔰＝まだ深き壺を開けていない人</p>` : ''}
     ${now >= SEASON.end ? '<p class="hint">このシーズンは終わりました。おつかれさまでした！</p>' : ''}
-    <p class="k-rank-me">${nbOnly ? '🔰の中で、' : ''}あなたは <b>${idx >= 0 ? `${idx + 1}位` : nbOnly ? '（🔰ではありません）' : '-'}</b>${idx >= 0 ? `（${val(mineV)}）` : ''}</p>
-    ${list.length ? `<ol class="k-rank-list">${rows}</ol>${pager}` : `<p class="hint">${nbOnly ? '🔰の人は、まだいません。' : 'まだ誰も参加していません。'}</p>`}
+    ${!loaded ? `<p class="hint">${rankFailed ? '読み込めませんでした。通信できる所で、もう一度開いてください。' : '読み込んでいます…'}</p>` : `<p class="k-rank-me">${nbOnly ? '🔰の中で、' : ''}あなたは <b>${idx >= 0 ? `${idx + 1}位` : nbOnly ? '（🔰ではありません）' : '-'}</b>${idx >= 0 ? `（${val(mineV)}）` : ''}</p>
+    ${list.length ? `<ol class="k-rank-list">${rows}</ol>${pager}` : `<p class="hint">${nbOnly ? '🔰の人は、まだいません。' : 'まだ誰も参加していません。'}</p>`}`}
     ${id === 'renda' ? '<p class="k-renda-note">連打ツールに縋るなかれ。<br>絡繰の指で玉座に就こうとも、誰も汝を王とは認めぬ。<br>鍛え上げし己が指で、壺を叩け。</p>' : ''}
     <button class="link-btn dim-link k-rank-leave" data-act="kRankLeave">${ui.rankConfirm === 'leave' ? 'もう一度押すと、ランキングから抜けます' : 'ランキングから抜ける'}</button>`;
 }
@@ -550,7 +551,7 @@ function rankBody(k) {
     <button class="ghost small" data-act="kRankJoin">ランキングに参加する</button>`;
   if (!k.rankJoin) return `<p class="hint">${what}の多さで、みんなと順位を比べます。名前は出ません（送るのは、そのマークの数・進み具合と、端末ごとのランダムな番号だけ）。</p>
     <button class="ghost small" data-act="kRankJoin">ランキングに参加する</button>`;
-  if (boardsOn()) return lordsBody(k);
+  if (boardsOn() || loopOn()) return lordsBody(k);
   const me = k.rankMe, ui = S(), admin = !!H.adminKey?.();
   const head = `<p class="hint">${what}のランキング${!inSeason ? `（${SEASON.label} は、その間に稼いだマークで数え直します）` : now >= SEASON.end ? '。終わりました。おつかれさまでした！' : ''}</p>`;
   const meLine = me ? `<p class="k-rank-me">あなたは <b>${me.rank || '-'}位</b>です</p>${me.accepted ? '' : me.why === 'big' ? '<p class="hint">今の記録は、たどり着いた深度にくらべて大きすぎるため、ランキングに入れていません（前の記録で順位を出しています）。おかしいと思ったら、おたよりで知らせてください。</p>' : '<p class="hint">急に増えた記録は、まだランキングに入れていません（前の記録で順位を出しています）。時間がたつと入ります。</p>'}`
