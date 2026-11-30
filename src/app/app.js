@@ -631,7 +631,29 @@ async function cloudSave() {
   } catch (e) { cl.failed = true; } finally { cloudBusy = false; save(db); if (S.sheet?.type === 'menu' || S.sheet?.type === 'backup') renderSheet(); }
 }
 // アプリを閉じる・ほかのアプリに切り替えるときは、待たずに保存する
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') cloudSave(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { cloudSave(); sendViews(); } });
+// 画面ごとの開かれた回数（管理人が、どの画面がよく見られているかを知るため）。送るのは「日付・画面の名前・回数」と「今日はじめて開いたか」だけ。
+// 端末の中にためておき、アプリを閉じる・ほかのアプリに切り替えるときにまとめて送る（受け取り口には端末の番号を残さない）。開発用の画面では送らない
+const VIEW_KEY = 'yowatari-views';
+let viewLast = '';
+const viewsLoad = () => { try { return JSON.parse(localStorage.getItem(VIEW_KEY) || 'null') || {}; } catch { return {}; } };
+const viewsSave = v => { try { localStorage.setItem(VIEW_KEY, JSON.stringify(v)); } catch { /* 数えられなくても動く */ } };
+function countView(name) {
+  if (!name || name === viewLast) return; const opened = !viewLast; viewLast = name;
+  const v = viewsLoad(), d = today();
+  if (v.day !== d) { if (v.day && v.c && Object.keys(v.c).length) v.old = { day: v.day, c: v.c, first: !!v.first }; v.day = d; v.c = { _opens: 0 }; v.first = v.sentDay !== d; }
+  v.c[name] = (v.c[name] || 0) + 1; if (opened) v.c._opens = (v.c._opens || 0) + 1; viewsSave(v);
+}
+function sendViews() {
+  if (DEV_HOST || !navigator.onLine) return;
+  const v = viewsLoad(), jobs = [];
+  if (v.old) jobs.push(['old', v.old.day, v.old.c, v.old.first]);
+  if (v.day && v.c && Object.keys(v.c).some(k => v.c[k] > 0)) jobs.push(['cur', v.day, v.c, !!v.first]);
+  if (!jobs.length) return;
+  // 送ったことにしてから送る（届かなかった分は数えない。二重に数えないほうを優先）
+  if (v.old) delete v.old; if (v.day) { v.c = {}; if (v.first) { v.first = false; v.sentDay = v.day; } } viewsSave(v);
+  jobs.forEach(([, day, counts, first]) => { try { fetch(ONLINE_URL, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ type: 'views', day, counts, first, clientId: 'views' }) }).catch(() => {}); } catch { /* 送れなくても動く */ } });
+}
 // 引き継ぎコードで取り出す
 async function cloudFetch(code) {
   const { id, key } = await cloudKeys(code);
@@ -2165,6 +2187,7 @@ function morphKids(live, fresh) {
   while (live.childNodes.length > kids.length) live.lastChild.remove();
 }
 function render(keepId) {
+  countView(S.tab === 'enemies' ? 'know:' + (S.know?.topic || 'top') : S.tab === 'builds' ? 'builds:' + (S.buildView || 'presets') : S.tab);
   try { sessionStorage.setItem('ptr-tab', JSON.stringify({ tab: S.tab, from: S.kotsuboFrom })); } catch { /* 覚えられなくても動く */ }  // 読み込み直したとき（引いて更新・ブラウザの更新）に、同じタブへ戻すため
   morphHTML(document.getElementById('tabs'), TABS.map(t => `<button data-act="tab" data-v="${t.id}" ${S.tab === t.id ? 'aria-current="page"' : ''}><span class="tab-ico" style="-webkit-mask-image:url('icons/tabs/${t.icon || t.id}.png');mask-image:url('icons/tabs/${t.icon || t.id}.png')" aria-hidden="true"></span>${t.name}</button>`).join(''));  // 下のタブも変わった所だけ書き換える（毎回作り直すとアイコンが点滅する）
   BAR = '';

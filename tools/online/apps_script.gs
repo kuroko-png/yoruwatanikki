@@ -209,6 +209,8 @@ function doPost(e) {
     }
     // 壺渡りのランキング：これまでのマーク（total）と、たどり着いた深度（maxDepth）を受け取る。返すのは順位と人数と自分の rid
     // 前の版のアプリ（これまでのマーク全部を送ってくる）は受け付けない
+    // 画面ごとの開かれた回数（管理人が見るだけ）：日付ごとに1行、画面の名前と回数だけを足していく。端末の番号は残さない
+    if (body.type === 'views') return views_(body);
     if (body.type === 'kotsubo' || body.type === 'kotsubo_leave') return json_({ ok: false, error: 'old' });
     // 終わったシーズンの結果（マークと連打王の上位10人と、自分の順位）。今のシーズンや、まだ終わっていないシーズンは返さない
     if (body.type === 'season_result') {
@@ -399,6 +401,7 @@ function doGet(e) {
   const type = prm.type;
   if (type === 'builds') return builds_();
   if (type === 'inbox') return inbox_(prm);
+  if (type === 'views') return viewsGet_(prm);
   if (type !== 'stats') return json_({ ok: true, app: 'yoru-no-konseki' });
   const ymd = x => (/^\d{4}-\d{2}-\d{2}$/.test(String(x || '')) ? String(x) : '');
   const from = ymd(prm.from), to = ymd(prm.to);
@@ -473,6 +476,33 @@ function doGet(e) {
   const text = JSON.stringify(out);
   cache.put(cacheKey, text, 180);  // 3分ごとに数え直す
   return ContentService.createTextOutput(text).setMimeType(ContentService.MimeType.JSON);
+}
+
+// 画面ごとの開かれた回数（v66＋）。1行＝1日（日付・中身は {画面: 回数} の JSON）。_visitors＝その日に開いた端末の数、_opens＝アプリを開いた回数
+const VIEW_COLS = ['date', 'counts'];
+function views_(body) {
+  const day = String(body.day || ''), c = body.counts;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !c || typeof c !== 'object') return json_({ ok: false, error: 'bad data' });
+  const d0 = Date.parse(day + 'T00:00:00+09:00'), now = Date.now();
+  if (!(d0 > now - 3 * 864e5 && d0 < now + 864e5)) return json_({ ok: true });  // 古すぎる・先の日付は数えない
+  const add = {};
+  Object.keys(c).slice(0, 40).forEach(k => { const n = Math.floor(Number(c[k])); if (/^[a-z0-9_:-]{1,30}$/.test(k) && n > 0) add[k] = Math.min(n, 300); });
+  if (body.first === true) add._visitors = 1;
+  if (!Object.keys(add).length) return json_({ ok: true });
+  const sh = sheet_('views', VIEW_COLS), hit = sh.getRange('A:A').createTextFinder(day).matchEntireCell(true).findNext();
+  let cur = {}; if (hit) { try { cur = JSON.parse(String(sh.getRange(hit.getRow(), 2).getValue()) || '{}'); } catch (err) { cur = {}; } }
+  Object.keys(add).forEach(k => { cur[k] = (Number(cur[k]) || 0) + add[k]; });
+  sh.getRange(hit ? hit.getRow() : sh.getLastRow() + 1, 1, 1, 2).setNumberFormat('@').setValues([[day, JSON.stringify(cur)]]);
+  return json_({ ok: true });
+}
+// 読み出し（持ち主だけ。受信箱と同じ合言葉）：新しい60日分
+function viewsGet_(prm) {
+  const key = PropertiesService.getScriptProperties().getProperty('INBOX_KEY');
+  if (!key || String(prm.key || '') !== key) return json_({ ok: false, error: 'forbidden' });
+  const sh = sheet_('views', VIEW_COLS), n = sh.getLastRow() - 1;
+  const days = (n > 0 ? sh.getRange(2, 1, n, 2).getDisplayValues() : []).map(v => { let c = {}; try { c = JSON.parse(v[1] || '{}'); } catch (err) { c = {}; } return { day: v[0], counts: c }; });
+  days.sort((a, b) => a.day < b.day ? -1 : 1);
+  return json_({ ok: true, days: days.slice(-60) });
 }
 
 // 受信箱：機能リクエストと誤りの報告を読み出す（持ち主の毎朝の確認用）。
