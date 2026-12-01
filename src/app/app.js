@@ -818,7 +818,17 @@ const statsK = () => S.stats.scope === 'all' ? 'g' : 'm';
 // まとめのすぐ下に出す、夜の王（縦）×夜渡り（横）の表。見出しも説明文も付けず、上の小さなスイッチで中身を切り替える（マスを押したときだけ、下にその組み合わせの勝敗が出る）
 //   深き／浅き：深き夜か通常（浅き夜）か　使用数／勝率：マスの数字　すべて／通常／常夜：すべては通常と常夜の合計（常夜は紫）
 // g.lordCharM（「夜の王/夜渡り/deep|normal」ごとの数）がない古い受け取り口では、深き・浅きを分けずに合計で出す
+// 深度の絞り込み（12/1）：深きのときだけ。いくつでも選べる（何も選ばない＝全深度）。
+// みんなの統計は、選んだ深度ごとに絞った集計を受け取り口から読み込み、深き夜の数を足し合わせる（自分の統計は mxFilterRuns で戦績を絞る）
+const mxDepths = K => S.stats[K + 'MxDeep'] !== false ? S.stats[K + 'MxDepths'] || [] : [];
+const mxFilterRuns = (runs, K) => { const ds = mxDepths(K); return ds.length ? runs.filter(r => r.mode !== 'deep' || ds.includes(String(r.depth))) : runs; };
 function matrixCard(g, K) {
+  const ds = mxDepths(K), Gs = K === 'g' ? ds.map(d => loadGlobal({ mode: 'deep', depth: d })) : [], dWait = Gs.some(G => !G.data);
+  if (Gs.length) {  // 読み込むまでは空の表（絞る前の数字を見せないように）
+    const M = {};
+    if (!dWait) Gs.forEach(G => Object.entries(G.data.lordCharM || {}).forEach(([key, x]) => { if (!key.endsWith('/deep')) return; const y = M[key] || (M[key] = { n: 0, w: 0 }); y.n += x.n; y.w += x.w; }));
+    g = { lordCharM: M, lordChar: {} };
+  }
   const st = key => S.stats[K + key], deep = st('MxDeep') !== false,  /* 最初は「深き」（浅きを選んだときだけ false） */ val = st('MxVal') || 'rate', ev = st('MxEver') || 'all', sel = st('Cell');
   const M = g.lordCharM, split = !!M, sfx = ev === 'all' ? ['', ':ever'] : ev === 'ever' ? [':ever'] : [''];
   const get = (lordId, charId) => sfx.reduce((a, s) => { const base = `${lordId}${s}/${charId}`, x = (split ? M[`${base}/${deep ? 'deep' : 'normal'}`] : (g.lordChar || {})[base]) || { n: 0, w: 0 };
@@ -839,7 +849,10 @@ function matrixCard(g, K) {
   const [sl, sc] = (sel || '/').split('/'), sx = sel && (sl === '*' || LORD[sl]) && (sc === '*' || CHAR[sc]) ? getX(sl, sc) : null;
   const sw = (act, cur, opts, cls = '') => `<span class="mx-sw ${cls}">${opts.map(([v, l]) => `<button data-act="${act}" data-v="${v}" ${pressed(cur === v)}>${l}</button>`).join('')}</span>`;
   return `<section class="card-sec mx-card ${purple ? 'ever' : ''}">
-    <div class="mx-tools">${sw('mxDeep', deep ? 'deep' : 'shallow', [['deep', '深き'], ['shallow', '浅き']])}${sw('mxVal', val, [['n', '使用数'], ['rate', '勝率']])}${sw('mxEver', ev, [['all', 'すべて'], ['normal', '通常'], ['ever', '常夜']], 'ev')}</div>
+    <div class="mx-tools">${sw('mxDeep', deep ? 'deep' : 'shallow', [['deep', '深'], ['shallow', '浅']])}${sw('mxVal', val, [['n', '使用数'], ['rate', '勝率']])}${sw('mxEver', ev, [['all', '全て'], ['normal', '通常'], ['ever', '常夜']], 'ev')}${`<span class="mx-dd ${deep ? '' : 'off'}"><button class="mini-select mx-dd-btn ${ds.length ? 'on' : ''}" data-act="mxDepOpen" ${deep ? '' : 'disabled tabindex="-1" aria-hidden="true"'} aria-expanded="${!!S.mxDepOpen}" aria-label="深度で絞り込む（いくつでも選べます）">${!ds.length ? '深度' : ds.length <= 2 ? '深' + ds.join('･') : `深${ds.length}つ`}</button>
+      ${S.mxDepOpen ? `<div class="mx-dd-menu" role="group" aria-label="深度（いくつでも）">${[1, 2, 3, 4, 5].map(n => { const on = ds.includes(String(n)); return `<button class="mx-dd-item" data-act="mxDepth" data-v="${n}" ${pressed(on)}><span class="ck">${on ? '✓' : ''}</span>深度${n}</button>`; }).join('')}
+        <button class="mx-dd-item clear" data-act="mxDepClear">全深度に戻す</button></div>` : ''}</span>`}</div>
+    ${dWait ? `<p class="hint mx-note">${Gs.some(G => G.unsupported) ? '深度での絞り込みは準備中です' : Gs.some(G => G.failed && !G.loading) ? '読み込めませんでした' : '読み込んでいます…'}</p>` : ''}
     <div class="mx"><span class="mx-corner"></span>${CHARS.map(c => `<span class="mx-h">${ico('char', c.id)}</span>`).join('')}<span class="mx-h mx-sum-h">ALL</span>
       ${lords.map(l => `<span class="mx-r">${ico('lord', l.id, purple)}</span>${CHARS.map(c => cell(l.id, c.id)).join('')}${cell(l.id, '*')}`).join('')}
       <span class="mx-r mx-sum-h">ALL</span>${CHARS.map(c => cell('*', c.id)).join('')}${cell('*', '*')}</div>
@@ -1206,7 +1219,7 @@ function viewStats() {
           return `<button class="tile streak-flip" data-act="streakFlip" aria-label="連勝（押すと浅き夜と深き夜を切り替え）"><div class="k">連勝<span class="streak-kind ${deep ? 'deep' : ''}">${deep ? '深き' : '浅き'}</span></div><div class="v">${x.now}</div><div class="s">最高 ${x.best}<span class="streak-sw">⇄</span></div></button>`; })()
         : `<div class="tile"><div class="k">連勝</div><div class="v">${one.now}</div><div class="s">最高 ${one.best}</div></div>`}
     </div>
-    ${matrixCard(myAgg(runs), 'm') + rankCard(myAgg(rkFilterRuns(runs, 'm')), 'm')}` : `<div class="empty-state">この期間の記録はありません</div>`}
+    ${matrixCard(myAgg(mxFilterRuns(runs, 'm')), 'm') + rankCard(myAgg(rkFilterRuns(runs, 'm')), 'm')}` : `<div class="empty-state">この期間の記録はありません</div>`}
   </div>`;
 }
 function spark(chrono) {
@@ -2293,7 +2306,10 @@ function toast(msg, action) {
 
 // ---------- events ----------
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-act]'); if (!t) return;
+  const t = e.target.closest('[data-act]');
+  // 統計の表の「深度」の選択肢は、ほかの所を押したら閉じる
+  if (S.mxDepOpen && !e.target.closest('.mx-dd')) { S.mxDepOpen = false; if (!t) { render(); return; } }
+  if (!t) return;
   const a = t.dataset.act, v = t.dataset.v, f = S.form;
   if (a !== 'delRun' && a !== 'eDel' && a !== 'loadSample' && a !== 'wipe' && a !== 'draftDel' && a !== 'newPreset' && a !== 'onlineLeave' && a !== 'cloudOff' && a !== 'buildReport' && a !== 'adminOp') S.confirmDel = null;
   switch (a) {
@@ -2391,6 +2407,9 @@ document.addEventListener('click', e => {
     case 'rankOpen': { const k = statsK() + 'RankOpen'; S.stats[k] = S.stats[k] === v ? null : v; S.stats[k + '2'] = null; break; }
     case 'rankOpen2': { const k = statsK() + 'RankOpen2'; S.stats[k] = S.stats[k] === v ? null : v; break; }
     case 'mxDeep': S.stats[statsK() + 'MxDeep'] = v === 'deep'; break;
+    case 'mxDepOpen': S.mxDepOpen = !S.mxDepOpen; break;
+    case 'mxDepClear': S.stats[statsK() + 'MxDepths'] = []; S.stats[statsK() + 'Cell'] = null; S.mxDepOpen = false; break;
+    case 'mxDepth': { const k = statsK() + 'MxDepths', s = new Set(S.stats[k] || []); if (s.has(v)) s.delete(v); else s.add(v); S.stats[k] = [...s].sort(); S.stats[statsK() + 'Cell'] = null; break; }  // 深度はいくつでも選べる
     case 'rkFoeAt': S.stats[statsK() + 'FoeAt'] = ['d1', 'd2', 'final'].includes(v) ? v : 'd1'; S.stats[statsK() + 'RankOpen'] = null; break;  // 統計のランキング「敗北した敵」：道中／最終戦
     case 'rkMode': if (['deep', 'normal', 'all'].includes(v)) S.stats[statsK() + 'RkMode'] = v; break;  // 統計のランキング：深き／浅き／両方
     case 'mxVal': S.stats[statsK() + 'MxVal'] = v; break;

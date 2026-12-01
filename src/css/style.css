@@ -1771,3 +1771,37 @@ html.k-locked nav.tabs { display: none; }
 @media (max-width: 360px) { .k-boss-h .k-boss-nm b { font-size: 14px; } .k-boss-h { gap: 4px; } .k-boss-h .k-boss-go { padding: 8px 8px; } }
 .k-boss-h .k-boss-max { flex: none; white-space: nowrap; }
 .k-boss-h .k-boss-go { flex: none; }
+
+/* 統計の表：深度のプルダウン（12/1） */
+.mx-tools { flex-wrap: wrap; row-gap: 6px; }
+.mx-dd { position: relative; flex: none; }
+.mx-dd-btn { min-width: 6.5em; text-align: left; }
+.mx-dd-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; min-width: 10em; display: grid; padding: 4px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line-strong); box-shadow: 0 8px 24px rgba(0,0,0,.45); }
+.mx-dd-item { display: flex; align-items: center; gap: 6px; padding: 9px 10px; border: 0; background: transparent; color: inherit; font: inherit; font-size: 14px; text-align: left; border-radius: 8px; cursor: pointer; }
+.mx-dd-item[aria-pressed="true"] { color: var(--accent, #f0c060); }
+.mx-dd-item .ck { width: 1em; text-align: center; }
+.mx-dd-item.clear { color: var(--dim); font-size: 12px; border-top: 1px solid var(--line); border-radius: 0 0 8px 8px; }
+
+/* 統計の表の上のスイッチ：1行に詰める（12/1） */
+.mx-tools { flex-wrap: nowrap; gap: 3px; }
+.mx-tools .mx-sw { padding: 1px; }
+.mx-tools .mx-sw button { padding: 5px 4px; font-size: 11px; letter-spacing: -.02em; }
+.mx-tools .mx-dd-btn { min-width: 0; padding: 4px 18px 4px 7px; font-size: 11px; background-position: calc(100% - 10px) 50%, calc(100% - 6px) 50%; background-size: 4px 4px; }
+@media (max-width: 360px) { .mx-tools { gap: 2px; } .mx-tools .mx-sw button { padding: 4px 2px; font-size: 10px; letter-spacing: -.04em; } .mx-tools .mx-dd-btn { font-size: 10px; padding: 4px 14px 4px 5px; background-position: calc(100% - 8px) 50%, calc(100% - 4px) 50%; } }
+.mx-tools .mx-dd { flex: none; }
+.mx-tools .mx-dd-btn { white-space: nowrap; }
+/* 統計の表の上のスイッチは四角（12/1） */
+.mx-tools .mx-sw { border-radius: 6px; }
+.mx-tools .mx-sw button { border-radius: 4px; }
+.mx-tools .mx-dd-btn { border-radius: 6px; }
+.mx-tools .mx-sw button { padding-left: 6px; padding-right: 6px; }
+@media (max-width: 360px) { .mx-tools .mx-sw button { padding-left: 4px; padding-right: 4px; } }
+/* 統計の表の上のスイッチ：左から詰めて並べる・深／浅は少し広く・浅のときも深度の場所はそのまま（ほかのボタンが動かないように）（12/1） */
+.mx-tools { justify-content: flex-start; gap: 5px; }
+.mx-tools .mx-sw:first-child button { min-width: 2.4em; }
+.mx-tools .mx-dd.off { visibility: hidden; }
+@media (max-width: 360px) { .mx-tools { gap: 3px; } .mx-tools .mx-sw button { padding-left: 3px; padding-right: 3px; } .mx-tools .mx-sw:first-child button { min-width: 2.1em; } }
+.mx-tools { min-width: 0; max-width: 100%; }
+/* 深度のプルダウンの高さを、となりのスイッチとそろえる（12/1） */
+.mx-tools .mx-dd { display: flex; align-self: stretch; }
+.mx-tools .mx-dd-btn { height: auto; align-self: stretch; padding-top: 0; padding-bottom: 0; display: flex; align-items: center; box-sizing: border-box; }
