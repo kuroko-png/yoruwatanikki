@@ -849,7 +849,7 @@ function matrixCard(g, K) {
   const [sl, sc] = (sel || '/').split('/'), sx = sel && (sl === '*' || LORD[sl]) && (sc === '*' || CHAR[sc]) ? getX(sl, sc) : null;
   const sw = (act, cur, opts, cls = '') => `<span class="mx-sw ${cls}">${opts.map(([v, l]) => `<button data-act="${act}" data-v="${v}" ${pressed(cur === v)}>${l}</button>`).join('')}</span>`;
   return `<section class="card-sec mx-card ${purple ? 'ever' : ''}">
-    <div class="mx-tools">${sw('mxDeep', deep ? 'deep' : 'shallow', [['deep', '深'], ['shallow', '浅']])}${sw('mxVal', val, [['n', '使用数'], ['rate', '勝率']])}${sw('mxEver', ev, [['all', '全て'], ['normal', '通常'], ['ever', '常夜']], 'ev')}${`<span class="mx-dd ${deep ? '' : 'off'}"><button class="mini-select mx-dd-btn ${ds.length ? 'on' : ''}" data-act="mxDepOpen" ${deep ? '' : 'disabled tabindex="-1" aria-hidden="true"'} aria-expanded="${!!S.mxDepOpen}" aria-label="深度で絞り込む（いくつでも選べます）">${!ds.length ? '深度' : ds.length <= 2 ? '深' + ds.join('･') : `深${ds.length}つ`}</button>
+    <div class="mx-tools">${sw('mxDeep', deep ? 'deep' : 'shallow', [['deep', '深'], ['shallow', '浅']])}${sw('mxVal', val, [['n', '使用数'], ['rate', '勝率']])}${sw('mxEver', ev, [['all', '全て'], ['normal', '通常'], ['ever', '常夜']], 'ev')}${`<span class="mx-dd ${deep ? '' : 'off'}"><button class="mini-select mx-dd-btn ${ds.length ? 'on' : ''}" data-act="mxDepOpen" ${deep ? '' : 'disabled tabindex="-1" aria-hidden="true"'} aria-expanded="${!!S.mxDepOpen}" aria-label="深度で絞り込む（いくつでも選べます）">${depthLabel(ds)}</button>
       ${S.mxDepOpen ? `<div class="mx-dd-menu" role="group" aria-label="深度（いくつでも）">${[1, 2, 3, 4, 5].map(n => { const on = ds.includes(String(n)); return `<button class="mx-dd-item" data-act="mxDepth" data-v="${n}" ${pressed(on)}><span class="ck">${on ? '✓' : ''}</span>深度${n}</button>`; }).join('')}
         <button class="mx-dd-item clear" data-act="mxDepClear">全深度に戻す</button></div>` : ''}</span>`}</div>
     ${dWait ? `<p class="hint mx-note">${Gs.some(G => G.unsupported) ? '深度での絞り込みは準備中です' : Gs.some(G => G.failed && !G.loading) ? '読み込めませんでした' : '読み込んでいます…'}</p>` : ''}
@@ -864,15 +864,21 @@ function matrixCard(g, K) {
 // レベルは自分の統計だけ（みんなの統計には送っていない）
 // ランキングの絞り込み：深き／浅き／両方（最初は深き）と、深度（深き・両方のときだけ。両方のときは、浅き夜＋その深度の深き夜）
 const rkMode = K => S.stats[K + 'RkMode'] || 'deep';
-const rkDepth = K => rkMode(K) === 'normal' ? '' : (S.stats[K + 'RkDepth'] || '');
-const rkFilterRuns = (runs, K) => { const m = rkMode(K), d = rkDepth(K); return runs.filter(r => (m === 'all' || r.mode === m) && (!d || r.mode !== 'deep' || String(r.depth) === d)); };
+// 深度はいくつでも選べる（12/1。何も選ばない＝全深度）
+const rkDepths = K => rkMode(K) === 'normal' ? [] : (S.stats[K + 'RkDepths'] || []);
+const rkFilterRuns = (runs, K) => { const m = rkMode(K), ds = rkDepths(K); return runs.filter(r => (m === 'all' || r.mode === m) && (!ds.length || r.mode !== 'deep' || ds.includes(String(r.depth)))); };
+// 深度のプルダウン（表とランキングで同じ形）。key＝'Mx'（表）か 'Rk'（ランキング）。押すと深度1〜5の一覧が開き、いくつでも選べる
+const depthLabel = ds => !ds.length ? '深度' : ds.length <= 2 ? '深' + ds.join('･') : `深${ds.length}つ`;
+// 受け取り口の集計をいくつか足し合わせる（数は足し、数以外は最初のもの）。深度を複数選んだときのランキング用
+const sumStats = xs => xs.reduce((a, x) => { const add = (p, q) => { Object.entries(q || {}).forEach(([k, v]) => { if (typeof v === 'number') p[k] = (typeof p[k] === 'number' ? p[k] : 0) + v; else if (v && typeof v === 'object' && !Array.isArray(v)) add(p[k] && typeof p[k] === 'object' ? p[k] : (p[k] = {}), v); else if (!(k in p)) p[k] = v; }); return p; }; return add(a, x); }, {});
 // みんなの統計のランキング：絞り込んだ集計を、受け取り口から別に読み込む（絞り込みなしなら、上の集計をそのまま使う）
 function rankCardG(g) {
-  const m = rkMode('g'), d = rkDepth('g');
-  if (m === 'all' && !d) return rankCard(g, 'g');
-  const G = loadGlobal({ mode: m === 'all' ? '' : m, depth: d });
-  if (G.data && !G.unsupported) return rankCard(G.data, 'g');
-  return rankCard({}, 'g', G.unsupported ? 'この絞り込みは、スプレッドシート側の更新後に使えます。' : G.loading || !G.at ? '読み込んでいます…' : '読み込めませんでした。通信できる所で、もう一度開いてください。');
+  const m = rkMode('g'), ds = rkDepths('g');
+  if (m === 'all' && !ds.length) return rankCard(g, 'g');
+  // 深度ごとに絞った集計を読み込んで足す。「両方」は、1つ目だけ浅き夜も入れて読み込む（浅き夜が二重に数えられないように）
+  const Gs = !ds.length ? [loadGlobal({ mode: m, depth: '' })] : ds.map((d, i) => loadGlobal({ mode: m === 'all' && i === 0 ? '' : 'deep', depth: d }));
+  if (Gs.every(G => G.data && !G.unsupported)) return rankCard(Gs.length === 1 ? Gs[0].data : sumStats(Gs.map(G => G.data)), 'g');
+  return rankCard({}, 'g', Gs.some(G => G.unsupported) ? 'この絞り込みは、スプレッドシート側の更新後に使えます。' : Gs.some(G => G.loading || !G.at) ? '読み込んでいます…' : '読み込めませんでした。通信できる所で、もう一度開いてください。');
 }
 // 型の大まかな分け方（前の分け方の型も、近い所に入れる）
 const STYLE_GRP = { melee: '近接', spell: 'スペル', bow: '弓' };
@@ -955,7 +961,9 @@ function rankCard(g, K, msg) {
       : `<div class="rk-row ${i < 3 ? 'top' : ''}">${inner}</div>`; }).join('');
   return `<section class="card-sec rk-card">
     <div class="sec-head"><h2>ランキング</h2><div class="rk-tools"><span class="mx-sw">${[['deep', '深き'], ['normal', '浅き'], ['all', '両方']].map(([v, l]) => `<button data-act="rkMode" data-v="${v}" ${pressed(rkMode(K) === v)}>${l}</button>`).join('')}</span>
-      ${rkMode(K) !== 'normal' ? `<select class="mini-select rk-depth ${rkDepth(K) ? 'on' : ''}" data-gsel="${K}RkDepth" aria-label="深度で絞り込む"><option value="">全深度</option>${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${rkDepth(K) === String(n) ? 'selected' : ''}>深度${n}</option>`).join('')}</select>` : ''}</div></div>
+      ${(rd => `<span class="mx-dd ${rkMode(K) !== 'normal' ? '' : 'off'}"><button class="mini-select mx-dd-btn ${rd.length ? 'on' : ''}" data-act="rkDepOpen" aria-expanded="${!!S.rkDepOpen}" aria-label="深度で絞り込む（いくつでも選べます）" ${rkMode(K) !== 'normal' ? '' : 'disabled tabindex="-1" aria-hidden="true"'}>${depthLabel(rd)}</button>
+        ${S.rkDepOpen ? `<div class="mx-dd-menu" role="group" aria-label="深度（いくつでも）">${[1, 2, 3, 4, 5].map(n => { const on = rd.includes(String(n)); return `<button class="mx-dd-item" data-act="rkDepth" data-v="${n}" ${pressed(on)}><span class="ck">${on ? '✓' : ''}</span>深度${n}</button>`; }).join('')}
+        <button class="mx-dd-item clear" data-act="rkDepClear">全深度に戻す</button></div>` : ''}</span>`)(rkDepths(K))}</div></div>
     <div class="g-tabs" role="tablist">${kinds.map(([v, l]) => `<button role="tab" data-act="rankKind" data-v="${v}" aria-selected="${kind === v}">${l}</button>`).join('')}</div>
     ${kind === 'foe' ? (() => { const L = g.loss || {}, a = L.d1 || 0, b = L.d2 || 0, f = L.final || 0, s = a + b + f;
       return `<div class="rk-foe-at"><span class="mx-sw">${[['d1', '1日目'], ['d2', '2日目'], ['final', '最終戦']].map(([v, l]) => `<button data-act="rkFoeAt" data-v="${v}" ${pressed(foeAt === v)}>${l}</button>`).join('')}</span>
@@ -2308,7 +2316,7 @@ function toast(msg, action) {
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-act]');
   // 統計の表の「深度」の選択肢は、ほかの所を押したら閉じる
-  if (S.mxDepOpen && !e.target.closest('.mx-dd')) { S.mxDepOpen = false; if (!t) { render(); return; } }
+  if ((S.mxDepOpen || S.rkDepOpen) && !e.target.closest('.mx-dd')) { S.mxDepOpen = S.rkDepOpen = false; if (!t) { render(); return; } }
   if (!t) return;
   const a = t.dataset.act, v = t.dataset.v, f = S.form;
   if (a !== 'delRun' && a !== 'eDel' && a !== 'loadSample' && a !== 'wipe' && a !== 'draftDel' && a !== 'newPreset' && a !== 'onlineLeave' && a !== 'cloudOff' && a !== 'buildReport' && a !== 'adminOp') S.confirmDel = null;
@@ -2407,7 +2415,10 @@ document.addEventListener('click', e => {
     case 'rankOpen': { const k = statsK() + 'RankOpen'; S.stats[k] = S.stats[k] === v ? null : v; S.stats[k + '2'] = null; break; }
     case 'rankOpen2': { const k = statsK() + 'RankOpen2'; S.stats[k] = S.stats[k] === v ? null : v; break; }
     case 'mxDeep': S.stats[statsK() + 'MxDeep'] = v === 'deep'; break;
-    case 'mxDepOpen': S.mxDepOpen = !S.mxDepOpen; break;
+    case 'mxDepOpen': S.mxDepOpen = !S.mxDepOpen; S.rkDepOpen = false; break;
+    case 'rkDepOpen': S.rkDepOpen = !S.rkDepOpen; S.mxDepOpen = false; break;
+    case 'rkDepClear': S.stats[statsK() + 'RkDepths'] = []; S.stats[statsK() + 'RankOpen'] = null; S.rkDepOpen = false; break;
+    case 'rkDepth': { const k = statsK() + 'RkDepths', s = new Set(S.stats[k] || []); if (s.has(v)) s.delete(v); else s.add(v); S.stats[k] = [...s].sort(); S.stats[statsK() + 'RankOpen'] = null; break; }
     case 'mxDepClear': S.stats[statsK() + 'MxDepths'] = []; S.stats[statsK() + 'Cell'] = null; S.mxDepOpen = false; break;
     case 'mxDepth': { const k = statsK() + 'MxDepths', s = new Set(S.stats[k] || []); if (s.has(v)) s.delete(v); else s.add(v); S.stats[k] = [...s].sort(); S.stats[statsK() + 'Cell'] = null; break; }  // 深度はいくつでも選べる
     case 'rkFoeAt': S.stats[statsK() + 'FoeAt'] = ['d1', 'd2', 'final'].includes(v) ? v : 'd1'; S.stats[statsK() + 'RankOpen'] = null; break;  // 統計のランキング「敗北した敵」：道中／最終戦

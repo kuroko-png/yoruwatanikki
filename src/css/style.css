@@ -1805,3 +1805,8 @@ html.k-locked nav.tabs { display: none; }
 /* 深度のプルダウンの高さを、となりのスイッチとそろえる（12/1） */
 .mx-tools .mx-dd { display: flex; align-self: stretch; }
 .mx-tools .mx-dd-btn { height: auto; align-self: stretch; padding-top: 0; padding-bottom: 0; display: flex; align-items: center; box-sizing: border-box; }
+/* ランキングの深度のプルダウン（12/1。表と同じ形・高さはとなりのスイッチにそろえる） */
+.rk-tools .mx-dd { display: flex; align-self: stretch; }
+.rk-tools .mx-dd.off { visibility: hidden; }
+.rk-tools .mx-dd-btn { min-width: 0; align-self: stretch; display: flex; align-items: center; padding-top: 0; padding-bottom: 0; box-sizing: border-box; }
+.rk-tools .mx-dd-btn { font-size: 11px; padding-left: 7px; padding-right: 18px; width: 64px; white-space: nowrap; overflow: hidden; background-position: calc(100% - 10px) 50%, calc(100% - 6px) 50%; background-size: 4px 4px; }
