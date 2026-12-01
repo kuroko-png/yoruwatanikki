@@ -1758,3 +1758,16 @@ html.k-locked nav.tabs { display: none; }
 .rec-q small { display: block; font-size: 12px; color: var(--dim); margin-top: 2px; }
 .foe-btns .result-btn[aria-pressed="true"] { outline: 2px solid currentColor; outline-offset: 1px; opacity: .7; }
 .mate-sel { max-width: 9.5em; }
+
+/* 壺渡り：夜の王の欄の★と深度を、縦に小さく（★が上・深度が下）（12/1） */
+.k-boss-h .k-tags { flex: none; display: flex; flex-direction: column; align-items: stretch; gap: 2px; }
+.k-boss-h .k-tags .k-depth, .k-boss-h .k-tags .k-loop { padding: 0 5px; font-size: 10px; line-height: 1.5; text-align: center; }
+.k-boss-h { flex-wrap: nowrap; }
+.k-boss-h .k-boss-nm { flex: 1 1 auto; }
+.k-boss-h .k-boss-nm { min-width: 0; }
+.k-boss-h .k-boss-nm b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.k-boss-h .k-boss-max { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.2; text-align: right; }
+.k-boss-h .k-boss-max small { font-size: 10px; opacity: .8; }
+@media (max-width: 360px) { .k-boss-h .k-boss-nm b { font-size: 14px; } .k-boss-h { gap: 4px; } .k-boss-h .k-boss-go { padding: 8px 8px; } }
+.k-boss-h .k-boss-max { flex: none; white-space: nowrap; }
+.k-boss-h .k-boss-go { flex: none; }
