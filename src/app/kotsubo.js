@@ -262,6 +262,8 @@ const madeAt = r => r.createdAt || r.updatedAt || 0;
 // 戦果ボーナスは、マークの代わりに🩸消えぬ爪痕でも受け取れる（記録 SCAR_PER_RUNS 戦ごとに1つ。古い記録から使い、余った記録は次に残る）
 // 1日（日本時間）に爪痕で受け取れるのは SCAR_PER_DAY 個まで（記録を手早く足して集められないように）。k.scarDay = { day, n }
 const SCAR_PER_RUNS = 2, SCAR_PER_DAY = 3;
+// マークで受け取るのは、1日（日本時間）に記録 MARK_PER_DAY 戦ぶんまで（12/1 ユーザーの決め：うその戦績で稼げないように）。古い記録から使い、余りは次の日へ。k.claimDay = { day, n }
+const MARK_PER_DAY = 5;
 // ビルドへのリアクションの褒美：みんなのビルドにリアクションすると、1件につき毎秒の稼ぎの REACT_SEC 秒ぶん（1日 REACT_PER_DAY 件まで・同じビルドは1回だけ・自分のビルドは数えない）。
 // 数えるのは app.js（リアクションを送れたとき）で、prefs().reactBonus.pending に貯まる。戦果ボーナスと一緒にマークで受け取る（爪痕にはならない）
 export const REACT_SEC = 120, REACT_PER_DAY = 5;
@@ -276,8 +278,9 @@ function warSpoils(k) {
   const w = runs.filter(r => r.result === 'win').length, l = runs.length - w;
   const room = ITEM_MAX - (itemsOf(k).scar || 0), today = SCAR_PER_DAY - scarTodayOf(k);
   const scars = Math.max(0, Math.min(Math.floor(runs.length / SCAR_PER_RUNS), room, today));
-  const re = reactPending();
-  return { w, l, re, runs, scars, room, today, gain: w * Math.max(100, prodOf(k) * 300) + l * Math.max(20, prodOf(k) * 60) + re * Math.max(40, prodOf(k) * REACT_SEC) };
+  const re = reactPending(), markLeft = Math.max(0, MARK_PER_DAY - (k.claimDay?.day === jstDay() ? k.claimDay.n || 0 : 0));
+  const use = runs.slice().reverse().slice(0, markLeft), uw = use.filter(r => r.result === 'win').length, ul = use.length - uw;  // マークに使う記録（古い順）
+  return { w, l, re, runs, scars, room, today, use, uw, ul, markLeft, gain: uw * Math.max(100, prodOf(k) * 300) + ul * Math.max(20, prodOf(k) * 60) + re * Math.max(40, prodOf(k) * REACT_SEC) };
 }
 
 // ---------- 動き（叩く・時間がたつ・常夜の小壺・戦い） ----------
@@ -291,8 +294,22 @@ const $ = id => document.getElementById(id);
 function gain(k, n) { k.mark += n; k.total += n; if (k.rankGain != null) k.rankGain += n; }
 // 常夜の小壺：次に出るまで100〜300秒（v62 で前の2倍に。多すぎたため）。常夜の嗅覚で半分
 function scheduleJar(k) { nextJarAt = Date.now() + (100 + Math.random() * 200) * 1000 / (k.ups.jar1 ? 2 : 1); }
+// 端末の時計が戻されたとき（おたより 11/30：時計を戻すとマークが減る・常夜ラッシュが伸びる）。
+// 前の tick からの「時計の進み」と「実際にたった時間」（performance.now。時計を変えても変わらない）を比べ、時計が2秒以上戻っていたら、
+// ラッシュ・小壺・戦いの残り時間などを同じだけずらして、残り時間をそのままにする（時計が進んだときは、稼ぎは1秒分までなので何もしない）
+let lastWall = 0, lastMono = 0;
+function fixClockBack(now) {
+  const mono = performance.now(), skew = lastWall ? (now - lastWall) - (mono - lastMono) : 0;
+  lastWall = now; lastMono = mono;
+  if (skew > -2000) return;
+  if (rushUntil) rushUntil += skew; if (itemRushUntil) itemRushUntil += skew;
+  if (jar) jar.until += skew; if (nextJarAt) nextJarAt += skew; if (fight) fight.end += skew;
+  if (lastTick) lastTick += skew; if (lastTick0) lastTick0 += skew; if (lastSave) lastSave += skew; if (rankSentAt) rankSentAt += skew;
+  const k = st(); if (k.lordAt) k.lordAt = Math.min(now, k.lordAt + skew);
+}
 function tick() {
   const now = Date.now();
+  fixClockBack(now);
   // ミニゲームの画面を開いていないときは、何もしない（端末への保存もしない）。
   // 離れた瞬間に、戦いと常夜の小壺はお知らせなしで終わらせ、離れた時刻を残す（稼ぎは、次に開いたときに「留守の間」としてまとめて入れる）
   if (H.tab() !== 'kotsubo') {
@@ -301,7 +318,8 @@ function tick() {
   }
   rankSend(false);  // ランキングに参加していれば、5分に1回送る
   onTab = true;
-  const k = st(), dt = Math.min(1, (now - (lastTick || now)) / 1000); lastTick = now;
+  const k = st(), dt = Math.max(0, Math.min(1, (now - (lastTick || now)) / 1000)); lastTick = now;  // 時計が戻っても、マイナスにはしない
+  if (!(k.seenAt >= now)) k.seenAt = now;  // これまでに見た一番先の時刻（留守の稼ぎに使う）
   const p = prodOf(k);
   gain(k, p * dt);
   if (fight && now >= fight.end) endFight(false);  // 夜の王は、叩いたダメージでしか削れない（夜渡りは稼ぐ係。叩かずには勝てない）
@@ -370,7 +388,9 @@ function endFight(win) {
     // 落ちたアイテム：持ちきれない（8個）ものは、手に入らなかったことだけを添える
     const drop = ITEMS.filter(([id]) => Math.random() < ITEM_DROP[id].lord || (id === 'scar' && foeAt(k, f.i).ever)), got = [], full = [];
     drop.forEach(x => (giveItem(k, x[0]) ? got : full).push(x[1] + x[2]));
-    H.toast(`${foeName(foeAt(k, f.i))}を討伐！すべての稼ぎが1.25倍に${got.length ? `（${got.join('・')}を手に入れた）` : ''}${full.length ? `（${full.join('・')}は持ちきれない）` : ''}`); }
+    // 今の深度の残りの夜の王の数も添える（おたより 12/1。深き壺を開ける前は「深度」と言わない）
+    const left = Math.max(0, BOSSES.length - k.lords), where = depthOf(k) > 0 ? 'この深度の' : '';
+    H.toast(`${foeName(foeAt(k, f.i))}を討伐！すべての稼ぎが1.25倍に${left ? `（${where}夜の王、のこり${left}体）` : `（${where}夜の王をすべて倒した）`}${got.length ? `（${got.join('・')}を手に入れた）` : ''}${full.length ? `（${full.join('・')}は持ちきれない）` : ''}`); }
   else if (f.scar) { k.scarHp = { i: f.i, frac: Math.max(0, f.hp / f.max) }; H.toast(`${foeName(foeAt(k, f.i))}に逃げられた…だが爪痕は残った（残り体力 ${Math.ceil(f.hp / f.max * 100)}%）`); }
   else H.toast(`${foeName(foeAt(k, f.i))}に逃げられた…稼いでから、また挑もう`);
   H.save(); if (H.tab() === 'kotsubo') H.render();
@@ -608,7 +628,9 @@ function paintRank() { const k = st(), b = $('k-rank-body'); if (b && !b.hidden)
 // ミニゲームを開いたとき：離れていた間（アプリを閉じていた間・ほかの画面にいた間。最大8時間）の稼ぎを入れて、動かし始める
 export function startKotsubo() {
   syncSeason();
-  const k = st(), now = Date.now(), away = Math.min(8 * 3600e3, now - (k.lastAt || now));
+  // 留守の時間は「前に見た一番先の時刻」から数える（時計を進めて稼いだあと戻し、また進めて稼ぐのを防ぐ。戻した分は、時計が追いつくまで入らない）
+  const k = st(), now = Date.now(), away = Math.min(8 * 3600e3, now - Math.max(k.lastAt || now, k.seenAt || 0));
+  k.seenAt = Math.max(k.seenAt || 0, now);
   if (k.rankBase == null) k.rankBase = k.total || 0;  // ランキングの起点（この版で初めて開いたとき。留守の稼ぎより前）
   if (k.rankGain == null) {  // 足し算で数え始める（それまでの分は引き算のまま引き継ぐ）
     k.rankGain = Math.max(0, (k.total || 0) - (k.rankBase || 0));
@@ -632,10 +654,10 @@ export function viewKotsubo() {
   syncSeason();
   const k = st(), esc = H.esc, n = S().buyN || 1;
   const nextBoss = BOSSES[k.lords || 0], d = depthOf(k), dTag = (d ? `<span class="k-depth">深度${d}</span>` : '') + loopTag(loopsOf(k)), spoils = warSpoils(k), ups = upgradesShown(k);
-  const bossCard = fight ? `<div class="k-boss fighting"><div class="k-boss-h">${foeIco(foeAt(k, fight.i))}${dTag}<b>${esc(foeName(foeAt(k, fight.i)))}と戦闘中</b></div>
+  const bossCard = fight ? `<div class="k-boss fighting"><div class="k-boss-h">${foeIco(foeAt(k, fight.i))}${dTag}<span class="k-boss-nm"><small class="k-boss-n">${fight.i + 1}/${BOSSES.length}</small><b>${esc(foeName(foeAt(k, fight.i)))}と戦闘中</b></span></div>
       <div class="k-hp"><span id="k-boss-hp" style="width:${fight.hp / fight.max * 100}%"></span></div><div class="hint" id="k-boss-time"></div>
       <p class="hint">小壺を叩くと、叩く力の${FIGHT_TAP}倍のダメージ。叩くたびに、雇った夜渡りが稼ぎ（毎秒マーク）に応じて加勢します（加勢 +${fmtM(KASEI * prodOf(k) * FIGHT_TAP)}・1回 ${fmtM(hitOf(k))}）。</p></div>`
-    : nextBoss ? `<div class="k-boss"><div class="k-boss-h">${foeIco(foeAt(k, k.lords || 0))}${dTag}<b>${esc(foeName(foeAt(k, k.lords || 0)))}</b><span class="hint k-boss-max" id="k-boss-max">体力 ${fmtM(bossHp(k, k.lords || 0))}</span><button class="k-info" data-act="kBossInfo" aria-label="夜の王の説明" title="説明">!</button><button class="primary small-primary k-boss-go" data-act="kFight">挑む</button></div>${weakOf(k) < 1 ? `<p class="hint k-weak">長く戦い続けて、王は弱っている（体力 -${Math.round((1 - weakOf(k)) * 100)}%）</p>` : d > WEAK_MAX_DEPTH ? '<p class="hint k-weak">この深さの王は、時がたっても弱らない</p>' : ''}
+    : nextBoss ? `<div class="k-boss"><div class="k-boss-h">${foeIco(foeAt(k, k.lords || 0))}${dTag}<span class="k-boss-nm"><small class="k-boss-n">${(k.lords || 0) + 1}/${BOSSES.length}</small><b>${esc(foeName(foeAt(k, k.lords || 0)))}</b></span><span class="hint k-boss-max" id="k-boss-max">体力 ${fmtM(bossHp(k, k.lords || 0))}</span><button class="k-info" data-act="kBossInfo" aria-label="夜の王の説明" title="説明">!</button><button class="primary small-primary k-boss-go" data-act="kFight">挑む</button></div>${weakOf(k) < 1 ? `<p class="hint k-weak">長く戦い続けて、王は弱っている（体力 -${Math.round((1 - weakOf(k)) * 100)}%）</p>` : d > WEAK_MAX_DEPTH ? '<p class="hint k-weak">この深さの王は、時がたっても弱らない</p>' : ''}
 </div>`
     : d < DEPTH_MAX ? `<div class="k-boss done"><b>🌅 ${d ? `深度${d}の` : ''}すべての夜の王を討伐しました</b><p class="hint">稼ぎは今 ${fmtX(globalMult(k))}倍です。</p>
       <p class="hint">深き壺に潜ると、深度${d + 1}で最初から周回できます。マークと雇った夜渡りは最初に戻りますが、夜の王の討伐ボーナスと遺物はそのまま。深度${d + 1}では稼ぎが${fmtX(DEPTH_GAIN[d + 1])}倍になり、そのぶん夜の王も硬くなります（深度${DEPTH_MAX}まで）。${d + 1 > SCAR_KEEP_DEPTH && (itemsOf(k).scar || itemsOf(k).rush) ? 'アイテムは、この先へは持っていけない。' : ''}</p>
@@ -675,8 +697,8 @@ export function viewKotsubo() {
       <button class="primary small-primary k-rush-go" id="k-rush-go" data-act="kRushGo" ${rushHeld && !countdown ? '' : 'hidden'}>🔥 常夜ラッシュを始める</button>
       <p class="hint k-hint">小壺を叩くとマークがたまる。ときどき出る🏺（常夜の小壺）は、すぐ叩くとボーナス</p>
     </section>
-    ${spoils.w + spoils.l + spoils.re ? `<div class="k-spoils"><span>⚔️ 戦果ボーナス：${[spoils.w + spoils.l ? `記録した勝利${spoils.w}・敗北${spoils.l}` : '', spoils.re ? `ビルドへのリアクション${spoils.re}` : ''].filter(Boolean).join('・')}<small>${[seesScar(k) ? `どちらかで受け取れます（爪痕は記録${SCAR_PER_RUNS}戦ごとに1つ・1日${SCAR_PER_DAY}つまで。余った記録は次に残ります）` : '', essNote(k, spoils.runs.length)].filter(Boolean).join('<br>')}</small></span>
-      <div class="k-spoils-btns"><button class="primary small-primary" data-act="kClaim">${fmtM(spoils.gain)} マーク</button>${seesScar(k) ? `<button class="ghost small-primary" data-act="kClaimScar" ${spoils.scars ? '' : 'disabled'}>${spoils.scars ? `🩸消えぬ爪痕 ×${spoils.scars}` : !spoils.room ? '🩸爪痕（持ちきれない）' : spoils.today <= 0 ? '🩸爪痕（今日はここまで）' : `🩸爪痕（あと${SCAR_PER_RUNS - spoils.runs.length % SCAR_PER_RUNS}戦）`}</button>` : ''}</div></div>` : ''}
+    ${spoils.w + spoils.l + spoils.re ? `<div class="k-spoils"><span>⚔️ 戦果ボーナス：${[spoils.w + spoils.l ? `記録した勝利${spoils.w}・敗北${spoils.l}` : '', spoils.re ? `ビルドへのリアクション${spoils.re}` : ''].filter(Boolean).join('・')}<small>${[seesScar(k) ? `どちらかで受け取れます（爪痕は記録${SCAR_PER_RUNS}戦ごとに1つ・1日${SCAR_PER_DAY}つまで。余った記録は次に残ります）` : '', `マークは1日${MARK_PER_DAY}戦ぶんまで${spoils.runs.length > spoils.use.length ? (spoils.use.length ? `（今日は${spoils.use.length}戦ぶん。残りは明日以降に受け取れます）` : '（今日の分は受け取りました。残りは明日以降に受け取れます）') : ''}`, essNote(k, spoils.runs.length)].filter(Boolean).join('<br>')}</small></span>
+      <div class="k-spoils-btns"><button class="primary small-primary" data-act="kClaim" ${spoils.gain ? '' : 'disabled'}>${spoils.gain ? `${fmtM(spoils.gain)} マーク` : 'マーク（今日はここまで）'}</button>${seesScar(k) ? `<button class="ghost small-primary" data-act="kClaimScar" ${spoils.scars ? '' : 'disabled'}>${spoils.scars ? `🩸消えぬ爪痕 ×${spoils.scars}` : !spoils.room ? '🩸爪痕（持ちきれない）' : spoils.today <= 0 ? '🩸爪痕（今日はここまで）' : `🩸爪痕（あと${SCAR_PER_RUNS - spoils.runs.length % SCAR_PER_RUNS}戦）`}</button>` : ''}</div></div>` : ''}
     <section class="card-sec">${bossCard}<p class="hint k-scar" id="k-scar" ${scarText(k) ? '' : 'hidden'}>${scarText(k)}</p></section>
     <section class="card-sec k-items"><div class="sec-head"><h2>アイテム</h2></div><div class="k-item-list">${itemRows}</div></section>
     <section class="card-sec"><div class="sec-head"><h2 id="k-relic-h">${ownOpen ? '所持遺物' : '遺物'}</h2>${ownBtn}</div><div class="k-list" id="k-own" ${ownOpen ? '' : 'hidden'}>${ownRows}</div><div class="k-list" id="k-shop" ${ownOpen ? 'hidden' : ''}>${upRows}</div></section>
@@ -897,7 +919,10 @@ export function kotsuboAct(a, v) {
     if (k.depth > SCAR_KEEP_DEPTH) { itemsOf(k).scar = 0; itemsOf(k).rush = 0; }  // 消えぬ爪痕・常夜の香は深度3までしか持ち越せない（深度4・5へ潜るときに消える）
     H.toast(`深き壺に潜った…深度${k.depth}。稼ぎは${fmtX(globalMult(k))}倍から`); H.save(); return true;
   }
-  if (a === 'kClaim') { const s = warSpoils(k); gain(k, s.gain); k.claimAt = Date.now(); if (H.prefs().reactBonus) H.prefs().reactBonus.pending = 0; const e = giveEss(k, s.runs.length); H.toast(`戦果ボーナス ${fmtM(s.gain)} マーク！${essToast(e)}`); H.save(); return true; }
+  if (a === 'kClaim') { const s = warSpoils(k); if (!s.gain) return false; gain(k, s.gain);
+    // 使った記録の最後までを受け取り済みにする（全部使えたときは今まで）。余った記録は、次の日に受け取れる
+    if (s.use.length) { k.claimAt = s.use.length < s.runs.length ? madeAt(s.use[s.use.length - 1]) : Date.now(); k.claimDay = { day: jstDay(), n: MARK_PER_DAY - s.markLeft + s.use.length }; }
+    if (H.prefs().reactBonus) H.prefs().reactBonus.pending = 0; const e = giveEss(k, s.use.length); H.toast(`戦果ボーナス ${fmtM(s.gain)} マーク！${essToast(e)}`); H.save(); return true; }
   // 爪痕で受け取る：古い記録から（爪痕の数×SCAR_PER_RUNS）戦ぶんを使い、使った最後の記録の時刻までを受け取り済みにする
   if (a === 'kClaimScar') {
     const s = warSpoils(k); if (!s.scars || !seesScar(k)) return false;

@@ -1,11 +1,11 @@
 // オフラインでも開けるようにするための service worker。
 // 画面やデータのファイルを直したら、下の VERSION を1つ上げてください（利用者の端末で新しい版に入れ替わります）。
-const VERSION = 'v67';
+const VERSION = 'v68';
 const CACHE = `yowatari-nikki-${VERSION}`;
 const FILES = [
   './', './index.html', './manifest.webmanifest',
   './src/css/style.css', './src/app/app.js', './src/app/store.js', './src/app/scan.js', './src/app/kotsubo.js', './src/app/knowledge.js', './src/app/dex.js', './src/data/boss_clues.js',
-  ...['events', 'relics', 'buffs', 'items', 'weapons', 'skills', 'sorceries', 'incantations'].map(id => `./src/data/dex_${id}.js`), './icons/dex.svg',
+  ...['events', 'bases', 'relics', 'buffs', 'items', 'weapons', 'skills', 'sorceries', 'incantations'].map(id => `./src/data/dex_${id}.js`), './icons/dex.svg',
   './src/data/lords.js', './src/data/characters.js', './src/data/effects.js',
   './src/data/vessels.js', './src/data/relics.js', './src/data/ngwords.js', './src/data/privacy.js', './src/data/labels.js', './src/data/help.js', './src/data/changelog.js', './src/data/comments.js', './src/data/enemies.js', './src/data/night_bosses.js',
   './icons/favicon.png', './icons/logo.png', ...['record', 'history', 'stats', 'builds', 'enemies', 'knowledge'].map(id => `./icons/tabs/${id}.png`), './icons/kotsubo/jar.svg', './icons/know/unknown.png', ...['event', 'relic', 'weapon'].map(id => `./icons/know/${id}.svg`), './icons/icon-192.png', './icons/icon-512.png', './icons/icon-512-maskable.png', './icons/apple-touch-icon.png',

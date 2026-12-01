@@ -47,3 +47,6 @@ export const RUN_FLAGS = [{ id: 'mapLoss', name: '地図欠損' }, { id: 'bossUn
 
 // 地変の種類（地変を選んだときだけ選べる）
 export const SHIFTS = [{ id: 'crater', name: '火口' }, { id: 'mountaintop', name: '山嶺' }, { id: 'rotwood', name: '腐れ森' }, { id: 'noklateo', name: 'ノクラテオ' }, { id: 'greathollow', name: '大空洞' }];  // 大空洞はDLC（追加は末尾に）
+
+// デュオ・トリオの組み方（おたより 11/30・12/1）。「固定＋野良」はトリオだけ
+export const MATCH = [{ id: 'random', name: '野良' }, { id: 'fixed', name: '固定' }, { id: 'mixed', name: '固定＋野良' }];

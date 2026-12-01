@@ -25,6 +25,18 @@ const stackBadge = v => v === '◯' ? '<span class="dex-badge ok">重ね◯</spa
 const LORD_ID = Object.fromEntries(LORDS.map(l => [l.name, l.id]));
 const lordList = names => names.map(n => `<span class="dex-lord">${H.ico('lord', LORD_ID[n])}${H.esc(n)}</span>`).join('');
 export const DEX = {
+  // 拠点（おたより 11/29）：大拠点・小拠点・攻略拠点・大空洞の4つ。開くと説明・属性・潜在する力・合計ルーン・出るボス
+  bases: {
+    file: 'dex_bases', pages: ['地図と拠点の詳細', '獲得ルーン一覧', 'ボス一覧'], ph: '拠点・敵の名前で探す（例：遺跡、ゴーレム）',
+    info: '拠点ごとの説明・属性・潜在する力と、全部倒したときのルーン（分かる拠点だけ）、出るボスを載せています。属性は、その属性の敵やアイテムが出ることを表します。宝箱の場所は載せていません。',
+    cats: [['big', '大拠点', 'target'], ['small', '小拠点', 'heal'], ['fixed', '攻略拠点', 'atk'], ['hollow', '大空洞', 'map']], bigCats: true, inCat: (r, c) => r[0] === c, groups: [],
+    name: r => r[1], badge: r => r[5] ? `<span class="dex-badge">${H.esc(r[5].split(' ')[1])}</span>` : '',
+    text: r => [r[1], r[2], r[3], r[4], r[6].map(x => x[0]).join(' '), r[7].map(x => x[0]).join(' '), r[8].join(' ')].join(' '),
+    body: r => `<p class="dex-text">${H.esc(r[2])}</p>${kv('属性', r[3])}${kv('潜在する力', r[4])}${kv('ルーン', r[5])}
+      ${r[6].length ? `<div class="dex-kv"><span>敵ごとのルーン</span><b>${r[6].some(x => x[1]) ? 'ボス／全部倒したとき' : r[1] === '封牢' ? '倒したとき' : '全部倒したとき'}</b></div><ul class="dex-notes">${r[6].map(([n, b, a]) => `<li><b>${H.esc(n)}</b>：${b ? `${H.esc(b)}／` : ''}${H.esc(a)}</li>`).join('')}</ul>` : ''}
+      ${r[7].length ? `<div class="dex-kv"><span>出るボス</span><b></b></div><ul class="dex-notes">${r[7].map(([n, w]) => `<li>${H.esc(n)}${w ? `<small>（${H.esc(w)}）</small>` : ''}</li>`).join('')}</ul>` : ''}
+      ${r[8].length ? `<div class="dex-kv"><span>メモ</span><b></b></div><ul class="dex-notes">${r[8].map(x => `<li>${H.esc(x)}</li>`).join('')}</ul>` : ''}`,
+  },
   events: {
     file: 'dex_events', pages: ['襲撃イベント', '地変', '火口', '山嶺', '腐れ森', '隠れ都ノクラテオ'], ph: '名前・報酬で探す（例：忌み鬼、恩寵）',
     info: '襲撃イベントは、探索中にボスなどが襲ってくるイベントです。勝つと特別な「潜在する力」がもらえ、失敗すると不利になることがあります。地変は、地形が変わったときにもらえる恩寵です。DLCを入れた深き夜では、どの夜の王でも「三つ首の獣」「霧の裂け目」「安寧者たち」が起きることがあります。',

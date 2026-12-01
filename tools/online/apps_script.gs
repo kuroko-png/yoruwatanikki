@@ -30,7 +30,7 @@
  *    ③ 管理人の操作（rank_del＝消す／rank_ban＝消して、その端末はもう載せない。kotsubo_bans に rid が入る）。受け付けなかった回数は flags に数える
  *    depth＝今いる深度（0＝1周目）。maxDepth＝たどり着いた一番深い深度
  *  - 期間ごとのランキング（kotsubo_＋開催の日付：season が SEASON_ID のときは、その期間に稼いだマークをこの表で比べる。期間が終わったら数字を止める）
- *  - 連打王（renda_＋開催の日付：期間中に小壺を叩いた回数。ランキングの送信に一緒に付いてくる）。1秒に30回（10分を超えてあいた分は1秒10回）＋余裕300回を超える増え方は受け付けない。初めて載る端末は、まず10万回まで
+ *  - 連打王（renda_＋開催の日付：期間中に小壺を叩いた回数。ランキングの送信に一緒に付いてくる）。1秒に30回（10分を超えてあいた分は1秒10回）＋余裕300回を超える増え方は受け付けない。初めて載る端末は、シーズンの始まりから数える
  * 不正対策：1つの端末が同じ日に30戦を超えて送ってきた日の戦績は、集計に入れない（人が遊べる数を超えるため）
  * 受信箱（type=inbox）：機能リクエストと誤りの報告を、合言葉つきで読み出す（持ち主の毎朝の確認用）。
  *   合言葉は「プロジェクトの設定（歯車）→ スクリプト プロパティ」に INBOX_KEY という名前で入れる。合言葉が未設定なら誰にも返さない
@@ -38,7 +38,7 @@
  * backups の行を消すと、その人は引き継ぎコードで戻せなくなるので消さないこと。
  */
 
-const RUN_COLS = ['receivedAt', 'clientId', 'runId', 'date', 'lordId', 'everdark', 'mode', 'depth', 'party', 'charId', 'result', 'lossAt', 'deleted', 'updatedAt', 'style', 'weaponType', 'lossBy'];  // lossBy＝1日目・2日目に倒された夜の強敵の名前
+const RUN_COLS = ['receivedAt', 'clientId', 'runId', 'date', 'lordId', 'everdark', 'mode', 'depth', 'party', 'charId', 'result', 'lossAt', 'deleted', 'updatedAt', 'style', 'weaponType', 'lossBy', 'match', 'mates', 'lossBy1'];  // match＝デュオ・トリオの組み方、mates＝味方の夜渡り（,区切り）、lossBy1＝連戦の1体目（12/1）  // lossBy＝1日目・2日目に倒された夜の強敵の名前
 const REPORT_COLS = ['receivedAt', 'clientId', 'enemy', 'text', 'appVersion'];
 const MAX_RUNS_PER_POST = 500;
 const BUILD_COLS = ['key', 'presetId', 'updatedAt', 'charId', 'name', 'data'];
@@ -86,9 +86,9 @@ const CUR_SEASON_ = SEASONS.filter(x => x.start <= Date.now()).pop() || SEASONS[
 const RENDA_ID = CUR_SEASON_.id, RENDA_START = CUR_SEASON_.start, RENDA_END = CUR_SEASON_.end;
 const RENDA_SHEET = 'renda_' + RENDA_ID.replace(/-/g, ''), RENDA_COLS = ['clientId', 'rid', 'taps', 'updatedAt', 'flags'];
 const RENDA_MAX_PER_SEC = 30, RENDA_SLACK = 300, RENDA_SHOW_MS = 7 * 86400e3;
-// 不正対策（v64）：初めて載る端末は、まず10万回まで（それより多い分は、そのあと時間に合わせて少しずつ受け付ける）。
+// 不正対策：初めて載る端末（参加し直した端末も）は、シーズンの始まりからの時間で上限を数える（12/1 ユーザーの判断で、前の「まず10万回まで」はやめた）。
 // 前回から10分を超えてあいたときは、超えた分を1秒10回で数える（人が何時間も1秒30回で叩き続けることはないため）
-const RENDA_NEW_MAX = 100000, RENDA_BURST_SEC = 600, RENDA_LONG_PER_SEC = 10;
+const RENDA_BURST_SEC = 600, RENDA_LONG_PER_SEC = 10;
 // マークのランキングも同じ期間で比べる（開催ごとに表が別になる）
 const SEASON_ID = RENDA_ID, SEASON_END = RENDA_END, SEASON_SHEET = 'kotsubo_' + SEASON_ID.replace(/-/g, '');
 // 壺の主（シーズン2から）：期間ごとの表から「壺の主・マーク王・連打王・周回王」の一覧（全員）を返す。アプリの kotsubo.js と同じ数え方
@@ -163,7 +163,8 @@ function doPost(e) {
     const now = new Date();
     if (body.type === 'runs' && Array.isArray(body.runs)) {
       const rows = body.runs.slice(0, MAX_RUNS_PER_POST).map(r => [now, clientId, str_(r.id, 40), str_(r.date, 10), str_(r.lordId, 20), !!r.everdark,
-        str_(r.mode, 10), Number(r.depth) || '', str_(r.party, 10), str_(r.charId, 20), r.result === 'win' ? 'win' : 'loss', str_(r.lossAt, 10), !!r.deleted, Number(r.updatedAt) || 0, str_(r.style, 20), str_(r.weaponType, 20), ngHit_(str_(r.lossBy, 40)) ? '' : str_(r.lossBy, 40)]).map(cells_);
+        str_(r.mode, 10), Number(r.depth) || '', str_(r.party, 10), str_(r.charId, 20), r.result === 'win' ? 'win' : 'loss', str_(r.lossAt, 10), !!r.deleted, Number(r.updatedAt) || 0, str_(r.style, 20), str_(r.weaponType, 20), ngHit_(str_(r.lossBy, 40)) ? '' : str_(r.lossBy, 40),
+        ['random', 'fixed', 'mixed'].includes(r.match) ? r.match : '', str_(r.mates, 120).split(',').filter(x => /^[a-z]{3,12}$/.test(x)).slice(0, 2).join(','), ngHit_(str_(r.lossBy1, 40)) ? '' : str_(r.lossBy1, 40)]).map(cells_);
       if (rows.length) { const sh = sheet_('runs', RUN_COLS); sh.getRange(sh.getLastRow() + 1, 1, rows.length, RUN_COLS.length).setValues(rows); }
       CacheService.getScriptCache().remove('stats');
       return json_({ ok: true, received: rows.length });
@@ -411,6 +412,8 @@ function doGet(e) {
   if (type === 'builds') return builds_();
   if (type === 'inbox') return inbox_(prm);
   if (type === 'views') return viewsGet_(prm);
+  if (type === 'rendalog') return rendaLogGet_(prm);
+  if (type === 'runsaudit') return runsAudit_(prm);
   if (type !== 'stats') return json_({ ok: true, app: 'yoru-no-konseki' });
   const ymd = x => (/^\d{4}-\d{2}-\d{2}$/.test(String(x || '')) ? String(x) : '');
   const from = ymd(prm.from), to = ymd(prm.to);
@@ -429,7 +432,7 @@ function doGet(e) {
   const out = { ok: true, updatedAt: Date.now(), range: { from: from, to: to }, filter: { mode: fMode, depth: fDepth }, players: 0, total: { n: 0, w: 0 }, lord: {}, char: {}, lordChar: {}, style: {}, weapon: {}, depth: {}, party: {},
     byDate: {}, charDepth: {}, charWeapon: {}, charStyle: {},
     // 分析用（勝敗つき）：型・武器・深度・人数ごと、敗北した場所、夜の王／夜渡りごとの深度・人数・武器、日ごとの推移
-    styleW: {}, weaponW: {}, depthW: {}, partyW: {}, loss: {}, lordLoss: {}, lordDepth: {}, charDepthW: {}, charWeaponW: {}, styleWeaponW: {}, charParty: {}, lordParty: {}, trend: {}, lordCharM: {}, lossBy: { d1: {}, d2: {} }, foeChar: {}, foeStyle: {} };  // foeChar・foeStyle＝倒された夜の強敵ごとの、負けた夜渡り・型
+    styleW: {}, weaponW: {}, depthW: {}, partyW: {}, loss: {}, lordLoss: {}, lordDepth: {}, charDepthW: {}, charWeaponW: {}, styleWeaponW: {}, charParty: {}, lordParty: {}, trend: {}, lordCharM: {}, matchW: {}, mateW: {}, lossBy: { d1: {}, d2: {} }, foeCharD: { d1: {}, d2: {} }, foeStyleD: { d1: {}, d2: {} }, foeChar: {}, foeStyle: {} };  // foeChar・foeStyle＝倒された夜の強敵ごとの、負けた夜渡り・型
   const add2 = (map, a, b, win) => add(map[a] || (map[a] = {}), b, win);
   // 日ごとの推移：期間を指定したらその期間すべて、全期間なら直近60日
   const trendSince = from || Utilities.formatDate(new Date(Date.now() - 59 * 864e5), 'Asia/Tokyo', 'yyyy-MM-dd');
@@ -471,9 +474,11 @@ function doGet(e) {
     if (v[15]) add(out.weaponW, v[15], win);
     add(out.depthW, dk, win);
     if (v[8]) add(out.partyW, v[8], win);
+    if (v[8] && v[8] !== 'solo') { if (v[17]) add(out.matchW, String(v[17]), win); String(v[18] || '').split(',').filter(Boolean).forEach(m => add(out.mateW, m, win)); }  // 組み方・味方の夜渡り（12/1）
     if (!win) { const la = v[11] || 'unknown'; out.loss[la] = (out.loss[la] || 0) + 1; inc(out.lordLoss, lord, la);
       if ((la === 'd1' || la === 'd2') && v[16]) { inc(out.lossBy, la, String(v[16]));  // 倒された夜の強敵（記録した戦績だけ）
-        inc(out.foeChar, String(v[16]), v[9]); if (v[14]) inc(out.foeStyle, String(v[16]), v[14]); } }
+        inc(out.foeChar, String(v[16]), v[9]); if (v[14]) inc(out.foeStyle, String(v[16]), v[14]);
+        inc(out.foeCharD[la], String(v[16]), v[9]); if (v[14]) inc(out.foeStyleD[la], String(v[16]), v[14]); } }  // 1日目・2日目それぞれの、負けた夜渡り・型（12/1）
     add2(out.lordDepth, lord, dk, win);
     add2(out.charDepthW, v[9], dk, win);
     if (v[15]) add2(out.charWeaponW, v[9], v[15], win);
@@ -563,21 +568,25 @@ function kotsuboTop_(sheetName, key) {
 }
 
 // 連打王：叩いた回数を受け取る。前回からの増え方が、その間の時間（期間の中だけ）×1秒30回＋余裕300回を超えたら受け付けない。減ったときは前の回数のまま
+// 連打の直し（12/1。本人と話して、ユーザーが決めた）：a283 は連打ツールを使ったことを認めたので、150,000回からやり直す。
+// アプリの中の回数（742,855回）はそのままなので、ここで off を引いて受け取る（アプリの公開はしない）。base＝やり直しの回数（受け取り口の今の行がこれより少なくても、ここから数える）
+const RENDA_ADJ = { 'a283444913b0': { off: 592855, base: 150000 } };
 function renda_(clientId, rid, v, now, bans) {
-  const sh = sheet_(RENDA_SHEET, RENDA_COLS), taps = Math.floor(Number(v));
+  const adj = RENDA_ADJ[rid], raw = Math.floor(Number(v)), taps = adj && raw >= adj.off ? raw - adj.off : raw;
+  const sh = sheet_(RENDA_SHEET, RENDA_COLS);
   const hit = sh.getRange('A:A').createTextFinder(clientId).matchEntireCell(true).findNext();
   const prev = hit ? sh.getRange(hit.getRow(), 1, 1, RENDA_COLS.length).getValues()[0] : null;
-  const prevTaps = prev ? Number(prev[2]) || 0 : 0;
+  const prevTaps = prev ? Number(prev[2]) || 0 : 0, baseTaps = adj ? Math.max(prevTaps, adj.base) : prevTaps;
   let accepted = true, mine = prevTaps;
   if (isFinite(taps) && taps > prevTaps) {
     const to = Math.min(now.getTime(), RENDA_END), from = prev ? Math.max(RENDA_START, Date.parse(prev[3]) || RENDA_START) : RENDA_START;
     const sec = Math.max(0, (to - from) / 1000), allow = RENDA_SLACK + RENDA_MAX_PER_SEC * Math.min(sec, RENDA_BURST_SEC) + RENDA_LONG_PER_SEC * Math.max(0, sec - RENDA_BURST_SEC);
-    if (prev && taps > prevTaps + allow) {
+    rendaLog_(now, rid, clientId, prevTaps, taps, sec, taps > baseTaps + allow ? 'NG' : '');
+    if (taps > baseTaps + allow) {
       accepted = false;
       if (hit) sh.getRange(hit.getRow(), 5).setValue((Number(prev[4]) || 0) + 1);
     } else {
-      mine = prev ? taps : Math.min(taps, RENDA_NEW_MAX);  // 初めて載る端末は、まず10万回まで
-      accepted = mine === taps;
+      mine = taps;
       const row = [clientId, rid, String(mine), now.toISOString(), prev ? String(prev[4] || 0) : '0'];
       sh.getRange(hit ? hit.getRow() : sh.getLastRow() + 1, 1, 1, row.length).setNumberFormat('@').setValues([row]);
     }
@@ -585,6 +594,38 @@ function renda_(clientId, rid, v, now, bans) {
   const all = sh.getLastRow() > 1 ? sh.getRange(2, 2, sh.getLastRow() - 1, 2).getValues().filter(x => x[0] && !bans[x[0]] && Number(x[1]) > 0) : [];
   const rank = mine > 0 ? all.filter(x => Number(x[1]) > mine).length + 1 : 0;
   return { accepted: accepted, rank: rank, taps: mine, top: rendaTop_(bans) };  // taps＝受け取り口にある自分の回数（端末の数が少なければ、アプリがこれに合わせる）
+}
+// 連打の記録（12/1 ユーザーの希望：だれが何時から何時に何回のびたかを、あとから見られるように）
+// 回数が増えて届くたびに1行：時刻・rid・端末（clientId の頭6文字）・前の回数・届いた回数・前回からの秒・1秒あたり・NG（上限を超えて止めた）
+const RENDA_LOG_COLS = ['at', 'rid', 'dev', 'from', 'to', 'sec', 'perSec', 'ng'];
+function rendaLog_(now, rid, clientId, from, to, sec, ng) {
+  try {
+    const sh = sheet_('renda_log', RENDA_LOG_COLS), d = to - from;
+    sh.appendRow([now.toISOString(), String(rid), String(clientId).slice(0, 6), String(from), String(to), String(Math.round(sec)), String(sec > 0 ? Math.round(d / sec * 10) / 10 : ''), ng]);
+  } catch (err) { /* 記録できなくても、連打の受け取りは止めない */ }
+}
+// 読み出し（持ち主だけ。受信箱と同じ合言葉）：since（ミリ秒）より後の行。rid を付けるとその人だけ。多くても新しい5000行
+function rendaLogGet_(prm) {
+  const key = PropertiesService.getScriptProperties().getProperty('INBOX_KEY');
+  if (!key || String(prm.key || '') !== key) return json_({ ok: false, error: 'forbidden' });
+  const since = Number(prm.since) || 0, rid = String(prm.rid || '');
+  const sh = sheet_('renda_log', RENDA_LOG_COLS), n = sh.getLastRow() - 1;
+  const rows = (n > 0 ? sh.getRange(2, 1, n, RENDA_LOG_COLS.length).getDisplayValues() : [])
+    .filter(v => (Date.parse(v[0]) || 0) > since && (!rid || v[1] === rid)).slice(-5000)
+    .map(v => ({ at: v[0], rid: v[1], dev: v[2], from: Number(v[3]), to: Number(v[4]), sec: Number(v[5]), perSec: Number(v[6]) || 0, ng: v[7] === 'NG' }));
+  return json_({ ok: true, rows: rows });
+}
+// 戦績の見直し（12/1 ユーザーの希望：うその戦績で戦果ボーナスを稼いでいないか、持ち主が確かめる）。持ち主だけ（受信箱と同じ合言葉）
+// since（ミリ秒・受け取った時刻）より後の行。端末の番号は返さず、壺渡りのランキングと同じ rid に直して返す。多くても新しい20000行
+function runsAudit_(prm) {
+  const key = PropertiesService.getScriptProperties().getProperty('INBOX_KEY');
+  if (!key || String(prm.key || '') !== key) return json_({ ok: false, error: 'forbidden' });
+  const since = Number(prm.since) || 0, sh = sheet_('runs', RUN_COLS), n = sh.getLastRow() - 1, rids = {};
+  const t = v => (v instanceof Date ? v.getTime() : Date.parse(v) || 0);
+  const rows = (n > 0 ? sh.getRange(Math.max(2, n - 19999 + 1), 1, Math.min(n, 20000), 14).getValues() : []).filter(v => t(v[0]) > since)
+    .map(v => { const c = String(v[1]); rids[c] = rids[c] || ridOf_(c);
+      return { at: t(v[0]), rid: rids[c], run: String(v[2]), date: String(v[3]), lord: String(v[4]), ch: String(v[9]), res: String(v[10]), del: v[12] === true || String(v[12]) === 'TRUE', up: Number(v[13]) || 0 }; });
+  return json_({ ok: true, rows: rows });
 }
 // 連打王の上位10人（1分ごとに数え直す）
 function rendaTop_(bans, id) {

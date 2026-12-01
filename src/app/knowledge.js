@@ -13,6 +13,7 @@ export const KNOW_TOPICS = [
   { id: 'enemies', name: '敵詳細データ', icon: 'icons/tabs/enemies.png', sub: '敵のデータを調べる' },
   { id: 'boss', name: 'ボス不明チェッカー', icon: 'icons/know/unknown.png', sub: 'ボス不明の夜の王を絞り込む' },
   { id: 'events', name: '地変・襲撃', icon: 'icons/know/event.svg', sub: '襲撃イベントの報酬・地変の恩寵を調べる' },
+  { id: 'bases', name: '拠点', icon: 'icons/know/event.svg', sub: '拠点の属性・ルーン・出るボスを調べる' },
   { id: 'zukan', name: '図鑑', icon: 'icons/know/weapon.svg', sub: '武器・戦技・魔術・祈祷・アイテムを調べる' },
   { id: 'effects', name: '効果辞典', icon: 'icons/know/relic.svg', sub: '遺物効果・付帯効果と重ね掛けを調べる' },
 ];
