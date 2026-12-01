@@ -94,7 +94,15 @@ const vesselsFor = charId => VESSELS.filter(v => v.charId === charId || v.charId
 function fitVessel(d, override) {
   if (!d.charId) return null;
   const at = (k, j) => override && override.k === k && override.i === j ? override.r : d[k][j];
-  return vesselsFor(d.charId).find(v => ['normal', 'deep'].every(k => arrangeSlots(v[k], [0, 1, 2].map(j => at(k, j))))) || null;
+  // 収まる献器がいくつかあるときは、白い枠（どの色でも可）が空いたまま残るものを先に選ぶ（12/2 おたより：白い枠が見えないことがあったため）
+  let best = null, bestFree = -1;
+  const list = vesselsFor(d.charId), cur = list.find(v => v.id === d.vesselId);  // 同じくらいなら、今の献器のまま（保存のたびに変わらないように）
+  for (const v of cur ? [cur, ...list.filter(x => x !== cur)] : list) {
+    let free = 0;
+    const ok = ['normal', 'deep'].every(k => { const rs = [0, 1, 2].map(j => at(k, j)), a = arrangeSlots(v[k], rs); if (!a) return false; free += [0, 1, 2].filter(s => v[k][s] === 'any' && !a.includes(s)).length; return true; });
+    if (ok && free > bestFree) { best = v; bestFree = free; }
+  }
+  return best;
 }
 // 遺物を入れた順番は問わない：3つの遺物を、献器の3つの枠のどれかの並びに収まるかを調べる（白い枠＝any はどの色でも入る）。
 // 収まれば「遺物 j → 枠 out[j]」の並びを返す（空きの遺物は null）。収まらなければ null
@@ -231,7 +239,7 @@ const S = {
   tab: 'record', form: blankForm(), openRun: null, confirmDel: null,
   stats: { scope: 'mine', period: 'all', mode: 'all', drill: {}, heatBy: 'lord' },
   hist: { result: 'all', lord: '', char: '' },
-  enemy: { cat: 0, q: '', party: 'trio', partyOpen: false, lord: '', lordOpen: false, base: '', baseOpen: false, field: '', fieldOpen: false, mob: '', mobOpen: false, closed: {}, open: null, limit: 60 },  // 人数はトリオから。変えたいときだけ開く
+  enemy: { cat: 0, q: '', party: 'trio', partyOpen: false, depth: 0, depthOpen: false, lord: '', lordOpen: false, base: '', baseOpen: false, field: '', fieldOpen: false, mob: '', mobOpen: false, closed: {}, open: null, limit: 60 },  // 人数はトリオから。変えたいときだけ開く
   buildView: 'presets', edit: null, sheet: null,
 };
 // 夜渡りは毎回選んでもらう（前回の夜渡りは自動で入れない）
@@ -1769,7 +1777,7 @@ function searchGroups(rows) {
 function enemyPage(body, chip, q, list) {
   const E = S.enemy;
   return `<div class="stack-lg">
-    <p class="hint data-src">数値は参考値です（Ver 1.02.3時点の有志の解析・DLC未対応）。</p>
+    <p class="hint data-src">数値は参考値です（Ver 1.02.3時点の有志の解析・DLC未対応）。${E.depth ? `深度${E.depth}の体力は、有志データ（非公式）の倍率で計算しています。` : ''}</p>
     <div class="enemy-tools">
       <input type="search" id="enemy-q" data-enemyq value="${esc(E.q)}" placeholder="名前で探す（例：ガーゴイル）" enterkeyhint="search">
       ${q ? '' : `<div class="cat-tabs">${ENEMY_CATS.map((c, i) => chip('enemyCat', i, c, E.cat === i)).join('')}</div>`}
@@ -1777,6 +1785,9 @@ function enemyPage(body, chip, q, list) {
         ${E.partyOpen
           ? `<div class="party-row"><span class="flag-label">人数</span>${[['solo', 'ソロ'], ['duo', 'デュオ'], ['trio', 'トリオ']].map(([v, l]) => chip('enemyParty', v, l, E.party === v)).join('')}</div>`
           : `<button class="party-toggle" data-act="enemyPartyOpen">人数：<b>${{ solo: 'ソロ', duo: 'デュオ', trio: 'トリオ' }[E.party]}</b><span class="chev"></span></button>`}
+        ${E.depthOpen
+          ? `<div class="party-row"><span class="flag-label">深度</span>${[0, 1, 2, 3, 4, 5].map(n => chip('enemyDepth', n, n ? n : '浅き夜', E.depth === n)).join('')}</div>`
+          : `<button class="party-toggle" data-act="enemyDepthOpen">深度：<b>${E.depth ? E.depth : '浅き夜'}</b><span class="chev"></span></button>`}
         ${!q && E.cat === 4 && !E.mobOpen ? `<button class="party-toggle" data-act="enemyMobOpen">種類：<b>${E.mob || 'すべて'}</b><span class="chev"></span></button>` : ''}
         ${!q && E.cat === 2 && !E.fieldOpen ? `<button class="party-toggle" data-act="enemyFieldOpen">種類：<b>${E.field || 'すべて'}</b><span class="chev"></span></button>` : ''}
         ${!q && E.cat === 3 && !E.baseOpen ? `<button class="party-toggle" data-act="enemyBaseOpen">拠点：<b>${E.base || 'すべて'}</b><span class="chev"></span></button>` : ''}
@@ -1801,9 +1812,19 @@ const negTone = v => v == null || v === 0 ? '' : v < 0 ? 'good' : v <= 40 ? 'mid
 const resTone = v => v == null ? 'immune' : v < 154 ? 'good' : v < 252 ? 'mid' : v < 540 ? 'orange' : 'bad';
 // 1億以上のちょうどの数は「7億」のように短く書く（隠しの夜の王用。普通の敵の数値はそのまま）
 const oku = v => typeof v === 'number' && Math.abs(v) >= 1e8 && v % 1e8 === 0 ? `${v / 1e8}億` : v;
+// 深き夜の深度ごとの体力の増え方（％。12/2 ユーザーの判断で、有志データとして載せる。出典：有志のスプレッドシート「Nightreign Stuff」の深き夜の表。非公式）
+// mob＝雑魚、boss＝フィールドボス・拠点のボス・城の精鋭、great＝恐るべき強敵・封牢・夜の侵入者、d1・d2＝1夜目・2夜目のボス、lord＝夜の王
+const DEPTH_HP = { mob: [35, 43, 53, 72, 80], boss: [30, 38, 47, 65, 73], great: [20, 27, 35, 52, 60], d1: [35, 51, 70, 111, 133], d2: [30, 46, 64, 103, 125], lord: [25, 40, 57, 95, 116] };
+const hpTier = e => e[0] === 0 ? 'lord' : e[0] === 1 ? 'd1' : e[0] === 4 ? ((e[12] || []).some(h => h[1] === '夜の侵入者') ? 'great' : 'mob')
+  : e[0] === 2 && (e[12] || []).some(h => h[1] === '封牢' || h[1] === '恐るべき強敵') ? 'great' : 'boss';
+const depthPct = (tier, d) => d ? DEPTH_HP[tier][d - 1] : 0;
+const depthHp = (v, pct) => v == null || !pct ? v : Math.round(v * (100 + pct) / 100);
 function enemyDetail(e, p, merged = false) {
-  const [, , , , , hp, neg, res, poise] = e;
-  const h = hp[p];
+  const [, , , , , hp0, neg, res, poise] = e;
+  // 深度を選んでいれば、体力に深度の倍率をかける（夜の強敵は、1日目に1夜目・2日目に2夜目の倍率）
+  const dd = S.enemy.depth || 0, t = hpTier(e), pa = depthPct(t, dd), pb = depthPct(t === 'd1' ? 'd2' : t, dd);
+  const h = hp0[p].map((v, i) => depthHp(v, i < 2 ? pa : pb));
+  const dNote = dd ? `<small class="depth-pct">深度${dd}：${pa === pb || e[0] === 0 ? `+${pa}%` : `1日目 +${pa}%／2日目 +${pb}%`}</small>` : '';
   const secret = e === SECRET_ENEMY;
   // カット率：マイナスは弱点（よく効く）、高いほど効きにくい
   const negCell = (v, i) => { const lo = Array.isArray(v) ? v[0] : v;
@@ -1812,7 +1833,7 @@ function enemyDetail(e, p, merged = false) {
   const resCell = (v, i) => { const lo = Array.isArray(v) ? v[0] : v;
     return `<div class="stat ${resTone(lo)}"><span>${RES_LABELS[i]}</span><b>${v == null ? '無効' : Array.isArray(v) ? `${v[0]}〜${v[1] == null ? '無効' : v[1]}` : oku(v)}</b></div>`; };
   return `<div class="enemy-detail">
-    <div class="enemy-kv"><span>HP</span><b>${e[0] === 0 ? fmtR(h[0], h[1]) : `1日目 ${fmtR(h[0], h[1])}${h[2] != null && (h[2] !== h[0] || h[3] !== h[1]) ? `／2日目 ${fmtR(h[2], h[3])}` : ''}`}</b></div>
+    <div class="enemy-kv"><span>HP</span><b>${e[0] === 0 ? fmtR(h[0], h[1]) : `1日目 ${fmtR(h[0], h[1])}${h[2] != null && (h[2] !== h[0] || h[3] !== h[1]) ? `／2日目 ${fmtR(h[2], h[3])}` : ''}`}${dNote}</b></div>
     <div class="enemy-kv"><span>崩し値</span><b>${poise[p] == null ? '<span class="unknown">不明（データなし）</span>' : fmtPoise(poise[p])}</b></div>
     <div class="label">カット率<span class="hint">低いほど通りやすい（マイナスは弱点）</span></div>
     <div class="stat-grid g4">${neg.map(negCell).join('')}</div>
@@ -1902,7 +1923,8 @@ function editPreset() {
     ${scanCard}
     ${p.charId ? disc('relicNormal', '表の遺物', relicValue('normal'), `<div class="section">${[0, 1, 2].map(i => slot('normal', i)).join('')}</div>`, false, !!S.edit.isNew)
       + disc('relicDeep', '深層の遺物', relicValue('deep'), `<div class="section">${[0, 1, 2].map(i => slot('deep', i)).join('')}</div><p class="hint">深き夜で使う遺物です。</p>`, false, !!S.edit.isNew)
-      + ([...p.normal, ...p.deep].some(Boolean) && !fv ? '<p class="hint vessel-note"><span class="bad">この色の組み合わせに適合する献器がありません。遺物を見直してください。</span></p>' : '') : ''}
+      + ([...p.normal, ...p.deep].some(Boolean) && !fv ? '<p class="hint vessel-note"><span class="bad">この色の組み合わせに適合する献器がありません。遺物を見直してください。</span></p>'
+        : fv && [...p.normal, ...p.deep].some(Boolean) ? `<p class="hint vessel-note">使える献器：${esc(fv.name)}${[...fv.normal, ...fv.deep].includes('any') ? '（白い枠＝どの色でも入る枠あり）' : ''}</p>` : '') : ''}
     ${disc('style', '型', styleName ? val(styleName, true) : val('未設定', false), styleBody, false, false, '統計に使用されます。もし可能なら目的とする武器種まで入れていただけると助かります')}
     ${nameRow}
     <section class="card-sec pub-card"><div class="sec-head"><h2>みんなに公開<button class="info-btn" data-act="pubInfo" aria-label="みんなに公開の説明" aria-expanded="${!!S.edit.pubInfo}">!</button></h2><button class="ever-switch ${p.public ? 'on' : ''}" data-act="ePublic" aria-pressed="${!!p.public}">${p.public ? '公開する' : '公開しない'}</button></div>
@@ -1912,7 +1934,7 @@ function editPreset() {
         <textarea id="e-pubnote" data-edit="pubNote" maxlength="200" placeholder="例：出血で押し切る近接ビルド。深度3くらいまで安定">${esc(p.pubNote || '')}</textarea>` : ''}</section>
     <div class="edit-actions">
       <div class="edit-main"><button class="ghost" data-act="eCancel">キャンセル</button><button class="primary" data-act="eSave">保存する</button></div>
-      ${S.edit.isNew ? '' : `<div class="edit-sub"><button class="ghost" data-act="eShare">共有する</button>${presetById(S.edit.data.id)?.imported ? '<button class="ghost" data-act="eMine">マイプリセットに移す</button>' : ''}<button class="ghost danger" data-act="eDel">${S.confirmDel === 'edit' ? 'もう一度で削除' : '削除する'}</button></div>`}
+      ${S.edit.isNew ? '' : `<div class="edit-sub"><button class="ghost" data-act="eShare">共有する</button><button class="ghost" data-act="eDup">複製する</button>${presetById(S.edit.data.id)?.imported ? '<button class="ghost" data-act="eMine">マイプリセットに移す</button>' : ''}<button class="ghost danger" data-act="eDel">${S.confirmDel === 'edit' ? 'もう一度で削除' : '削除する'}</button></div>`}
     </div>
   </div>`;
 }
@@ -2439,6 +2461,8 @@ document.addEventListener('click', e => {
     case 'enemyCat': S.enemy.cat = +v; S.enemy.open = null; S.enemy.limit = ENEMY_PAGE; break;
     case 'enemyParty': S.enemy.party = v; S.enemy.partyOpen = false; break;
     case 'enemyPartyOpen': S.enemy.partyOpen = true; break;
+    case 'enemyDepth': S.enemy.depth = Math.max(0, Math.min(5, +v || 0)); S.enemy.depthOpen = false; break;
+    case 'enemyDepthOpen': S.enemy.depthOpen = true; break;
     case 'enemyLordOpen': S.enemy.lordOpen = true; break;
     case 'enemyBaseOpen': S.enemy.baseOpen = true; break;
     case 'enemyFieldOpen': S.enemy.fieldOpen = true; break;
