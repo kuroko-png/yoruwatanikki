@@ -354,7 +354,7 @@ function floatText(x, y, text, cls = '') {
 function tapMerchant(e) {
   if (countdown) return;  // 挑む前のカウントダウン中は叩けない
   const k = st(), v = tapOf(k);
-  k.taps++; combo++;
+  k.taps++; combo++; tapTimes.push(performance.now()); if (tapTimes.length > 200) tapTimes.shift();
   { const tc = $('k-taps'); if (tc) queueMicrotask(() => { tc.textContent = tapsText(k); }); }  // 叩いた回数はすぐ数字を変える
   if (rendaOn()) { if (!k.renda || k.renda.id !== RENDA.id) k.renda = { id: RENDA.id, n: 0 }; k.renda.n++; const r = $('k-renda-n'); if (r) r.textContent = k.renda.n.toLocaleString('ja-JP'); }
   if (fight) { const h = hitOf(k); fight.hp -= h; floatText(e.clientX, e.clientY, `-${fmtM(h)}`, 'hit'); if (fight.hp <= 0) endFight(true); }
@@ -744,7 +744,10 @@ function paintPrep(k) {
     </div></div>`;
 }
 // 「毎秒・1回」の行（画面を作り直すときも最初から入れておく。空だと一瞬で1行ぶん縮んで、下の欄がガクッと動くため）
-const rateText = k => `毎秒 ${fmtRate(prodOf(k))}・1回 ${fmtRate(tapOf(k))}`;
+// TPS（12/1 ユーザーの希望）＝直近1秒に叩いた回数。叩くたびに時刻を残し、1秒より前のものは捨てる
+const tapTimes = [];
+const tpsNow = () => { const t = performance.now(); while (tapTimes.length && t - tapTimes[0] > 1000) tapTimes.shift(); return tapTimes.length; };
+const rateText = k => `毎秒 ${fmtRate(prodOf(k))}・1回 ${fmtRate(tapOf(k))}・${tpsNow()} TPS`;
 // 叩いた回数（シーズン中は、そのシーズンに叩いた回数＝連打王の数）
 const tapsText = k => rendaOn() ? `今シーズン叩いた回数 ${rendaOf(k).toLocaleString('ja-JP')}回` : `叩いた回数 ${(k.taps || 0).toLocaleString('ja-JP')}回`;
 function closePrep() { prep = null; $('k-prep')?.remove(); }
