@@ -1810,3 +1810,13 @@ html.k-locked nav.tabs { display: none; }
 .rk-tools .mx-dd.off { visibility: hidden; }
 .rk-tools .mx-dd-btn { min-width: 0; align-self: stretch; display: flex; align-items: center; padding-top: 0; padding-bottom: 0; box-sizing: border-box; }
 .rk-tools .mx-dd-btn { font-size: 11px; padding-left: 7px; padding-right: 18px; width: 64px; white-space: nowrap; overflow: hidden; background-position: calc(100% - 10px) 50%, calc(100% - 6px) 50%; background-size: 4px 4px; }
+/* 壺渡り：夜の王の欄の下を1段に（左に弱り・傷の文、右にアイテムの絵と数）（12/1） */
+.k-sub { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.k-sub-t { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.k-sub .k-weak, .k-sub .k-scar { margin: 0; line-height: 1.4; }
+.k-sub-items { flex: none; display: flex; gap: 6px; margin-left: auto; }
+.k-mini { display: grid; justify-items: center; gap: 0; min-width: 34px; padding: 3px 4px; border-radius: 8px; border: 1px solid var(--line); background: rgba(255,255,255,.04); }
+.k-mini.none { opacity: .45; }
+.k-mini .k-ico { font-size: 17px; line-height: 1.1; }
+.k-mini i { font-style: normal; color: var(--accent); font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.k-mini i small { font-size: 9.5px; font-weight: 500; color: var(--dim); margin-left: 1px; }

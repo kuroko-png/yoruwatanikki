@@ -127,7 +127,7 @@ const itemsOf = k => { const it = (k.items ||= {}); for (const id in it) if (it[
 // アイテムの行（持っている数・使えるか）だけを書き換える
 function paintItem(k, id) {
   const c = $(`k-item-${id}`); if (!c) return;
-  const n = itemsOf(k)[id] || 0, row = c.closest('.k-item'); c.innerHTML = `${n}<small>/${ITEM_MAX}</small>`; row?.classList.toggle('none', !n);
+  const n = itemsOf(k)[id] || 0, row = c.closest('.k-item, .k-mini'); c.innerHTML = `${n}<small>/${ITEM_MAX}</small>`; row?.classList.toggle('none', !n);
   const b = row?.querySelector('.k-use'); if (b) b.disabled = !n || itemOff(k, id);
 }
 // 1回の夜の王との戦いで使えるアイテムは、種類ごとに1つまで（香と爪痕は一緒に使える）
@@ -658,7 +658,7 @@ export function viewKotsubo() {
   const bossCard = fight ? `<div class="k-boss fighting"><div class="k-boss-h">${foeIco(foeAt(k, fight.i))}${dTag}<span class="k-boss-nm"><small class="k-boss-n">${fight.i + 1}/${BOSSES.length}</small><b>${esc(foeName(foeAt(k, fight.i)))}と戦闘中</b></span></div>
       <div class="k-hp"><span id="k-boss-hp" style="width:${fight.hp / fight.max * 100}%"></span></div><div class="hint" id="k-boss-time"></div>
       <p class="hint">小壺を叩くと、叩く力の${FIGHT_TAP}倍のダメージ。叩くたびに、雇った夜渡りが稼ぎ（毎秒マーク）に応じて加勢します（加勢 +${fmtM(KASEI * prodOf(k) * FIGHT_TAP)}・1回 ${fmtM(hitOf(k))}）。</p></div>`
-    : nextBoss ? `<div class="k-boss"><div class="k-boss-h">${foeIco(foeAt(k, k.lords || 0))}${dTag}<span class="k-boss-nm"><small class="k-boss-n">${(k.lords || 0) + 1}/${BOSSES.length}</small><b>${esc(foeName(foeAt(k, k.lords || 0)))}</b></span><span class="hint k-boss-max" id="k-boss-max"><small>体力</small>${fmtM(bossHp(k, k.lords || 0))}</span><button class="k-info" data-act="kBossInfo" aria-label="夜の王の説明" title="説明">!</button><button class="primary small-primary k-boss-go" data-act="kFight">挑む</button></div>${weakOf(k) < 1 ? `<p class="hint k-weak">長く戦い続けて、王は弱っている（体力 -${Math.round((1 - weakOf(k)) * 100)}%）</p>` : d > WEAK_MAX_DEPTH ? '<p class="hint k-weak">この深さの王は、時がたっても弱らない</p>' : ''}
+    : nextBoss ? `<div class="k-boss"><div class="k-boss-h">${foeIco(foeAt(k, k.lords || 0))}${dTag}<span class="k-boss-nm"><small class="k-boss-n">${(k.lords || 0) + 1}/${BOSSES.length}</small><b>${esc(foeName(foeAt(k, k.lords || 0)))}</b></span><span class="hint k-boss-max" id="k-boss-max"><small>体力</small>${fmtM(bossHp(k, k.lords || 0))}</span><button class="k-info" data-act="kBossInfo" aria-label="夜の王の説明" title="説明">!</button><button class="primary small-primary k-boss-go" data-act="kFight">挑む</button></div>
 </div>`
     : d < DEPTH_MAX ? `<div class="k-boss done"><b>🌅 ${d ? `深度${d}の` : ''}すべての夜の王を討伐しました</b><p class="hint">稼ぎは今 ${fmtX(globalMult(k))}倍です。</p>
       <p class="hint">深き壺に潜ると、深度${d + 1}で最初から周回できます。マークと雇った夜渡りは最初に戻りますが、夜の王の討伐ボーナスと遺物はそのまま。深度${d + 1}では稼ぎが${fmtX(DEPTH_GAIN[d + 1])}倍になり、そのぶん夜の王も硬くなります（深度${DEPTH_MAX}まで）。${d + 1 > SCAR_KEEP_DEPTH && (itemsOf(k).scar || itemsOf(k).rush) ? 'アイテムは、この先へは持っていけない。' : ''}</p>
@@ -681,9 +681,10 @@ export function viewKotsubo() {
     : '<p class="hint">まだ遺物を持っていません。</p>';
   const ownBtn = `<button class="chip mini" data-act="kOwned" aria-pressed="${ownOpen}">${ownOpen ? '売り場へ' : `所持遺物 ${owned.length}`}</button>`;
   // アイテム：絵・名前・数だけ（使うのは、夜の王に挑むときの確かめる画面から）。名前を押すと、効果とフレーバーテキストが開く（説明は開いたときだけ）
-  const items = itemsOf(k), itemRows = ITEMS.filter(([id]) => id !== 'scar' || seesScar(k)).map(([id, icon, name, desc, flavor]) => { const n = items[id] || 0, open = S().itemOpen === id;
-    return `<div class="k-item ${open ? 'open' : ''} ${n ? '' : 'none'}"><button class="k-item-main" data-act="kItemInfo" data-v="${id}" aria-expanded="${open}"><span class="k-ico">${icon}</span><b>${esc(name)}</b><i id="k-item-${id}">${n}<small>/${ITEM_MAX}</small></i></button></div>
-      <div class="k-flavor" data-flv="${id}" ${open ? '' : 'hidden'}><span class="k-eff">${esc(desc)}</span>${esc(flavor).replace(/\n/g, '<br>')}</div>`; }).join('');
+  // 夜の王の欄の下：王が弱っているか・爪痕の傷（左）と、アイテムの絵と数（右）を1段に詰める（12/1。アイテムの説明は、挑むときの画面で見られる）
+  const items = itemsOf(k), itemMini = ITEMS.filter(([id]) => id !== 'scar' || seesScar(k)).map(([id, icon, name]) => { const n = items[id] || 0;
+    return `<div class="k-mini ${n ? '' : 'none'}" title="${esc(name)}" aria-label="${esc(name)} ${n}個"><span class="k-ico">${icon}</span><i id="k-item-${id}">${n}<small>/${ITEM_MAX}</small></i></div>`; }).join('');
+  const weakHtml = fight || !nextBoss ? '' : weakOf(k) < 1 ? `<p class="hint k-weak">長く戦い続けて、王は弱っている（体力 -${Math.round((1 - weakOf(k)) * 100)}%）</p>` : d > WEAK_MAX_DEPTH ? '<p class="hint k-weak">この深さの王は、時がたっても弱らない</p>' : '';
   return `<div class="stack-lg kotsubo">
     <div class="k-backrow"><button class="ghost back-btn" data-act="kotsuboBack">‹ もどる</button><span class="k-lock-note" role="status">画面ロック中です！</span></div>
     <section class="card-sec k-top">
@@ -700,8 +701,7 @@ export function viewKotsubo() {
     </section>
     ${spoils.w + spoils.l + spoils.re ? `<div class="k-spoils"><span>⚔️ 戦果ボーナス：${[spoils.w + spoils.l ? `記録した勝利${spoils.w}・敗北${spoils.l}` : '', spoils.re ? `ビルドへのリアクション${spoils.re}` : ''].filter(Boolean).join('・')}<small>${[seesScar(k) ? `どちらかで受け取れます（爪痕は記録${SCAR_PER_RUNS}戦ごとに1つ・1日${SCAR_PER_DAY}つまで。余った記録は次に残ります）` : '', `マークは1日${MARK_PER_DAY}戦ぶんまで${spoils.runs.length > spoils.use.length ? (spoils.use.length ? `（今日は${spoils.use.length}戦ぶん。残りは明日以降に受け取れます）` : '（今日の分は受け取りました。残りは明日以降に受け取れます）') : ''}`, essNote(k, spoils.runs.length)].filter(Boolean).join('<br>')}</small></span>
       <div class="k-spoils-btns"><button class="primary small-primary" data-act="kClaim" ${spoils.gain ? '' : 'disabled'}>${spoils.gain ? `${fmtM(spoils.gain)} マーク` : 'マーク（今日はここまで）'}</button>${seesScar(k) ? `<button class="ghost small-primary" data-act="kClaimScar" ${spoils.scars ? '' : 'disabled'}>${spoils.scars ? `🩸消えぬ爪痕 ×${spoils.scars}` : !spoils.room ? '🩸爪痕（持ちきれない）' : spoils.today <= 0 ? '🩸爪痕（今日はここまで）' : `🩸爪痕（あと${SCAR_PER_RUNS - spoils.runs.length % SCAR_PER_RUNS}戦）`}</button>` : ''}</div></div>` : ''}
-    <section class="card-sec">${bossCard}<p class="hint k-scar" id="k-scar" ${scarText(k) ? '' : 'hidden'}>${scarText(k)}</p></section>
-    <section class="card-sec k-items"><div class="sec-head"><h2>アイテム</h2></div><div class="k-item-list">${itemRows}</div></section>
+    <section class="card-sec">${bossCard}<div class="k-sub"><div class="k-sub-t">${weakHtml}<p class="hint k-scar" id="k-scar" ${scarText(k) ? '' : 'hidden'}>${scarText(k)}</p></div><div class="k-sub-items">${itemMini}</div></div></section>
     <section class="card-sec"><div class="sec-head"><h2 id="k-relic-h">${ownOpen ? '所持遺物' : '遺物'}</h2>${ownBtn}</div><div class="k-list" id="k-own" ${ownOpen ? '' : 'hidden'}>${ownRows}</div><div class="k-list" id="k-shop" ${ownOpen ? 'hidden' : ''}>${upRows}</div></section>
     <section class="card-sec"><div class="sec-head"><h2>夜渡りを雇う</h2><div class="chips">${[1, 10].map(x => `<button class="chip mini" data-act="kBuyN" data-v="${x}" aria-pressed="${n === x}">×${x}</button>`).join('')}</div></div>
       <div class="k-list">${hireRows}</div></section>
