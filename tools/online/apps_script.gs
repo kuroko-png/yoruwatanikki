@@ -546,11 +546,11 @@ function boards_(id, bans) {
   const days = seasonDays_();
   (ks.getLastRow() > 1 ? ks.getRange(2, 2, ks.getLastRow() - 1, 13).getValues() : []).forEach(v => { if (!v[0] || bans[v[0]]) return;
     const a = adjRow_(v), l0 = String(v[11] ?? '') === '' ? (LOOP0_ZERO ? 0 : a.loops) : Number(v[11]) || 0;
-    ppl[v[0]] = { rid: a.rid, mark: a.total, loops: a.loops, pts: loopPts_(killsOf_(v), a.loops, l0, days), nb: String(v[9]) === '1', taps: 0 }; });
+    ppl[v[0]] = { rid: a.rid, mark: a.total, loops: a.loops, pts: loopPts_(killsOf_(v), a.loops, l0, days), lb: loopBonus_(a.loops) - loopBonus_(Math.min(Math.max(0, l0), a.loops)), nb: String(v[9]) === '1', taps: 0 }; });
   (rs.getLastRow() > 1 ? rs.getRange(2, 2, rs.getLastRow() - 1, 2).getValues() : []).forEach(v => { const p = ppl[v[0]]; if (p) p.taps = Number(v[1]) || 0; });
   const list = Object.keys(ppl).map(r => ppl[r]);
   list.forEach(x => { x.master = Math.round((x.pts + x.taps / MASTER_TAPS + MASTER_DIGIT * digits_(x.mark)) * 10) / 10; });
-  const by = f => list.filter(x => x[f] > 0).sort((a, b) => b[f] - a[f]).slice(0, BOARD_MAX).map(x => ({ rid: x.rid, loops: x.loops, nb: x.nb, v: x[f] }));
+  const by = f => list.filter(x => x[f] > 0).sort((a, b) => b[f] - a[f]).slice(0, BOARD_MAX).map(x => f === 'pts' ? { rid: x.rid, loops: x.loops, nb: x.nb, v: x[f], b: x.lb } : { rid: x.rid, loops: x.loops, nb: x.nb, v: x[f] });  // 周回王は b＝★を上げた点も返す（アプリで内訳を出す）
   const out = { master: by('master'), mark: by('mark'), renda: by('taps'), loop: by('pts') };
   try { cache.put(key, JSON.stringify(out), 60); } catch (err) { /* 大きすぎるときは作り置きしない */ }
   return out;

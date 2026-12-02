@@ -493,7 +493,9 @@ function devBoards(k) {
   ppl.push({ rid: 'dev-me', loops: loopsOf(k), nb: isNewbie(k), mark: rankValue(k), taps: rendaOf(k), pts: loopPtsOf(k) });
   masterPts(ppl);
   const by = key => ppl.map(x => ({ rid: x.rid, loops: x.loops, nb: x.nb, v: x[key] })).filter(x => x.v > 0 || x.rid === 'dev-me').sort((a, b) => b.v - a.v);
-  return { master: by('master'), mark: by('mark'), renda: by('taps'), loop: by('pts') };
+  const out = { master: by('master'), mark: by('mark'), renda: by('taps'), loop: by('pts') };
+  out.loop.forEach(x => { x.b = loopBonus(x.loops || 0); });
+  return out;
 }
 const boardsOn = () => !!(rankList && rankList.boards);
 // 別の「連打王」の欄をしまうか（壺の主の一覧が来たとき。シーズン2からは、参加する前も「ランキングに参加する」1つにまとめる）
@@ -512,9 +514,13 @@ function lordsBody(k) {
   // 壺の主：順位の行を押すと、点数の内訳（マーク・連打・周回）を出す（12/2。ほかの一覧の、同じ rid の数字から数える）
   const vOf = (bid, rid) => (loaded && (rankList.boards[bid] || []).find(y => y.rid === rid)?.v) || 0;
   const p1 = n => (Math.round(n * 10) / 10).toLocaleString('ja-JP', { maximumFractionDigits: 1 });
-  const detail = x => id !== 'master' || ui.masterOpen !== x.rid ? '' : `<div class="k-master-sub">マーク：${p1(MASTER_DIGIT * digitsOf(vOf('mark', x.rid)))}点　連打：${p1(vOf('renda', x.rid) / MASTER_TAPS)}点　周回：${p1(vOf('loop', x.rid))}点</div>`;
+  // 周回王：倒した夜の王の点と、★を上げた点（受け取り口が b＝★の点を返す。返さない古い受け取り口では、シーズン2は全員★0からなので loopBonus(★) と同じ）
+  const loopSub = x => { const b = x.b ?? loopBonus(x.loops || 0), kp = Math.max(0, x.v - b);
+    return `討伐${Math.round(kp / KILL_PT)}体：${p1(kp)}点　周回ボーナス：${p1(b)}点`; };
+  const tappable = id === 'master' || id === 'loop';
+  const detail = x => !tappable || ui.masterOpen !== x.rid ? '' : `<div class="k-master-sub">${id === 'loop' ? loopSub(x) : `マーク：${p1(MASTER_DIGIT * digitsOf(vOf('mark', x.rid)))}点　連打：${p1(vOf('renda', x.rid) / MASTER_TAPS)}点　周回：${p1(vOf('loop', x.rid))}点`}</div>`;
   const rows = list.slice(page * PAGE, page * PAGE + PAGE).map((x, j) => { const i = page * PAGE + j, self = x.rid === me;
-    return `<li class="${[self ? 'me' : '', i < 3 ? `top${i + 1}` : '', id === 'master' ? 'k-master-row' : ''].join(' ').trim()}"${id === 'master' ? ` data-act="kMasterRow" data-v="${H.esc(x.rid)}" aria-expanded="${ui.masterOpen === x.rid}"` : ''}><b>${id === 'renda' && i < 3 ? rendaIco(i) : ''}${i + 1}位</b><span>${val(x.v)}</span>${loopTag(x.loops)}${x.nb ? '<span class="k-nb" title="まだ深き壺を開けていない人">🔰</span>' : ''}${self ? '<span class="badge">あなた</span>' : ''}${adm(x)}${detail(x)}</li>`; }).join('');
+    return `<li class="${[self ? 'me' : '', i < 3 ? `top${i + 1}` : '', tappable ? 'k-master-row' : ''].join(' ').trim()}"${tappable ? ` data-act="kMasterRow" data-v="${H.esc(x.rid)}" aria-expanded="${ui.masterOpen === x.rid}"` : ''}><b>${id === 'renda' && i < 3 ? rendaIco(i) : ''}${i + 1}位</b><span>${val(x.v)}</span>${loopTag(x.loops)}${x.nb ? '<span class="k-nb" title="まだ深き壺を開けていない人">🔰</span>' : ''}${self ? '<span class="badge">あなた</span>' : ''}${adm(x)}${detail(x)}</li>`; }).join('');
   const pager = pages > 1 ? `<div class="k-pager"><button class="chip mini" data-act="kPage" data-v="prev" ${page ? '' : 'disabled'}>‹ 前の10人</button><span>${page * PAGE + 1}〜${Math.min(list.length, page * PAGE + PAGE)}位</span><button class="chip mini" data-act="kPage" data-v="next" ${page < pages - 1 ? '' : 'disabled'}>次の10人 ›</button></div>`
     + (idx >= 0 && Math.floor(idx / PAGE) !== page ? '<button class="link-btn k-pager-me" data-act="kPage" data-v="me">自分の順位へ</button>' : '') : '';
   const now = Date.now();
@@ -887,7 +893,7 @@ export function kotsuboAct(a, v) {
   if (a === 'kPrepLock') { if (!prep) return false; prep.lock = v === 'on'; paintPrep(k); return false; }
   if (a === 'kPrepClose') { closePrep(); return false; }
   if (a === 'kUnits') { openUnits(k); return false; }
-  if (a === 'kBoard') { ui.board = v; ui.page = null; paintRank(); return false; }
+  if (a === 'kBoard') { ui.board = v; ui.page = null; ui.masterOpen = null; paintRank(); return false; }
   if (a === 'kMasterRow') { ui.masterOpen = ui.masterOpen === v ? null : v; paintRank(); return false; }
   if (a === 'kBoardInfo') { ui.boardInfo = !ui.boardInfo; paintRank(); return false; }
   if (a === 'kNbOnly') { ui.nbOnly = !ui.nbOnly; ui.page = null; paintRank(); return false; }
