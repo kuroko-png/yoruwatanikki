@@ -509,8 +509,12 @@ function lordsBody(k) {
   const mineV = id === 'master' ? all.find(x => x.rid === me)?.v ?? 0 : { mark: rankValue(k), renda: rendaOf(k), loop: loopPtsOf(k) }[id];
   const admin = !!H.adminKey?.();
   const adm = x => admin && x.rid !== me ? ['rank_del', 'rank_ban'].map(op => { const key = `${op}:${x.rid}`; return `<button class="link-btn k-rank-adm" data-act="kRankAdmin" data-v="${key}">${ui.rankConfirm === key ? 'もう一度押す' : op === 'rank_del' ? '消す' : '締め出す'}</button>`; }).join('') : '';
+  // 壺の主：順位の行を押すと、点数の内訳（マーク・連打・周回）を出す（12/2。ほかの一覧の、同じ rid の数字から数える）
+  const vOf = (bid, rid) => (loaded && (rankList.boards[bid] || []).find(y => y.rid === rid)?.v) || 0;
+  const p1 = n => (Math.round(n * 10) / 10).toLocaleString('ja-JP', { maximumFractionDigits: 1 });
+  const detail = x => id !== 'master' || ui.masterOpen !== x.rid ? '' : `<div class="k-master-sub">マーク：${p1(MASTER_DIGIT * digitsOf(vOf('mark', x.rid)))}点　連打：${p1(vOf('renda', x.rid) / MASTER_TAPS)}点　周回：${p1(vOf('loop', x.rid))}点</div>`;
   const rows = list.slice(page * PAGE, page * PAGE + PAGE).map((x, j) => { const i = page * PAGE + j, self = x.rid === me;
-    return `<li class="${[self ? 'me' : '', i < 3 ? `top${i + 1}` : ''].join(' ').trim()}"><b>${id === 'renda' && i < 3 ? rendaIco(i) : ''}${i + 1}位</b><span>${val(x.v)}</span>${loopTag(x.loops)}${x.nb ? '<span class="k-nb" title="まだ深き壺を開けていない人">🔰</span>' : ''}${self ? '<span class="badge">あなた</span>' : ''}${adm(x)}</li>`; }).join('');
+    return `<li class="${[self ? 'me' : '', i < 3 ? `top${i + 1}` : '', id === 'master' ? 'k-master-row' : ''].join(' ').trim()}"${id === 'master' ? ` data-act="kMasterRow" data-v="${H.esc(x.rid)}" aria-expanded="${ui.masterOpen === x.rid}"` : ''}><b>${id === 'renda' && i < 3 ? rendaIco(i) : ''}${i + 1}位</b><span>${val(x.v)}</span>${loopTag(x.loops)}${x.nb ? '<span class="k-nb" title="まだ深き壺を開けていない人">🔰</span>' : ''}${self ? '<span class="badge">あなた</span>' : ''}${adm(x)}${detail(x)}</li>`; }).join('');
   const pager = pages > 1 ? `<div class="k-pager"><button class="chip mini" data-act="kPage" data-v="prev" ${page ? '' : 'disabled'}>‹ 前の10人</button><span>${page * PAGE + 1}〜${Math.min(list.length, page * PAGE + PAGE)}位</span><button class="chip mini" data-act="kPage" data-v="next" ${page < pages - 1 ? '' : 'disabled'}>次の10人 ›</button></div>`
     + (idx >= 0 && Math.floor(idx / PAGE) !== page ? '<button class="link-btn k-pager-me" data-act="kPage" data-v="me">自分の順位へ</button>' : '') : '';
   const now = Date.now();
@@ -884,6 +888,7 @@ export function kotsuboAct(a, v) {
   if (a === 'kPrepClose') { closePrep(); return false; }
   if (a === 'kUnits') { openUnits(k); return false; }
   if (a === 'kBoard') { ui.board = v; ui.page = null; paintRank(); return false; }
+  if (a === 'kMasterRow') { ui.masterOpen = ui.masterOpen === v ? null : v; paintRank(); return false; }
   if (a === 'kBoardInfo') { ui.boardInfo = !ui.boardInfo; paintRank(); return false; }
   if (a === 'kNbOnly') { ui.nbOnly = !ui.nbOnly; ui.page = null; paintRank(); return false; }
   if (a === 'kPage') { const all = rankList?.boards?.[boardId()] || [], list = ui.nbOnly ? all.filter(x => x.nb) : all, idx = list.findIndex(x => x.rid === k.rankMe?.rid);

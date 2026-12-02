@@ -1822,3 +1822,7 @@ html.k-locked nav.tabs { display: none; }
 .k-mini i small { font-size: 9.5px; font-weight: 500; color: var(--dim); margin-left: 1px; }
 /* 敵詳細データ：深度の倍率の表示（12/2） */
 .enemy-kv .depth-pct { display: block; font-size: 11px; font-weight: 500; color: #c9a7ff; margin-top: 1px; }
+/* 壺の主：順位を押すと点数の内訳（12/2） */
+.k-rank-list li.k-master-row { cursor: pointer; }
+.k-master-sub { flex-basis: 100%; font-size: 12px; color: var(--dim); padding-left: 3.6em; }
+@media (max-width: 359px) { .k-master-sub { padding-left: 0; } }
