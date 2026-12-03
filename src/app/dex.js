@@ -6,7 +6,7 @@ let H;  // knowledge.js から受け取る道具（esc, pressed, ico, ui, render
 export function initDex(helpers) { H = helpers; }
 
 const PAGE = 80;  // 一度に並べる数（多いと重くなるので「もっと見る」で増やす）
-const data = {}, loading = {}, failed = {}, retry = {};
+const data = {}, mods = {}, loading = {}, failed = {}, retry = {};  // mods＝読み込んだファイルそのもの（ROWS 以外の表も使うとき）
 const tags = s => (s || '').match(/【[^】]+】/g)?.map(t => t.slice(1, -1)) || [];
 const lines = s => (s || '').split('／').map(x => x.trim()).filter(Boolean);
 const stackText = v => v === '◯' ? '<b class="dex-ok">◯ 重ね掛けできる</b>' : v === '✕' ? '<b class="dex-ng">✕ 重ね掛けできない</b>' : '';
@@ -94,12 +94,12 @@ export const DEX = {
   },
   items: {
     file: 'dex_items', pages: ['道具'], ph: '名前・効果で探す（例：壺、回復）',
-    info: '道具の効果・持てる数などです。ダメージは、攻撃に使う道具だけ載せています（レベルは道具を強化したときのもの）。',
+    info: '道具の効果・持てる数などです。ダメージは、攻撃に使う道具だけ載せています（レベルは道具を強化したときのもの）。学者は、道具を使うと分類ごとにレベルが上がります（最大Lv3）。攻撃に使う道具は、敵に当てたときだけ数えられます。「変化なし」はそのレベルでは効果が変わらないものです。効果はwikiでも調べている途中のものがあります。',
     groups: [['石', 'stone'], ['苔薬', 'moss'], ['食べ物', 'food'], ['結晶雫', 'gem'], ['壺', 'pot'], ['投げ矢', 'dart'], ['調香術', 'perfume'], ['特別な道具', 'key'], ['脂', 'grease']]
       .map(([t, ic]) => G(t, t, ic, r => tags(r[5])[0] === t)).concat([G('other', 'その他', 'other', r => !tags(r[5]).length)]),
     name: r => r[0], badge: () => '', text: r => r.slice(0, 7).join(' '),
     body: r => `${notes(r[1])}${kv('タイプ', r[2])}${kv('最大／所持', r[3])}${kv('消費FP', r[4])}
-      ${r[7] ? `<div class="dex-kv"><span>ダメージ</span><b>${H.esc(r[7][0])}：Lv1 ${H.esc(r[7][1])}／Lv2 ${H.esc(r[7][2])}${r[7][3] ? `／Lv3 ${H.esc(r[7][3])}` : ''}</b></div>` : ''}${tagRow(r[6])}`,
+      ${r[7] ? `<div class="dex-kv"><span>ダメージ</span><b>${H.esc(r[7][0])}：Lv1 ${H.esc(r[7][1])}／Lv2 ${H.esc(r[7][2])}${r[7][3] ? `／Lv3 ${H.esc(r[7][3])}` : ''}</b></div>` : ''}${itemLv(r)}${tagRow(r[6])}`,
   },
   weapons: {
     file: 'dex_weapons', pages: ['全武器一覧表', '杖', '聖印'], ph: '名前・戦技で探す（例：大剣、パリィ）',
@@ -219,12 +219,24 @@ function elemCell(r) {
 const blessOf = name => (data.buffs || []).filter(b => b[0] === 'unique' && b[6].split('／').includes(name));
 const wGroup = r => ['弓', '大弓', 'クロスボウ', 'バリスタ'].includes(r[1]) ? 'range' : ['杖', '聖印'].includes(r[1]) ? 'cast' : ['小盾', '中盾', '大盾', '松明'].includes(r[1]) ? 'shield' : 'melee';
 const notes = s => lines(s).length ? `<ul class="dex-notes">${lines(s).map(x => `<li>${H.esc(x)}</li>`).join('')}</ul>` : '';
+// 学者のアイテムレベル（おたより 12/3）：道具を使うと分類ごとにレベルが上がる。Lv1〜3の効果と、上がるまでの使用回数
+function itemLv(r) {
+  const M = mods.items, cat = tags(r[5])[0];
+  if (!M?.LV || !cat) return '';
+  const row = M.LV.find(x => x[1] === r[0]) || (cat === '苔薬' && M.LV.find(x => x[1] === '○○の苔薬')) || (cat === '脂' && M.LV.find(x => x[1] === '火脂 など'));
+  const cnt = M.LV_COUNT.find(x => x[0] === cat);
+  if (!row && !cnt) return '';
+  const cell = v => v && v !== '-' ? lines(v).map(H.esc).join('<br>') : '<span class="dex-none">変化なし</span>';
+  return `<div class="dex-lv"><div class="dex-lv-h">学者のアイテムレベル</div>
+    ${row ? `<dl>${['Lv1', 'Lv2', 'Lv3'].map((l, i) => `<dt>${l}</dt><dd>${cell(row[i + 2])}</dd>`).join('')}</dl>` : ''}
+    ${cnt ? `<p>${H.esc(cat)}は、使うと Lv2 まで${cnt[1]}回・Lv3 まであと${cnt[2]}回${cat === '特別な道具' ? '（幼祖霊の頭は4分の1）' : ''}</p>` : ''}</div>`;
+}
 const tagRow = (s, skip = []) => { const t = tags(s).filter(x => !skip.includes(x)); return t.length ? `<div class="dex-tags">${t.map(x => `<span>${H.esc(x)}</span>`).join('')}</div>` : ''; };
 
 function load(id) {
   if (loading[id]) return;
   loading[id] = true;
-  import(`../data/${DEX[id].file}.js${retry[id] ? `?r=${retry[id]}` : ''}`).then(m => { data[id] = m.ROWS; failed[id] = false; },
+  import(`../data/${DEX[id].file}.js${retry[id] ? `?r=${retry[id]}` : ''}`).then(m => { data[id] = m.ROWS; mods[id] = m; failed[id] = false; },
     err => { console.error(err); failed[id] = true; }).then(() => { loading[id] = false; H.render(); });
 }
 const st = id => { const all = (H.ui().dex ||= {}); return (all[id] ||= { q: '', cat: DEX[id].cats ? DEX[id].cats[0][0] : '', grp: '', char: '', open: -1, limit: PAGE }); };

@@ -1826,3 +1826,72 @@ html.k-locked nav.tabs { display: none; }
 .k-rank-list li.k-master-row { cursor: pointer; }
 .k-master-sub { flex-basis: 100%; font-size: 12px; color: var(--dim); padding-left: 3.6em; }
 @media (max-width: 359px) { .k-master-sub { padding-left: 0; } }
+
+/* 記録・ボス不明チェッカー：選び方（スライダー／ボタン）と、ボタン式の並び */
+.pick-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.pick-head .wheel-label { margin: 0 0 0 2px; }
+.pick-head.end { justify-content: flex-end; margin-bottom: 4px; }
+.pick-mode { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 999px; padding: 2px; background: rgba(0,0,0,.22); }
+.pick-mode button { border: 0; background: none; color: var(--dim); font: inherit; font-size: 11.5px; padding: 3px 10px; border-radius: 999px; cursor: pointer; }
+.pick-mode button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); font-weight: 700; }
+.pick-grid-wrap { scroll-margin-top: 76px; }
+.pick-grid-wrap + .pick-grid-wrap { margin-top: 12px; }
+.pick-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.pick-btn { display: grid; justify-items: center; align-content: center; gap: 3px; min-height: 64px; padding: 6px 2px; border: 1px solid var(--line); border-radius: 12px; background: rgba(0,0,0,.22);
+  color: var(--dim); font: inherit; font-size: 11px; line-height: 1.2; cursor: pointer; touch-action: manipulation; }
+.pick-btn .ico { width: 30px; height: 30px; margin: 0; top: 0; opacity: .75; }
+.pick-btn span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick-btn[aria-pressed="true"] { border-color: color-mix(in srgb, var(--accent) 75%, transparent); background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--fg); font-weight: 800; }
+.pick-btn[aria-pressed="true"] .ico { opacity: 1; }
+.pick-btn:active { transform: scale(.96); }
+.pick-grid-wrap.ever .ico { filter: brightness(0) saturate(100%) invert(58%) sepia(48%) saturate(2400%) hue-rotate(225deg) brightness(100%); }
+.pick-grid.text { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pick-grid.text .pick-btn { min-height: 44px; font-size: 11.5px; padding: 6px 4px; }
+.pick-grid.text .pick-btn span { white-space: normal; text-align: center; overflow-wrap: anywhere; }
+#pick-build, .bj-result { scroll-margin-top: 76px; }
+@media (max-width: 359px) { .pick-btn { font-size: 10px; min-height: 58px; } .pick-btn .ico { width: 26px; height: 26px; } }
+/* 名前（グラディウス・ストラゲスなど6文字）を切らずに1行で */
+.pick-grid:not(.text) .pick-btn span { font-size: 10px; letter-spacing: -.04em; text-overflow: clip; }
+@media (max-width: 359px) { .pick-grid:not(.text) .pick-btn span { font-size: 9px; letter-spacing: -.06em; } .pick-grid { gap: 4px; } }
+.pick-grid:not(.text) .pick-btn { padding-inline: 0; }
+.pick-grid:not(.text) .pick-btn span { max-width: calc(100% + 6px); margin-inline: -3px; overflow: visible; }
+
+/* 図鑑：学者のアイテムレベル（12/3） */
+.dex-lv { margin-top: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255,255,255,.03); }
+.dex-lv-h { font-size: 12px; color: var(--dim); margin-bottom: 4px; }
+.dex-lv dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; margin: 0; }
+.dex-lv dt { font-size: 12px; color: var(--gold, var(--accent)); font-weight: 700; }
+.dex-lv dd { margin: 0; font-size: 13px; word-break: break-word; min-width: 0; }
+.dex-lv p { margin: 6px 0 0; font-size: 11.5px; color: var(--dim); }
+.dex-none { color: var(--dim); }
+/* ビルドの合計（12/3） */
+.bs { display: grid; gap: 6px; }
+.bs-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.bs-tiles > div { display: grid; padding: 7px 8px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255,255,255,.03); min-width: 0; }
+.bs-tiles span { font-size: 11px; color: var(--dim); }
+.bs-tiles b { font-size: 19px; color: var(--accent); line-height: 1.2; }
+.bs-tiles small { font-size: 10px; color: var(--dim); }
+.bs-h { font-size: 12px; color: var(--dim); margin-top: 4px; }
+.bs-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.bs-row.attr { grid-template-columns: repeat(5, 1fr); }
+.bs-row span { display: grid; justify-items: center; padding: 4px 2px; border-radius: 8px; background: rgba(255,255,255,.04); font-size: 11px; color: var(--dim); min-width: 0; }
+.bs-row b { font-size: 13px; color: var(--text, #fff); }
+.bs-row .up b { color: var(--win, #7fd18b); }
+.bs-row .down b { color: var(--loss, #e07a6f); }
+.bs-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+.bs-list li { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; padding: 3px 0; border-bottom: 1px dashed var(--line); }
+.bs-list li span { min-width: 0; word-break: break-word; }
+.bs-list li b { flex: none; color: var(--accent); }.bs .bs-note { font-size: 11px; margin: 0; }
+
+/* ビルドの夜の王（12/3）：編集画面の畳んだ行の絵・みんなのビルドの絞り込み・カードの絵 */
+.lord-icons { display: inline-flex; gap: 2px; margin-right: 4px; }
+.lord-icons .ico, .pub-lords .ico { width: 18px; height: 18px; }
+.pub-lord-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pub-lord-row .lord-grid { flex: 1 1 100%; }
+.pub-lord-toggle b { display: inline-flex; align-items: center; gap: 4px; }
+.pub-lord-toggle b .ico { width: 18px; height: 18px; }
+.lord-grid .char-sq span { font-size: 9.5px; letter-spacing: -.04em; white-space: nowrap; }
+.pub-lords { display: inline-flex; gap: 1px; margin-left: 4px; vertical-align: middle; }
+/* 壺渡り：叩ける範囲を縦に約1cm広げる（12/3）。絵の大きさはそのまま、上下に透明な余白を足す */
+.k-stage { height: auto; min-height: 230px; }
+.k-tap { aspect-ratio: auto; height: auto; padding: 19px 0; }

@@ -305,11 +305,15 @@ function viewRecord() {
     ${S.editRun ? `<div class="edit-banner"><b>戦績を編集中</b><span>直したら「更新する」を押してください</span></div>` : ''}
     ${card(`日付${newsUnseen() ? `<button class="news-flag" data-act="newsOpen">${verLabel(CHANGELOG[0])}に更新しました ›</button>` : ''}`, dateStrip(f), `<span class="date-now">${dateLabel(recDate(f))}${recDate(f) !== today() ? '<button class="link-btn" data-act="pickDate" data-v="today">今日に戻す</button>' : ''}</span>`)}
     <section class="card-sec pick-card">
-      <div class="wheels">
+      ${pickBtns() ? `<div class="pick-grid-wrap ${f.everdark === true ? 'ever' : ''}" id="pick-lord">
+          <div class="pick-head"><div class="wheel-label">夜の王</div>${pickModeSwitch()}</div>
+          ${pickGrid('pickLord', lords, f.lordId, id => LORD[id]?.name, 'lord')}</div>
+        <div class="pick-grid-wrap" id="pick-char"><div class="wheel-label">夜渡り</div>${pickGrid('pickChar', CHARS, f.charId, id => CHAR[id]?.name, 'char')}</div>`
+      : `<div class="pick-head end">${pickModeSwitch()}</div><div class="wheels">
         <div class="wheel-col ${f.everdark === true ? 'ever' : ''}"><div class="wheel-label">夜の王</div>${wheel('lord', lords, f.lordId, lordName)}</div>
         <div class="wheel-col"><div class="wheel-label">夜渡り</div>${wheel('char', CHARS, f.charId, charName, true)}</div>
-      </div>
-      <div class="pick-build"><div class="label">ビルド</div>
+      </div>`}
+      <div class="pick-build" id="pick-build"><div class="label">ビルド</div>
         ${f.charId ? `<div class="chips one-line">${chip('preset', '', 'ビルドなし', !f.presetId)}${presets.map(p => chip('preset', p.id, esc(presetLabel(p)), f.presetId === p.id)).join('')}</div>
           ${!f.presetId ? recStyleBody(f) : ''}
           ${presets.length ? '' : `<p class="hint">${CHAR[f.charId].name}のプリセットはまだありません。「ビルド」タブで作れます。</p>`}`
@@ -445,10 +449,27 @@ function commitWheel(w) {
   const i = Math.round(w.scrollTop / WHEEL_H), v = w.querySelectorAll('.wheel-item')[i]?.dataset.v, f = S.form;
   if (v !== undefined && w.dataset.wheel.startsWith('bj')) { if (knowledgeWheel(w.dataset.wheel, v)) render(); return; }  // 知識タブのボス不明チェッカー（1日目・2日目）
   if (v === undefined || (!v && w.dataset.wheel === 'lord')) return;  // 夜の王に「未選択」はない
-  // 常夜にいない夜の王（ナメレス・ストラゲス）を選んだら、夜の王の種類は自動で「通常」にする
-  if (w.dataset.wheel === 'lord') { if (f.lordId === v) return; f.lordId = v; if (LORD[v]?.everdark === false) f.everdark = false; }
-  else { const c = v || null; if (f.charId === c) return; f.presetId = c ? lastPresetFor(c) : null; f.style = c && !f.presetId ? (prefs().styleByChar || {})[c] || '' : ''; f.spec = []; S.qStyleGroup = S.qStyleSchool = null; f.charId = c; }
-  render();
+  if (w.dataset.wheel === 'lord' ? pickLord(v) : pickChar(v || null)) render();
+}
+// 夜の王・夜渡りを選ぶ（スライダーとボタンで同じ）。変わったら true
+// 常夜にいない夜の王（ナメレス・ストラゲス）を選んだら、夜の王の種類は自動で「通常」にする
+function pickLord(v) { const f = S.form; if (!v || f.lordId === v) return false; f.lordId = v; if (LORD[v]?.everdark === false) f.everdark = false; return true; }
+function pickChar(c) { const f = S.form; if (f.charId === c) return false; f.presetId = c ? lastPresetFor(c) : null; f.style = c && !f.presetId ? (prefs().styleByChar || {})[c] || '' : ''; f.spec = []; S.qStyleGroup = S.qStyleSchool = null; f.charId = c; return true; }
+// 選び方：スライダー（ドラム式）か、ボタン（アイコンを並べる）か。記録とボス不明チェッカーで共通（prefs().pickMode）
+const pickBtns = () => prefs().pickMode === 'btn';
+const pickModeSwitch = () => `<span class="pick-mode" role="group" aria-label="選び方"><button data-act="pickMode" data-v="wheel" ${pressed(!pickBtns())}>スライダー</button><button data-act="pickMode" data-v="btn" ${pressed(pickBtns())}>ボタン</button></span>`;
+// ボタン式：アイコンと名前のボタンを並べる。kind＝アイコンの種類（なければ名前だけ）
+function pickGrid(act, items, cur, name, kind) {
+  return `<div class="pick-grid ${kind ? '' : 'text'}">${items.map(x => `<button class="pick-btn" data-act="${act}" data-v="${esc(x.id)}" ${pressed(x.id === cur)}>${kind ? ico(kind, x.id) : ''}<span>${esc(name(x.id))}</span></button>`).join('')}</div>`;
+}
+// 選んだあと、次に選ぶ欄が画面の上の決まった位置に来るように動かす（render のあとに動かす）
+let afterScroll = null;
+const scrollAfter = sel => { afterScroll = sel; };
+function runAfterScroll() {
+  const sel = afterScroll; afterScroll = null; if (!sel) return;
+  // なめらかに動かすと、途中で画面の書き換えに止められて位置がずれることがあるので、すぐに動かす
+  const el = document.querySelector(sel); if (!el) return;
+  window.scrollTo(0, Math.max(0, el.getBoundingClientRect().top + window.scrollY - 76));  // 76＝上の見出しの高さぶん
 }
 document.addEventListener('scroll', e => {
   const w = e.target; if (!(w instanceof Element) || !w.matches('.wheel')) return;
@@ -1287,7 +1308,7 @@ function usedEffects(runs) {
 }
 // ---------- ビルドの共有（サーバーなし）：プリセットの中身を文字にしてリンクに入れる ----------
 // リンクの形：（アプリのURL）#build=（中身）。受け取った人はリンクを開くか、アプリの「共有されたビルドを取り込む」に貼り付ける
-const SHARE_FIELDS = ['name', 'nameAuto', ...BUILD_FIELDS, 'pubNote', 'neta'];  // neta＝ネタビルドの印
+const SHARE_FIELDS = ['name', 'nameAuto', ...BUILD_FIELDS, 'pubNote', 'neta', 'lords'];  // neta＝ネタビルドの印、lords＝狙う夜の王（12/3。空＝指定なし）
 const b64u = str => { let bin = ''; new TextEncoder().encode(str).forEach(b => { bin += String.fromCharCode(b); }); return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
 const unb64u = str => new TextDecoder().decode(Uint8Array.from(atob(str.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)));
 const shareUrl = p => `${location.origin}${location.pathname}#build=${b64u(JSON.stringify({ v: 1, ...Object.fromEntries(SHARE_FIELDS.map(k => [k, p[k] ?? null])) }))}`;
@@ -1306,7 +1327,8 @@ function parseShare(text) {
       style: STYLES.some(x => x.id === o.style) ? o.style : null, spec: Array.isArray(o.spec) ? o.spec.filter(x => typeof x === 'string').map(x => x.slice(0, 20)).slice(0, 10) : [],
       weaponType: WEAPON_TYPES.includes(o.weaponType) ? o.weaponType : null, weaponName: str(o.weaponName) || '',
       normal: vesselId ? cleanSlots(o.normal, 'normal') : [null, null, null], deep: vesselId ? cleanSlots(o.deep, 'deep') : [null, null, null],
-      pubNote: typeof o.pubNote === 'string' ? o.pubNote.slice(0, 200) : '', neta: o.neta === true };
+      pubNote: typeof o.pubNote === 'string' ? o.pubNote.slice(0, 200) : '', neta: o.neta === true,
+      lords: Array.isArray(o.lords) ? [...new Set(o.lords.filter(id => own(LORD, id)))] : [] };
   } catch { return null; }
 }
 // お店で買える遺物と同じ「色・効果の組み合わせ」か（ガチャで出たものと見分ける。おたより 11/30）。名前が合わない行は捨てる
@@ -1408,7 +1430,7 @@ function importSheet() {
     ? `<div class="card import-preview"><span class="title"><span>${esc(presetName(d))}${d.neta ? '<span class="badge neta">ネタ</span>' : ''}</span></span>
         <span class="sub">${d.charId ? charName(d.charId) : '夜渡り未設定'}${styleText(d) ? '・' + esc(styleText(d)) : ''}</span>
         ${d.pubNote ? `<p class="pub-note">${esc(d.pubNote)}</p>` : ''}
-        ${relicDetail(d)}</div>
+        ${relicDetail(d)}${sumCard(d)}</div>
        ${sh.pub ? voteRow(sh.pub) : ''}
        ${adminBox(sh.pub, d)}
        <p class="hint">取り込むと、ビルド一覧の「取り込んだビルド」に入ります（今あるプリセットはそのままです）。</p>
@@ -1451,10 +1473,10 @@ const PUB = { list: null, at: 0, loading: false, failed: false };
 function devPublicSample() {
   const [p1, p2, p3] = seed().presets;
   const mk = (p, o) => ({ presetId: 'dev_' + o.id, updatedAt: Date.now() - o.ago * 3600e3, charId: p.charId, name: o.name,
-    data: publicPayload({ ...p, name: o.name, nameAuto: false, pubNote: o.note, neta: !!o.neta }), likes: 0, dislikes: 0, reactions: o.re || {}, comments: [] });
+    data: publicPayload({ ...p, name: o.name, nameAuto: false, pubNote: o.note, neta: !!o.neta, lords: o.lords || [] }), likes: 0, dislikes: 0, reactions: o.re || {}, comments: [] });
   return [
-    mk(p1, { id: 'a', ago: 2, name: '出血大剣でゴリ押し', note: '出血でとにかく押し切る近接ビルド。深度3くらいまでは安定しました。回避は控えめでOK', re: { like: 12, strong: 5, tips: 3 } }),
-    mk(p2, { id: 'b', ago: 5, name: '輝剣と重力の隠者', note: '輝剣でけずって、重力でまとめて落とす魔術型。FPが足りないときは聖杯瓶を多めに', re: { like: 8, tips: 6 } }),
+    mk(p1, { id: 'a', ago: 2, name: '出血大剣でゴリ押し', note: '出血でとにかく押し切る近接ビルド。深度3くらいまでは安定しました。回避は控えめでOK', re: { like: 12, strong: 5, tips: 3 }, lords: [LORDS[0].id, LORDS[2].id] }),
+    mk(p2, { id: 'b', ago: 5, name: '輝剣と重力の隠者', note: '輝剣でけずって、重力でまとめて落とす魔術型。FPが足りないときは聖杯瓶を多めに', re: { like: 8, tips: 6 }, lords: [LORDS[2].id] }),
     mk(p3, { id: 'c', ago: 20, name: 'タンク追跡者', note: '物理カットを積んだ耐える追跡者。味方の盾役に。火力は低めなので野良だと少しつらい', re: { like: 3 } }),
     mk(p1, { id: 'd', ago: 30, name: '素手縛りの追跡者', note: '武器を拾わずに最後までいけるか挑戦中。2日目のボスで毎回泣いてます', neta: true, re: { lol: 15, wow: 4 } }),
     mk(p2, { id: 'e', ago: 48, name: '聖杯瓶がぶ飲み隠者', note: '回復を積みまくったら死ななくなった。そのかわり誰も倒せない', neta: true, re: { lol: 9, like: 2 } }),
@@ -1510,6 +1532,12 @@ function pubGachaSheet() {
 // みんなのビルドで、ネタビルドをどう見せるか（all＝すべて／only＝ネタだけ／hide＝ネタを隠す）
 const netaMode = () => prefs().pubNeta || (prefs().pubOnlyNeta ? 'only' : 'all');
 const netaOk = (p, nm) => nm === 'only' ? !!p.neta : nm === 'hide' ? !p.neta : true;
+// ビルドの夜の王（12/3）：選んであればそれ。選んでいない前からのビルドは、名前に夜の王の名前（よく使う略し方も）があればその夜の王とみなす
+// 「ミニマリスト」のマリスは除く。ナメレスは名前から読まない（「ナメレス毒」など、ナメレスの遺物の意味のことが多いため。12/3 管理人の判断）。「犬」は「対犬」「犬用」のときだけ（番犬の大剣などと間違えないように）
+const LORD_ALIAS = { gladius: /グラディ|gladius|対犬|犬用/, adel: /エデレ|adel/, gnoster: /グノ|gno/, maris: /(?<!ミニ)マリス|maris/, libra: /リブラ|libra/,
+  fulghor: /フルゴ|fulghor/, caligo: /カリゴ|caligo|carigo/, harmonia: /ハルモ|harmonia/, strages: /ストラゲス|strages/ };
+const lordsInName = s => { const x = String(s || '').normalize('NFKC').toLowerCase(); return LORDS.filter(l => LORD_ALIAS[l.id]?.test(x)).map(l => l.id); };
+const lordsOf = p => (p.lords || []).length ? p.lords : lordsInName(p.name);
 function publicBuilds() {
   loadPublic();
   const f = S.pubChar || '';
@@ -1521,17 +1549,26 @@ function publicBuilds() {
   const effText = p => presetRelics(p).map(r => r.special ? SPECIAL[r.special].name + ' ' + SPECIAL[r.special].effects.join(' ') : [...r.effects, ...r.demerits].filter(Boolean).map(e => ALL_EFF[e]?.name || '').join(' ')).join(' ');
   // 「効果を選ぶ」で選んだ効果（12/1）：選んだ効果を全部使っているビルドだけ（＋の数は問わない）
   const effs = S.pubEffs || [];
-  const all = (PUB.list || []).map(b => ({ ...b, p: parsePublic(b.data) })).filter(b => b.p && (!f || b.p.charId === f) && (!words.length || (t => words.every(w => t.includes(w)))(effText(b.p)))
+  // 夜の王で絞る（12/3）：その夜の王のビルドを先に、そのあとに夜の王の指定がないビルド（どの夜の王にも使えるもの）
+  const lf = LORD[S.pubLord] ? S.pubLord : '';
+  const lordOk = p => !lf || !lordsOf(p).length || lordsOf(p).includes(lf);
+  const all = (PUB.list || []).map(b => ({ ...b, p: parsePublic(b.data) })).filter(b => b.p && (!f || b.p.charId === f) && lordOk(b.p) && (!words.length || (t => words.every(w => t.includes(w)))(effText(b.p)))
     && (!effs.length || (s => effs.every(n => s.has(n)))(famNamesOf(b.p))));
-  const items = all.filter(b => netaOk(b.p, nm)), netaN = all.filter(b => b.p.neta).length;
+  const items = all.filter(b => netaOk(b.p, nm)).sort((a, b) => !lf ? 0 : (lordsOf(b.p).includes(lf) ? 1 : 0) - (lordsOf(a.p).includes(lf) ? 1 : 0)), netaN = all.filter(b => b.p.neta).length;
   // 夜渡りの四角の数：ネタの見せ方に合わせた数（ネタだけ→ネタの数、ネタを隠す→ネタ以外の数）
-  const chips = charGrid('pubChar', f, id => (PUB.list || []).filter(b => { const p = parsePublic(b.data); return p?.charId === id && netaOk(p, nm); }).length);
+  const chips = charGrid('pubChar', f, id => (PUB.list || []).filter(b => { const p = parsePublic(b.data); return p?.charId === id && netaOk(p, nm) && lordOk(p); }).length);
+  // 夜の王の絞り込み：ふだんは1行のボタン。押すと夜の王の絵が並ぶ（右上の数字＝その夜の王のビルドの数。夜渡りの絞り込みに合わせる）
+  const lordN = id => (PUB.list || []).filter(b => { const p = parsePublic(b.data); return p && (!f || p.charId === f) && netaOk(p, nm) && lordsOf(p).includes(id); }).length;
+  const lordFilter = S.pubLordOpen
+    ? `<div class="char-grid lord-grid" role="group" aria-label="夜の王で絞り込む">${LORDS.map(l => { const n = lordN(l.id); return `<button class="char-sq" data-act="pubLord" data-v="${l.id}" ${pressed(lf === l.id)} aria-label="${l.name}で絞り込む">${ico('lord', l.id)}<span>${l.name}</span>${n ? `<i>${n}</i>` : ''}</button>`; }).join('')}</div>`
+    : `<button class="party-toggle pub-lord-toggle" data-act="pubLordOpen">夜の王：<b>${lf ? ico('lord', lf) + LORD[lf].name : 'すべて'}</b><span class="chev"></span></button>${lf ? `<button class="link-btn" data-act="pubLord" data-v="${lf}">すべて表示</button>` : ''}`;
   const body = !PUB.list ? `<div class="empty-state">${PUB.failed && !PUB.loading ? '読み込めませんでした。通信できる所で、もう一度読み込んでください。<br><button class="ghost small" data-act="publicOpen" style="margin-top:8px">もう一度読み込む</button>' : '読み込んでいます…'}</div>`
-    : items.length ? items.map((b, i) => `<button class="card" data-act="pubPick" data-v="${(PUB.list || []).indexOf(PUB.list.find(x => x.data === b.data))}">
-        <span class="title pub-title"><span>${b.p.charId ? ico('char', b.p.charId) : ''}${esc(presetName(b.p))}${b.p.neta ? '<span class="badge neta">ネタ</span>' : ''}${mine.has(b.presetId) ? '<span class="badge pub">あなた</span>' : ''}</span>${fmtWhen(b.updatedAt) ? `<small class="pub-date">公開 ${fmtWhen(b.updatedAt)}</small>` : ''}</span>
+    : items.length ? items.map((b, i) => `${lf && i === items.findIndex(x => !lordsOf(x.p).length) ? `<div class="sub-head">${i ? '' : `${LORD[lf].name}のビルドはまだありません。<br>`}夜の王の指定がないビルド</div>` : ''}<button class="card" data-act="pubPick" data-v="${(PUB.list || []).indexOf(PUB.list.find(x => x.data === b.data))}">
+        <span class="title pub-title"><span>${b.p.charId ? ico('char', b.p.charId) : ''}${esc(presetName(b.p))}${b.p.neta ? '<span class="badge neta">ネタ</span>' : ''}${(ls => ls.length ? `<span class="pub-lords">${ls.slice(0, 4).map(id => ico('lord', id)).join('')}${ls.length > 4 ? '…' : ''}</span>` : '')(lordsOf(b.p))}${mine.has(b.presetId) ? '<span class="badge pub">あなた</span>' : ''}</span>${fmtWhen(b.updatedAt) ? `<small class="pub-date">公開 ${fmtWhen(b.updatedAt)}</small>` : ''}</span>
         ${b.p.pubNote ? `<span class="pub-note one">${esc(b.p.pubNote)}</span>` : ''}
         <span class="vote-count">${[reactSummary(b), cmtCount(b) ? `💬 ${cmtCount(b)}` : ''].filter(Boolean).join('　') || 'リアクションはまだありません'}</span></button>`).join('')
     : words.length || effs.length ? '<div class="empty-state">その効果の遺物を使った公開ビルドは見つかりません。</div>'
+    : lf ? `<div class="empty-state">${f ? 'この夜渡りで、' : ''}${LORD[lf].name}の公開ビルドはまだありません。</div>`
     : `<div class="empty-state">${onlyNeta ? `${f ? 'この夜渡りの' : ''}ネタビルドはまだありません。` : `${f ? 'この夜渡りの' : ''}${nm === 'hide' ? 'ネタ以外の' : ''}公開されたビルドはまだありません。`}</div>`;
   return `<div class="stack-lg">
     ${buildSeg()}
@@ -1539,6 +1576,7 @@ function publicBuilds() {
       <button class="info-btn" data-act="pubListInfo" aria-label="みんなのビルドの説明" aria-expanded="${!!S.pubListInfo}">!</button></div>
     ${S.pubListInfo ? '<p class="hint info-text">みんなが「みんなに公開」にしたプリセットです。タップすると中身（遺物）を見て、取り込めます。作った人の名前などは表示されません。</p>' : ''}
     ${chips}
+    <div class="pub-lord-row">${lordFilter}</div>
     <div class="seg seg3 neta-seg" role="group" aria-label="ネタビルドの見せ方">${[['all', 'すべて'], ['only', `ネタだけ${netaN ? `（${netaN}）` : ''}`], ['hide', 'ネタを隠す']].map(([v, l]) => `<button data-act="pubNeta" data-v="${v}" ${pressed(nm === v)}>${l}</button>`).join('')}</div>
     <div class="pub-q-row"><input type="search" id="pub-q" data-pubq class="pub-q" value="${esc(S.pubQ || '')}" placeholder="言葉で探す" aria-label="遺物の効果を言葉で探す" enterkeyhint="search">${(words.length || effs.length) && PUB.list ? `<small class="pub-q-n">${items.length}件</small>` : ''}<button class="ghost small pub-eff-btn ${effs.length ? 'on' : ''}" data-act="pubEffOpen">効果を選ぶ${effs.length ? `（${effs.length}）` : ''}</button></div>
     ${effs.length ? `<div class="chips pub-eff-chips">${effs.map(n => `<button class="chip small" data-act="pubEffDel" data-v="${esc(n)}" aria-label="${esc(n)}を外す">${esc(n)} ×</button>`).join('')}</div>` : ''}
@@ -1852,6 +1890,16 @@ function disc(key, label, value, body, disabled = false, defOpen = false, info =
       <span class="k">${label}${info ? `<span class="info-btn" role="button" tabindex="0" data-act="discInfo" data-v="${key}" aria-label="${label}の説明" aria-expanded="${showInfo}">!</span>` : ''}</span><span class="v ${value.set ? 'set' : ''}">${value.html}</span><span class="chev"></span></button>
     ${open ? `<div class="disc-body">${info && showInfo ? `<p class="hint info-text">${info}</p>` : ''}${body}</div>` : ''}</div>`;
 }
+// ビルドの合計（HP・FP・能力値・攻撃力の倍率）：中身は buildsum.js。初めて出すときに読み込む（ダメージ計算と同じデータを使うので）
+let BSUM = null, bsumLoading = false;
+function sumCard(p) {
+  if (!p?.charId || !Array.isArray(p.normal) || !Array.isArray(p.deep) || ![...p.normal, ...p.deep].some(Boolean)) return '';
+  if (!BSUM && !bsumLoading) { bsumLoading = true; import('./buildsum.js').then(m => { BSUM = m; render(); }, err => { console.error(err); bsumLoading = false; }); }
+  const r = BSUM?.buildSum(p, { ALL_EFF, FAM, charName: CHAR[p.charId]?.name });
+  if (!S.edit) return r ? `<div class="label">ビルドの合計</div>${r.html}` : '';  // 取り込む前の画面（みんなのビルド・共有リンク）では畳まずに出す
+  return disc('sum', 'ビルドの合計', r ? { html: `<span class="txt">${r.short}</span>`, set: true } : { html: '<span class="txt">計算中…</span>', set: false },
+    r ? r.html : '<p class="hint">計算中…</p>', false, false, BSUM ? BSUM.BUILD_SUM_INFO : '');
+}
 function editPreset() {
   const p = S.edit.data;
   const fv = fitVessel(p);
@@ -1925,7 +1973,14 @@ function editPreset() {
       + disc('relicDeep', '深層の遺物', relicValue('deep'), `<div class="section">${[0, 1, 2].map(i => slot('deep', i)).join('')}</div><p class="hint">深き夜で使う遺物です。</p>`, false, !!S.edit.isNew)
       + ([...p.normal, ...p.deep].some(Boolean) && !fv ? '<p class="hint vessel-note"><span class="bad">この色の組み合わせに適合する献器がありません。遺物を見直してください。</span></p>'
         : fv && [...p.normal, ...p.deep].some(Boolean) ? `<p class="hint vessel-note">使える献器：${esc(fv.name)}${[...fv.normal, ...fv.deep].includes('any') ? '（白い枠＝どの色でも入る枠あり）' : ''}</p>` : '') : ''}
+    ${sumCard(p)}
     ${disc('style', '型', styleName ? val(styleName, true) : val('未設定', false), styleBody, false, false, '統計に使用されます。もし可能なら目的とする武器種まで入れていただけると助かります')}
+    ${(() => { const ls = (p.lords || []).filter(id => LORD[id]);  // 狙う夜の王（12/3）：いくつでも。選ばなければ「指定なし」
+      return disc('lords', '夜の王', ls.length ? { html: `<span class="lord-icons">${ls.map(id => ico('lord', id)).join('')}</span><span class="txt">${ls.length === 1 ? LORD[ls[0]].name : ls.length + '体'}</span>`, set: true } : val('指定なし', false),
+        `<div class="pick-grid">${LORDS.map(l => `<button class="pick-btn" data-act="eLord" data-v="${l.id}" ${pressed(ls.includes(l.id))}>${ico('lord', l.id)}<span>${l.name}</span></button>`).join('')}</div>
+        <p class="hint">いくつでも選べます。どの夜の王にも使うビルドなら、選ばなくてOKです。</p>
+        ${!ls.length && lordsInName(presetName(p)).length ? `<p class="hint">選ばないときは、名前にある「${lordsInName(presetName(p)).map(id => LORD[id].name).join('・')}」のビルドとして、みんなのビルドに出ます。</p>` : ''}`, false, false,
+        'このビルドで戦うつもりの夜の王です。みんなに公開すると、「みんなのビルド」で夜の王ごとに絞り込めるようになります。'); })()}
     ${nameRow}
     <section class="card-sec pub-card"><div class="sec-head"><h2>みんなに公開<button class="info-btn" data-act="pubInfo" aria-label="みんなに公開の説明" aria-expanded="${!!S.edit.pubInfo}">!</button></h2><button class="ever-switch ${p.public ? 'on' : ''}" data-act="ePublic" aria-pressed="${!!p.public}">${p.public ? '公開する' : '公開しない'}</button></div>
       ${S.edit.pubInfo ? '<p class="hint info-text">公開すると、保存したときに「みんなのビルド」に載り、ほかの人が取り込めるようになります。作った人の名前などは出ません。不適切な言葉を含む名前・メモは公開できません。</p>' : ''}
@@ -2372,6 +2427,9 @@ document.addEventListener('click', e => {
       if (S.confirmDel !== 'wipe') { S.confirmDel = 'wipe'; break; }
       replaceDb({ runs: [], relics: [], presets: [] }); S.confirmDel = null; S.sheet = null; toast('すべてのデータを削除しました'); break;
     case 'pickDate': { const d = v === 'today' ? today() : v; f.date = d; f.dateMode = d === today() ? 'today' : 'pick'; if (v === 'today') S.dayStripX = 0; break; }
+    case 'pickMode': prefs().pickMode = v === 'btn' ? 'btn' : 'wheel'; break;
+    case 'pickLord': if (!pickLord(v)) return; scrollAfter('#pick-char'); break;
+    case 'pickChar': pickChar(f.charId === v ? null : v); if (f.charId) scrollAfter('#pick-build'); break;  // もう一度押すと外す
     case 'wheelPick': { const w = t.closest('.wheel'); if (w) w._target = +t.dataset.i * WHEEL_H; if (w) w.scrollTo({ top: +t.dataset.i * WHEEL_H, behavior: 'smooth' }); return; }  // タップしたものを真ん中へ（止まったら選ばれる）
     case 'everdark': f.everdark = v === 'yes'; if (!lordsFor(f.everdark).some(l => l.id === f.lordId)) f.lordId = DEFAULT_LORD; break;  // 常夜にいない夜の王を選んでいたら、グラディウスに戻す
     case 'flag':
@@ -2646,6 +2704,9 @@ document.addEventListener('click', e => {
     case 'pubClose': S.buildView = 'presets'; scrollTop(); break;
     case 'buildScope': if ((S.buildView === 'public' ? 'public' : 'presets') === v) break; S.buildView = v; if (v === 'public') loadPublic(true); scrollTop(); break;
     case 'pubChar': S.pubChar = S.pubChar === v ? '' : v; break;
+    case 'pubLord': S.pubLord = S.pubLord === v ? '' : v; S.pubLordOpen = false; break;  // みんなのビルドを夜の王で絞る（12/3）
+    case 'pubLordOpen': S.pubLordOpen = !S.pubLordOpen; break;
+    case 'eLord': { const d = S.edit.data, ls = (d.lords || []).filter(id => LORD[id]); d.lords = ls.includes(v) ? ls.filter(x => x !== v) : LORD[v] ? [...ls, v] : ls; break; }
     case 'buildChar': S.buildChar = S.buildChar === v ? '' : v; break;
     case 'adminOpen': S.sheet = { type: 'admin' }; break;
     case 'adminOff': try { localStorage.removeItem(ADMIN_LS); } catch { /* 消せなくても進む */ } toast('この端末の管理人モードを切りました'); break;
@@ -2857,6 +2918,7 @@ document.addEventListener('click', e => {
       if (a.startsWith('k') && /^k[A-Z]/.test(a)) { if (!kotsuboAct(a, v)) return; break; } return;  // 小壺タブのボタン（kHire など）
   }
   render();
+  runAfterScroll();
   // 敵の行を開いたとき：上の行が閉じても、タップした行が同じ位置に見えるようにスクロールを合わせる
   const anc = S.enemy.anchor; S.enemy.anchor = null;
   if (anc) { const el = [...document.querySelectorAll('[data-act=enemyOpen]')].find(b => b.dataset.v === anc.v); if (el) window.scrollBy(0, el.getBoundingClientRect().top - anc.top); }
@@ -2906,7 +2968,7 @@ initKotsubo({ prefs, save: () => save(db), toast, render: () => render(), liveRu
   // 壺渡りのランキング：送る（一覧は送った返事に付いてくる）・管理人の操作（合言葉は app.js の管理人モードのもの）
   postOnline, adminKey, devHost: DEV_HOST });
 // 知識タブ（敵の情報・ボス判別など）に、使う道具を渡す
-initKnowledge({ ico, esc, pressed, wheel, viewEnemies, ui: () => (S.know ||= {}), render: () => render(), toKata });
+initKnowledge({ ico, esc, pressed, wheel, viewEnemies, ui: () => (S.know ||= {}), render: () => render(), toKata, pickBtns, pickModeSwitch, pickGrid, scrollAfter });
 // 読み込み直したとき（下に引いて更新・ブラウザの更新）は、そのとき開いていたタブに戻す（sessionStorage なので、アプリを閉じて開き直したときは記録タブから）
 if (!S.sheet) try { const t = JSON.parse(sessionStorage.getItem('ptr-tab') || 'null');  // 共有リンクで開いたとき（取り込み画面）は戻さない
   if (t && TABS.some(x => x.id === t.tab)) S.tab = t.tab;

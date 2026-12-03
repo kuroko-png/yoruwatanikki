@@ -16,6 +16,7 @@ export const KNOW_TOPICS = [
   { id: 'bases', name: '拠点', icon: 'icons/know/event.svg', sub: '拠点の属性・ルーン・出るボスを調べる' },
   { id: 'zukan', name: '図鑑', icon: 'icons/know/weapon.svg', sub: '武器・戦技・魔術・祈祷・アイテムを調べる' },
   { id: 'effects', name: '効果辞典', icon: 'icons/know/relic.svg', sub: '遺物効果・付帯効果と重ね掛けを調べる' },
+  { id: 'calc', name: 'ダメージ計算（試験版）', icon: 'icons/know/relic.svg', sub: '魔術・祈祷のダメージを計算する' },
 ];
 const topicOf = () => KNOW_TOPICS.find(t => t.id === H.ui().topic);
 export const knowledgeSub = () => topicOf()?.sub || 'ゲームの知識を調べる';
@@ -23,7 +24,7 @@ export const knowledgeSub = () => topicOf()?.sub || 'ゲームの知識を調べ
 export function viewKnowledge() {
   const t = topicOf();
   if (!t) return viewMenu();
-  const topics = { enemies: H.viewEnemies, boss: viewBossChecker };
+  const topics = { enemies: H.viewEnemies, boss: viewBossChecker, calc: viewCalc };
   return `<div class="stack-lg"><button class="know-back" data-act="knowTopic" data-v="">知識</button>${DEX_SETS[t.id] ? viewDexSet(t.id) : DEX[t.id] ? viewDex(t.id) : topics[t.id]()}</div>`;
 }
 const mask = src => `<span class="know-ico" style="-webkit-mask-image:url('${src}');mask-image:url('${src}')" aria-hidden="true"></span>`;
@@ -40,11 +41,14 @@ function viewMenu() {
 // ボタンが押されたとき。画面を描き直すなら true
 export function knowledgeAct(a, v) {
   const ui = H.ui(), c = (ui.boss ||= {});
-  if (a === 'knowTopic') { ui.topic = v; return true; }
+  if (a === 'knowTopic') { if (ui.topic === 'calc') CALC?.calcLeave(); ui.topic = v; return true; }
   if (a === 'knowDexSet') { if (DEX_SETS[ui.topic]) dexSetAct(ui.topic, v); return true; }  // 図鑑・効果辞典の上のボタン
   if (a.startsWith('knowDex')) return dexOf(ui.topic) ? dexAct(dexOf(ui.topic), a, v) : false;
   if (a === 'knowReset') { ui.boss = { detail: c.detail }; return true; }
   if (a === 'knowDetail') { c.detail = !c.detail; return true; }
+  // ボタン式の1日目・2日目（もう一度押すと外す）。1日目を選んだら2日目の欄へ動かす
+  if (a === 'knowD1') { const was = c.d1; knowledgeWheel('bjD1', c.d1 === v ? '' : v); if (c.d1 && c.d1 !== was) H.scrollAfter('#bj-d2'); return true; }
+  if (a === 'knowD2') { c.d2 = c.d2 === v ? '' : v; if (c.d2) H.scrollAfter('#bj-result'); return true; }
   const key = { knowEv: 'ev', knowShift: 'shift' }[a];
   if (!key) return false;
   c[key] = c[key] === v ? '' : v;  // もう一度押すと外す
@@ -57,6 +61,16 @@ export function knowledgeWheel(kind, v) {
   c[key] = v;
   if (key === 'd1' && c.d2 && c.d2 !== OTHER && !day2Options(c.d1).includes(c.d2)) c.d2 = '';  // ありえなくなった2日目は外す
   return true;
+}
+
+// ---------- ダメージ計算（試験版）：中身は calc.js。開いたときに初めて読み込む（データが大きいので、起動を重くしない） ----------
+let CALC = null, calcLoading = false;
+function viewCalc() {
+  if (!CALC && !calcLoading) {
+    calcLoading = true;
+    import('./calc.js').then(m => { CALC = m; m.calcPaint(); }, err => { console.error(err); calcLoading = false; const r = document.getElementById('calc-root'); if (r) r.innerHTML = '<p class="hint">読み込めませんでした。通信のよい所で開き直してください</p>'; });
+  }
+  return `<div id="calc-root" class="calc">${CALC ? CALC.calcInner() : '<p class="hint">読み込み中…</p>'}</div>`;
 }
 
 // ---------- ボス不明チェッカー ----------
@@ -104,11 +118,14 @@ function viewBossChecker() {
   const ev = CLUE_EVENTS.find(e => e.id === c.ev);
   const picked = [ev?.name, c.shift].filter(Boolean);
   const evChips = kind => CLUE_EVENTS.filter(e => e.kind === kind).map(e => chip('knowEv', e.id, esc(e.name), c.ev === e.id)).join('');
+  const grid = (act, xs, cur) => H.pickGrid(act, xs, cur, n => n === OTHER ? 'その他' : n);
   return `<div class="card-sec bj-card">
-      <div class="wheels bj-wheels">
+      ${H.pickBtns() ? `<div class="pick-grid-wrap"><div class="pick-head"><div class="wheel-label">1日目</div>${H.pickModeSwitch()}</div>${grid('knowD1', d1s, c.d1 || '')}</div>
+        <div class="pick-grid-wrap" id="bj-d2"><div class="wheel-label">2日目</div>${grid('knowD2', d2s, c.d2 || '')}</div>`
+      : `<div class="pick-head end">${H.pickModeSwitch()}</div><div class="wheels bj-wheels">
         <div class="wheel-col"><div class="wheel-label">1日目</div>${wheel('bjD1', d1s, c.d1 || '', name, true)}</div>
         <div class="wheel-col"><div class="wheel-label">2日目</div>${wheel('bjD2', d2s, c.d2 || '', name, true)}</div>
-      </div>
+      </div>`}
       <div class="bj-detail ${c.detail ? 'open' : ''}">
         <button class="sec-toggle" data-act="knowDetail" aria-expanded="${!!c.detail}"><span>詳細</span>${picked.length ? `<small>${picked.map(esc).join('・')}</small>` : ''}<span class="chev"></span></button>
         ${c.detail ? `<div class="bj-detail-body">
@@ -118,7 +135,7 @@ function viewBossChecker() {
         </div>` : ''}
       </div>
     </div>
-    <div class="card-sec bj-result">
+    <div class="card-sec bj-result" id="bj-result">
       <div class="bj-result-head"><p class="flag-label">${left.length === 1 ? '夜の王' : `可能性のある夜の王（${left.length}）`}</p>
         ${c.d1 || c.d2 || c.ev || c.shift ? '<button class="ghost small" data-act="knowReset">リセット</button>' : ''}</div>
       ${left.length ? `<div class="bj-lords ${left.length === 1 ? 'one' : ''}">${left.map(l => `<span class="bj-lord">${ico('lord', l.id)}${esc(l.name)}</span>`).join('')}</div>`
