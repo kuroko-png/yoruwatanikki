@@ -99,3 +99,6 @@ export const SHOP_ROWS = [
   ['yellow', ['致命の一撃で、アーツゲージ増加', '敵を倒した時、アーツゲージ増加', 'アーツゲージ自然蓄積+3']],
   ['green', ['攻撃を受けると攻撃力上昇', 'ダメージで吹き飛ばされた時、強靭度とカット率上昇', '物理攻撃力上昇+2']],
 ];
+
+// SHOP_ROWS の各行をどこで買えるか（行と同じ順。k＝小壺商人のバザー・c＝コレクターの看板）。2026-12-06 に神攻略wikiの2つのページと見比べて付けた。行を足したら、ここにも1文字足す
+export const SHOP_SRC = 'kkkkkkkkkkkkkkkkkkkkkkkkkkkkcccccccccccccccc';

@@ -8,9 +8,29 @@ const IDX = Object.fromEntries(D.stats.map((k, i) => [k, i]));
 const STAT8 = ['生命力', '精神力', '持久力', '筋力', '技量', '知力', '信仰', '神秘'];
 const PER = { 生命力: ['HP', 20], 精神力: ['FP', 5], 持久力: ['スタミナ', 2] };  // 能力値1あたりの増え方（キャラ・Lvによらない固定値）
 const ATTR = ['物理', '魔力', '炎', '雷', '聖'];
+// 状態異常耐性（12/6 管理人）：素の値（BASE_RES）に、遺物で増えた・減った分を足す。
+// 値は図鑑（神攻略wiki「遺物効果」）：表の「○○耐性上昇」1つにつき+75（重ね掛けできる・足し算）、深層は +0 で+75・+1 で+110、デメリット「すべての状態異常耐性低下」は-80
+const RES = ['毒', '腐敗', '出血', '冷気', '睡眠', '発狂', '抗死'], RES_LABEL = { 抗死: '死' };
+// 夜渡りの素の値（12/6 管理人：神攻略wiki 以外も使ってよい、と例外）。出典：eldenring.wiki.gg「Nightreign:Nightfarers」の比較表（2026-01-15 版を 2026-12-06 に確認）。
+// レベルは書いていない（神攻略wiki「ステータス」に、カット率はレベル1と15で変わらない、とある）。カット率は、神攻略wiki の有志の検証（夜渡りどうしの差）とおおむね合う。
+// 学者・葬儀屋の冷気・睡眠・発狂は、ほかの8人と並び方が違う（毒＝腐敗・出血＝冷気・睡眠＝発狂でない）。表のまま入れている（確かめきれていない）
+// BASE_CUT：カット率（％）物理〔標準〕・魔力・炎・雷・聖。遺物のカット率とはかけ算で重ねる
+const BASE_CUT = { wylder: [19, 19, 19, 20, 17], guardian: [28, 27, 23, 24, 25], ironeye: [19, 19, 14, 20, 17], duchess: [19, 28, 22, 22, 23], raider: [24, 14, 24, 15, 17],
+  revenant: [14, 28, 29, 29, 20], recluse: [14, 29, 24, 25, 25], executor: [24, 14, 19, 15, 22], scholar: [19, 27, 25, 24, 9], undertaker: [18, 20, 17, 20, 26] };
+// BASE_RES：状態異常耐性 毒・腐敗・出血・冷気・睡眠・発狂・死（RES の順）。遺物の分は足し算
+const BASE_RES = { wylder: [102, 102, 95, 95, 59, 59, 59], guardian: [112, 112, 85, 85, 69, 69, 59], ironeye: [112, 112, 85, 85, 69, 69, 59], duchess: [102, 102, 85, 85, 69, 69, 59],
+  raider: [102, 102, 95, 95, 49, 49, 59], revenant: [112, 112, 85, 85, 69, 69, 69], recluse: [112, 112, 85, 85, 69, 69, 59], executor: [92, 92, 105, 105, 49, 49, 69],
+  scholar: [102, 102, 85, 59, 85, 69, 69], undertaker: [102, 102, 85, 79, 95, 49, 59] };
+// BASE_POISE：強靭度。遺物の「強靭度+1〜3」は +5%/+10%/+15%（神攻略wiki「遺物効果」。重ね掛けできる・足し算）
+const BASE_POISE = { guardian: 120, raider: 120 }, POISE_PCT = [0, 5, 10, 15];
 const WHAT_LABEL = { 魔術攻撃力: '魔術', 祈祷攻撃力: '祈祷', '魔術・祈祷': '魔術・祈祷', 近接攻撃力: '近接攻撃', 戦技攻撃力: '戦技', 致命の一撃: '致命の一撃', ガードカウンター: 'ガードカウンター',
   通常攻撃の1段目: '通常攻撃の1段目', 祈祷のタメ: '祈祷のタメ', 魔術のタメ: '魔術のタメ', 射撃: '射撃', ジャンプ攻撃: 'ジャンプ攻撃', ダッシュ攻撃: 'ダッシュ攻撃', タメ攻撃: 'タメ攻撃',
   二刀攻撃: '二刀持ち', 両手持ち: '両手持ち', 連撃の最終: '連撃の最終', ローリング攻撃: 'ローリング攻撃' };
+// カット率（12/4 おたより 11/29）：wiki「遺物効果」の値（％）。深層は +0/+1/+2 の順（null＝その段階なし）。炎・雷・聖は wiki に値がない
+// 効果どうしはかけ算（受けるダメージ ×(1-0.1)×(1-0.13) の形。wiki の説明のとおり）
+const CUT_N = { 物理: 8, 魔力: 10 }, CUT_D = { 物理: [null, 10, 13], 属性: [7, 12, 14], 魔力: [10, 16, 18] };
+const CUT_COND = { 'HP低下時、カット率上昇': '全属性 +15%（HP40%未満）', 'ダメージで吹き飛ばされた時、強靭度とカット率上昇': '強靭度・カット率 +20%（20秒）',
+  '聖杯瓶使用時、カット率低下': 'カット率 -45%（聖杯瓶を飲む間）', '回避直後、カット率低下': 'カット率 -45%（回避の間）', '回避連続時、カット率低下': 'カット率 -35%（3回以上の連続回避・15秒）' };
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const num = n => Math.round(n).toLocaleString('ja-JP');
 const fx = x => `×${(Math.round(x * 1000) / 1000).toFixed(3).replace(/0+$/, '').replace(/\.$/, '')}`;
@@ -32,6 +52,9 @@ export function buildSum(p, h) {
   const attr = Object.fromEntries(ATTR.map(a => [a, 1])), other = new Map(), cond = [], skipped = [];
   const putOther = (key, x) => other.set(key, (other.get(key) || 1) * x);
   const once = new Set();  // 重ね掛けできない効果（同じ効果は1回だけ）
+  const bc = BASE_CUT[p.charId], cut = Object.fromEntries(ATTR.map((a, i) => [a, 1 - (bc ? bc[i] : 0) / 100])), cutUnk = new Set();  // 基礎カット率から始める（12/6 管理人）  // cut＝受けるダメージの倍率（1＝カットなし）
+  const br = BASE_RES[p.charId] || RES.map(() => 0), res = Object.fromEntries(RES.map((k, i) => [k, br[i]])), res0 = { ...res };
+  let poisePct = 0;
   let specials = 0;
   for (const r of [...p.normal, ...p.deep].filter(Boolean)) {
     if (r.special) { specials++; continue; }
@@ -39,8 +62,12 @@ export function buildSum(p, h) {
       const e = id && h.ALL_EFF[id]; if (!e) continue;
       const deep = id[0] === 'p', dem = id[0] === 'm', name = e.name, who = h.FAM[e.fid]?.charName;
       if (who && who !== h.charName) { skipped.push(name); continue; }
-      // ---- 最大HP・FP・スタミナ、能力値 ----
+      // ---- 状態異常耐性 ----
       let m;
+      if ((m = name.match(/^(毒|腐敗|出血|冷気|睡眠|発狂|抗死)耐性上昇(?:\+(\d))?$/))) { res[m[1]] += deep && +(m[2] || 0) >= 1 ? 110 : 75; continue; }
+      if (name === 'すべての状態異常耐性低下') { RES.forEach(k => { res[k] -= 80; }); continue; }
+      if ((m = name.match(/^強靭度\s?\+(\d)$/))) { poisePct += POISE_PCT[+m[1]] || 0; continue; }  // 強靭度（12/6）
+      // ---- 最大HP・FP・スタミナ、能力値 ----
       if ((m = name.match(/^(生命力|精神力|持久力|筋力|技量|知力|信仰|神秘)\+(\d)$/))) { v[IDX[m[1]]] += +m[2]; if (PER[m[1]]) plus(PER[m[1]][0], PER[m[1]][1] * m[2]); continue; }
       if (dem && (m = name.match(/^(.+)と(.+)が低下$/))) { for (const s of [m[1], m[2]]) { v[IDX[s]] -= 3; if (PER[s]) plus(PER[s][0], -PER[s][1] * 3); } continue; }
       const stat = { 最大HP上昇: ['HP', 100, 10], 最大FP上昇: ['FP', 25, 15], 最大スタミナ上昇: ['スタミナ', 10, 12] }[name];
@@ -55,6 +82,15 @@ export function buildSum(p, h) {
         const key = Object.keys(D.swap[p.charId] || {}).find(k => k.split('／').includes(e.fid)), d = key && D.swap[p.charId][key].d[LV];
         if (!d) { unk.add(name); continue; }
         d.forEach((x, i) => { if (x == null) { if (name.includes(D.stats[i])) unkStat.add(D.stats[i]); } else v[i] += x; });  // null＝変わらない（名前にある能力値だけ「値なし」）
+        continue;
+      }
+      // ---- カット率 ----
+      if (CUT_COND[name]) { cond.push([name, CUT_COND[name]]); continue; }
+      if ((m = name.match(/^(物理|魔力|炎|雷|聖|属性)カット率上昇(?:\+(\d))?$/))) {
+        const pc = deep ? CUT_D[m[1]]?.[e.lv || 0] : CUT_N[m[1]];
+        if (pc == null) { cutUnk.add(name); continue; }
+        if (!deep && once.has(name)) continue; if (!deep) once.add(name);
+        for (const a of m[1] === '属性' ? ATTR.slice(1) : [m[1]]) cut[a] *= 1 - pc / 100;
         continue;
       }
       // ---- 攻撃の倍率 ----
@@ -73,20 +109,35 @@ export function buildSum(p, h) {
   }
   const fin = k => Math.round((v[IDX[k]] + (add[k] || 0)) * mul[k]);
   const hp = fin('HP'), fp = fin('FP'), stam = fin('スタミナ');
-  const tile = (k, val) => `<div><span>最大${k}</span><b>${num(val)}</b><small>遺物なし ${num(base[IDX[k]])}</small></div>`;
+  // 最大HP・FP・スタミナ：押すと「初期○○」（遺物なしの値）に切り替わる（12/6 管理人。切り替えは app.js の bsTile）
+  const tile = (k, val) => `<button class="bs-tile" data-act="bsTile" aria-pressed="false"><span class="now"><span>最大${k}</span><b>${num(val)}</b></span><span class="base" hidden><span>初期${k}</span><b>${num(base[IDX[k]])}</b></span></button>`;
   const statRow = STAT8.map(s => { const d = v[IDX[s]] - base[IDX[s]]; return `<span class="${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${s.slice(0, 2)}<b>${v[IDX[s]]}</b></span>`; }).join('');
-  const attrRow = ATTR.map(a => `<span class="${attr[a] > 1.0001 ? 'up' : ''}">${a}<b>${fx(attr[a])}</b></span>`).join('');
+  const fx2 = x => `×${(Math.round(x * 1000) / 1000).toFixed(3).replace(/0$/, '')}`;  // 攻撃倍率は小数2けた以上（基礎は ×1.00。12/6 管理人）
+  const attrRow = ATTR.map(a => `<span class="${attr[a] > 1.0001 ? 'up' : ''}">${a}攻撃<b>${fx2(attr[a])}</b></span>`).join('');
+  const anyCut = ATTR.some(a => cut[a] < 0.9999);
+  const cutRow = ATTR.map((a, i) => `<span class="${cut[a] < 1 - (bc ? bc[i] : 0) / 100 - 0.0001 ? 'up' : cut[a] > 1 - (bc ? bc[i] : 0) / 100 + 0.0001 ? 'down' : ''}">${a}カット<b>${Math.round((1 - cut[a]) * 1000) / 10}%</b></span>`).join('');
+  RES.forEach(k => { res[k] = Math.max(1, res[k]); });  // 状態異常耐性は1より下にしない（12/6 管理人）
+  const resRow = RES.map(k => `<span class="${res[k] > res0[k] ? 'up' : res[k] < res0[k] ? 'down' : ''}">${RES_LABEL[k] || k}耐性<b>${res[k]}</b></span>`).join('');
+  // 攻撃の右に「致命」（致命の一撃の倍率）、カットの右に「強靭」（強靭度）を足す（12/6 管理人）。致命はその下の一覧からは外す
+  const crit = other.get('致命の一撃') || 1; other.delete('致命の一撃');
+  const poise0 = BASE_POISE[p.charId] || 40, poise = Math.round(poise0 * (1 + poisePct / 100));
+  const critCell = `<span class="${crit > 1.0001 ? 'up' : ''}">致命<b>${fx2(crit)}</b></span>`, poiseCell = `<span class="${poise > poise0 ? 'up' : ''}">強靭<b>${poise}</b></span>`;
   const li = ([k, x]) => `<li><span>${esc(k)}</span><b>${esc(x)}</b></li>`;
   const notes = [specials ? '夜の王の遺物など、効果の決まった遺物の効果は入っていません' : '', unk.size ? `${[...unk].join('・')}は、Lv${LV}の値が wiki にないので入っていません` : '',
     unkStat.size ? `能力値の入れ替えで変わる${[...unkStat].join('・')}の量は wiki にないので、能力値の欄には入れていません（最大HP・FPには入っています）` : '',
+    cutUnk.size ? `${[...cutUnk].join('・')}は、カット率の値が wiki にないので入っていません` : '',
     skipped.length ? `ほかの夜渡りだけの効果（${[...new Set(skipped)].join('・')}）は入れていません` : ''].filter(Boolean);
   const html = `<div class="bs">
     <div class="bs-tiles">${tile('HP', hp)}${tile('FP', fp)}${tile('スタミナ', stam)}</div>
-    <div class="bs-h">能力値</div><div class="bs-row">${statRow}</div>
-    <div class="bs-h">攻撃力の倍率（いつも乗るもの）</div><div class="bs-row attr">${attrRow}</div>
+    <div class="bs-row stats1">${statRow}</div>
+    <div class="bs-row attr6">${attrRow}${critCell}</div>
     ${other.size ? `<ul class="bs-list">${[...other].map(([k, x]) => li([k, fx(x)])).join('')}</ul>` : ''}
+    <div class="bs-row attr6">${cutRow}${poiseCell}</div>
+    <div class="bs-row res7">${resRow}</div>
     ${cond.length ? `<div class="bs-h">条件つき</div><ul class="bs-list">${cond.map(li).join('')}</ul>` : ''}
     ${notes.map(n => `<p class="hint bs-note">${esc(n)}</p>`).join('')}</div>`;
   return { short: `HP ${num(hp)}・FP ${num(fp)}`, html };
 }
-export const BUILD_SUM_INFO = `夜渡りが Lv${LV} のときの値です（遺物なしの値は神攻略wiki「ステータス」、遺物の効果は「遺物効果」から）。最大HPは「生命力+1」ごとに+20、表の「最大HP上昇」は+100（重ね掛けできない）、深層の「最大HP上昇」は1つごとに+10%で計算しています。攻撃力の倍率は、属性ごとに、いつも乗る効果をかけ算したものです（武器・魔術の攻撃力そのものや、能力値が上がった分の伸びは入っていません）。条件つきの効果は、満たしたときの倍率を並べています。深層の効果を重ねたときの計算（かけ算）は推測です。`;
+// 「!」の中（12/6 管理人）：レベルと、ステータスの参照元。1＝神攻略wiki（素のHP・FP・スタミナ・能力値、遺物の効果）、2＝eldenring.wiki.gg（素のカット率・状態異常耐性・強靭度）
+const SRC_LINK = (href, label) => `<a href="${href}" target="_blank" rel="noopener">${label}</a>`;
+export const BUILD_SUM_INFO = `Lv${LV} のときの値を表示しています。<br>ステータス参照元1：${SRC_LINK('https://kamikouryaku.net/nightreign_eldenring/?%E3%82%B9%E3%83%86%E3%83%BC%E3%82%BF%E3%82%B9', '神攻略wiki「ステータス」')}<br>ステータス参照元2：${SRC_LINK('https://eldenring.wiki.gg/wiki/Nightreign:Nightfarers', 'eldenring.wiki.gg「Nightfarers」')}`;

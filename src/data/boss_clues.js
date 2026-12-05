@@ -10,7 +10,8 @@ export const NIGHT_PAIRS = [
   ['adel', ['ミミズ顔'], ['古竜', '僻地の宿将']],
   ['adel', ['夜の騎兵×2'], ['古竜', '僻地の宿将'], ['坩堝の騎士＆黄金カバ']],
   ['adel', ['英雄のガーゴイル'], ['古竜', '坩堝の騎士＆黄金カバ', '僻地の宿将']],
-  ['gnoster', ['熔鉄デーモン'], ['ノクスの竜人兵', '竜のツリーガード＆王都の騎兵']],
+  // 熔鉄デーモン→大土竜：利用者の報告（12/2）と wiki の組み合わせ表のグノスターの欄で確認
+  ['gnoster', ['熔鉄デーモン'], ['ノクスの竜人兵', '竜のツリーガード＆王都の騎兵', '大土竜']],
   ['gnoster', ['爛れた樹霊'], ['竜のツリーガード＆王都の騎兵', '大土竜'], ['ノクスの竜人兵']],
   ['gnoster', ['百足のデーモン', '戦場の宿将', 'ティビアの呼び舟'], ['ノクスの竜人兵', '竜のツリーガード＆王都の騎兵', '大土竜']],
   ['maris', ['貪食ドラゴン', 'ミミズ顔', '接ぎ木の君主', '熔鉄デーモン', '英雄のガーゴイル'], ['ツリーガード＆王都の騎兵', '神肌の貴種＆神肌の使徒', '降る星の成獣']],
@@ -61,7 +62,7 @@ export const DLC_BOSSES = ['傷ついたデーモン＆うろ底のデーモン'
 
 // 襲撃イベントと発生イベント（同じ遠征では、どちらか片方しか起きない。秤を持った商人は別）
 // lords：そのイベントが起きる夜の王。kind：raid=襲撃 / occur=発生
-// DLCの襲撃イベント（三つ首の獣・霧の裂け目・安寧者たち）は、深き夜ではどの標的でも起きるので載せない
+// DLCの襲撃イベント（三つ首の獣・霧の裂け目・安寧者たち）は、深き夜ではどの標的でも起きる（deepAny）。浅き夜のときだけ絞り込みに使う
 export const CLUE_EVENTS = [
   { id: 'fell', kind: 'raid', name: '忌み鬼', lords: ['adel', 'gnoster', 'final', 'strages'] },
   { id: 'bugs', kind: 'raid', name: '知性の蟲', lords: ['maris', 'libra', 'final', 'strages'] },
@@ -74,6 +75,10 @@ export const CLUE_EVENTS = [
   { id: 'mausoleum', kind: 'occur', name: '歩く霊廟', lords: ['maris', 'caligo', 'harmonia'] },
   // 新たなる脅威：夜ボスを倒したあと、別の夜ボスが続けて出る。DLC導入時の深き夜では、地変「大空洞」なら下の caveLords でも起きる
   { id: 'threat', kind: 'occur', name: '新たなる脅威', lords: ['adel', 'fulghor', 'harmonia', 'strages'], caveLords: ['gladius', 'maris', 'caligo', 'final'] },
+  // DLCの襲撃イベント（12/4 追加。wiki「襲撃イベント」）：lords は浅き夜で起きる夜の王。deepAny＝深き夜ではどの夜の王でも起きる（チェッカーで「浅き夜」を選んだときだけ絞る）
+  { id: 'beast', kind: 'raid', name: '三つ首の獣', lords: ['harmonia', 'strages'], deepAny: true },
+  { id: 'rift', kind: 'raid', name: '霧の裂け目', lords: ['harmonia', 'strages'], deepAny: true },
+  { id: 'peace', kind: 'raid', name: '安寧者たち', lords: ['strages'], deepAny: true },
 ];
 
 // 地変（ボス判別で使うのは、グラディウスの見分けと「新たなる脅威」の大空洞だけ）

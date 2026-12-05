@@ -23,6 +23,7 @@ export function initKotsubo(helpers) {
     RELICS.forEach(([id]) => { k.ups[id] = 1; });
     HIRE.forEach(([id]) => { k.ups[`h10:${id}`] = 1; k.ups[`h25:${id}`] = 1; k.ups[`ess:${id}`] = 1; });
     ITEMS.forEach(([id]) => giveItem(k, id, 10));  // アイテムも10個ずつ
+    skinOf().own = SKINS.map(x => x.id);  // 着せ替えもすべて
     history.replaceState(null, '', location.pathname); H.save();
     setTimeout(() => H.toast('開発用：遺物をすべて持った状態にしました'), 500);
   }
@@ -113,6 +114,51 @@ function giveEss(k, runs) {
 const essToast = ids => ids.length ? `　🔥${ids.map(id => `${H.CHAR[id]?.name || id}の真髄`).join('・')}を手に入れた！` : '';
 const essNote = (k, pending = 0) => { if (essOwned(k).length >= HIRE.length) return ''; const r = (k.essRuns || 0) + pending;  // pending＝まだ受け取っていない記録の数。真髄の名前は、手に入れるまで出さない（隠し要素）
   return r >= ESS_PER_RUNS && essTodayOf(k) >= ESS_PER_DAY ? '記録の褒美：今日はここまで（明日の受け取りで手に入ります）' : r >= ESS_PER_RUNS ? '受け取ると、何かが手に入ります' : `あと記録${ESS_PER_RUNS - r}戦で、何かが手に入ります（記録${ESS_PER_RUNS}戦ごと・1日1つまで）`; };
+// 小壺の着せ替え（12/5 おたより 11/28・管理人の決め）：戦果ボーナスで受け取った記録 SKIN_PER_RUNS 戦ごとに、SKINS の順に1つ手に入る（1日の上限なし）。
+// 帽子など（hat）と色（color）を1つずつ着られる。見た目だけで、稼ぎは変わらない。
+// 壺渡りを最初からやり直しても消えないように、小壺のデータ（k）ではなく prefs().kSkin = { runs, own: [id…], hat, color } に置く
+// 小物の絵は、小壺の絵（240×156・口のふちの中心が 122,56）に重ねる SVG
+const SKIN_PER_RUNS = 2;  // 12/6 管理人の決め（10戦→2戦）
+const SKINS = [
+  { id: 'santa', name: 'サンタ帽', kind: 'hat', ico: '🎅', svg: '<path d="M90 54 C96 30 128 12 166 20 C178 24 182 34 176 40 C160 30 140 32 150 54 Z" fill="#c8312b" stroke="#1f1612" stroke-width="3.5"/><rect x="84" y="44" width="76" height="14" rx="7" fill="#f4efe6" stroke="#1f1612" stroke-width="3"/><circle cx="177" cy="42" r="8" fill="#f4efe6" stroke="#1f1612" stroke-width="3"/>' },
+  { id: 'muffler', name: 'マフラー', kind: 'body', ico: '🧣', svg: '<path d="M84 62 Q122 80 160 62 L161 74 Q122 92 83 74 Z" fill="#c8312b" stroke="#1f1612" stroke-width="3" stroke-linejoin="round"/><path d="M138 80 L146 110 L132 112 L126 82 Z" fill="#c8312b" stroke="#1f1612" stroke-width="3" stroke-linejoin="round"/><path d="M134 104 l12 -2 M131 96 l13 -2" stroke="#f4efe6" stroke-width="3"/>' },
+  { id: 'pink', name: '桜の色', kind: 'color', ico: '🩷' },
+  { id: 'ribbon', name: 'リボン', kind: 'hat', ico: '💝', svg: '<path d="M146 44 L128 32 L130 54 Z M146 44 L166 32 L164 56 Z" fill="#e77aa6" stroke="#1f1612" stroke-width="3" stroke-linejoin="round"/><circle cx="146" cy="44" r="6" fill="#d45a8c" stroke="#1f1612" stroke-width="3"/>' },
+  { id: 'silk', name: 'シルクハット', kind: 'hat', ico: '🎩', svg: '<rect x="102" y="12" width="40" height="40" rx="3" fill="#24202a" stroke="#1f1612" stroke-width="3"/><rect x="102" y="38" width="40" height="7" fill="#a3362a"/><ellipse cx="122" cy="52" rx="32" ry="6" fill="#24202a" stroke="#1f1612" stroke-width="3"/>' },
+  { id: 'night', name: '常夜の色', kind: 'color', ico: '🟣' },
+  { id: 'crown', name: '王冠', kind: 'hat', ico: '👑', svg: '<path d="M96 52 L94 24 L109 38 L122 16 L135 38 L150 24 L148 52 Z" fill="#e2b84c" stroke="#1f1612" stroke-width="3.5" stroke-linejoin="round"/><circle cx="122" cy="40" r="4.5" fill="#a3362a"/><circle cx="106" cy="45" r="3.2" fill="#4f7ad8"/><circle cx="138" cy="45" r="3.2" fill="#4f7ad8"/>' },
+  { id: 'bowtie', name: '蝶ネクタイ', kind: 'body', ico: '🎀', svg: '<path d="M122 72 L104 62 L104 84 Z M122 72 L140 62 L140 84 Z" fill="#24202a" stroke="#1f1612" stroke-width="3" stroke-linejoin="round"/><circle cx="122" cy="72" r="5" fill="#a3362a" stroke="#1f1612" stroke-width="2.5"/>' },
+  { id: 'gold', name: '黄金の色', kind: 'color', ico: '🟡' },
+  { id: 'flower', name: '花かざり', kind: 'hat', ico: '🌸', svg: '<g stroke="#1f1612" stroke-width="2.5" fill="#f3b6c8"><circle cx="98" cy="38" r="7"/><circle cx="110" cy="38" r="7"/><circle cx="104" cy="28" r="7"/><circle cx="104" cy="46" r="6"/></g><circle cx="104" cy="38" r="4.5" fill="#f2cc3d" stroke="#1f1612" stroke-width="2"/>' },
+  { id: 'necklace', name: '首飾り', kind: 'body', ico: '📿', svg: '<path d="M92 66 Q122 92 152 66" fill="none" stroke="#e2b84c" stroke-width="4" stroke-dasharray="1 6" stroke-linecap="round"/><path d="M122 80 l8 10 l-8 10 l-8 -10 Z" fill="#4f7ad8" stroke="#1f1612" stroke-width="3" stroke-linejoin="round"/>' },
+  { id: 'black', name: '漆黒の色', kind: 'color', ico: '⚫' },
+  { id: 'horns', name: '夜の王の角', kind: 'hat', ico: '🦌', svg: '<path d="M100 50 C88 40 84 26 92 10 C94 24 100 34 110 42 Z M144 50 C156 40 160 26 152 10 C150 24 144 34 134 42 Z" fill="#cfc6b8" stroke="#1f1612" stroke-width="3.5" stroke-linejoin="round"/>' },
+  { id: 'sash', name: 'たすき', kind: 'body', ico: '🎗️', svg: '<path d="M92 66 L102 62 L156 116 L146 122 Z" fill="#f4efe6" stroke="#1f1612" stroke-width="3" stroke-linejoin="round"/><path d="M99 70 L148 117" stroke="#c8312b" stroke-width="3"/>' },
+  { id: 'mustache', name: '紳士ひげ', kind: 'body', ico: '🥸', svg: '<path d="M122 82 C114 76 104 77 98 82 C94 85 89 85 88 80 C87 77 90 75 92 76 C88 72 82 76 83 82 C85 90 97 92 106 88 C113 85 118 85 122 87 C126 85 131 85 138 88 C147 92 159 90 161 82 C162 76 156 72 152 76 C154 75 157 77 156 80 C155 85 150 85 146 82 C140 77 130 76 122 82 Z" fill="#3a2a20" stroke="#1f1612" stroke-width="2.5" stroke-linejoin="round"/>' },
+];
+const SKIN = Object.fromEntries(SKINS.map(x => [x.id, x]));
+const skinOf = () => { const s = (H.prefs().kSkin ||= { runs: 0, own: [], hat: '', body: '', color: '' });
+  if (window.__DEV__ && window.__ALL_SKINS__ && s.own.length < SKINS.length) s.own = SKINS.map(x => x.id);  // 開発版のアーティファクトで、着せ替えをすべて持った状態にする（dev_artifact_stage.py allskins）
+  return s; };
+// 受け取った記録を数えて、たまっていれば次の着せ替えを渡す（手に入れた名前の一覧を返す）
+function giveSkin(runs) {
+  const s = skinOf(), got = [];
+  if (s.own.length >= SKINS.length) return got;
+  s.runs = (s.runs || 0) + runs;
+  while (s.runs >= SKIN_PER_RUNS && s.own.length < SKINS.length) { const x = SKINS.find(y => !s.own.includes(y.id)); s.own.push(x.id); s.runs -= SKIN_PER_RUNS; got.push(x.name); }
+  if (s.own.length >= SKINS.length) s.runs = 0;
+  return got;
+}
+const skinToast = names => names.length ? `　🎁衣装「${names.join('」「')}」を手に入れた！` : '';
+const skinLayer = () => { const s = skinOf(), svg = [SKIN[s.body], SKIN[s.hat]].map(x => x?.svg || '').join(''); return svg ? `<svg class="k-skin" viewBox="0 0 240 156" aria-hidden="true">${svg}</svg>` : ''; };
+const skinColorClass = () => { const c = SKIN[skinOf().color]; return c?.kind === 'color' ? `skin-${c.id}` : ''; };
+function skinPanel() {
+  const s = skinOf(), left = SKIN_PER_RUNS - (s.runs || 0);
+  const chips = kind => [`<button class="chip mini" data-act="kSkinPick" data-v="${kind}:" aria-pressed="${!s[kind]}">なし</button>`,
+    ...SKINS.filter(x => x.kind === kind && s.own.includes(x.id)).map(x => `<button class="chip mini" data-act="kSkinPick" data-v="${kind}:${x.id}" aria-pressed="${s[kind] === x.id}">${x.ico} ${H.esc(x.name)}</button>`)].join('');
+  return `<div class="k-skin-row"><span class="label">帽子</span><div class="chips">${chips('hat')}</div></div><div class="k-skin-row"><span class="label">体</span><div class="chips">${chips('body')}</div></div><div class="k-skin-row"><span class="label">色</span><div class="chips">${chips('color')}</div></div>
+    <p class="hint">${s.own.length >= SKINS.length ? 'すべての衣装を集めました' : `戦果ボーナスで受け取った記録${SKIN_PER_RUNS}戦ごとに、1つ手に入ります（次まで あと${left}戦・${s.own.length}/${SKINS.length}）`}</p>`;
+}
 // アイテム（使うとなくなる）：[id, 絵, 名前, 使うと, フレーバーテキスト]
 // 手に入れ方（ITEM_DROP）：夜の王を討伐したとき・常夜の小壺を叩いたときに、それぞれの確率で。買うことはできない。持てるのは種類ごとに99個まで
 // scar（消えぬ爪痕）：使うと、次の夜の王との戦い（戦い中に使えばその戦い）で削った体力が、逃げられても残る。倒すか潜るまで残り、普通の戦いで逃げられても戻らない
@@ -144,7 +190,7 @@ function ownedRelics(k) {
   HIRE.forEach(([id]) => { const nm = H.CHAR[id]?.name || id;
     if (k.ups[`h10:${id}`]) list.push({ id: `h10:${id}`, name: `${nm}の心得`, desc: `${nm}の稼ぎが2倍`, flavor: CHAR_FLAVOR[id]?.[0], char: id });
     if (k.ups[`h25:${id}`]) list.push({ id: `h25:${id}`, name: `${nm}の極意`, desc: `${nm}の稼ぎがさらに2倍`, flavor: CHAR_FLAVOR[id]?.[1], char: id });
-    if (k.ups[`ess:${id}`]) list.push({ id: `ess:${id}`, name: `${nm}の真髄`, desc: `雇った${nm}1人につき、毎秒マーク+${ESS_P * 100}%（今 +${fmtX((ESS_P * (k.hires[id] || 0)) * 100)}%）`, flavor: ESS_FLAVOR[id], char: id }); });
+    if (k.ups[`ess:${id}`]) list.push({ id: `ess:${id}`, name: `${nm}の真髄`, desc: `雇った${nm}1人につき、毎秒マーク+${ESS_P * 100}%（今 +${fmtX((ESS_P * (k.hires[id] || 0)) * 100)}%）。そのかわり、夜の王も少し硬くなる`, flavor: ESS_FLAVOR[id], char: id }); });
   return list;
 }
 // 夜の王：討伐する順番と体力
@@ -637,7 +683,7 @@ function paintRank() { const k = st(), b = $('k-rank-body'); if (b && !b.hidden)
 
 // ミニゲームを開いたとき：離れていた間（アプリを閉じていた間・ほかの画面にいた間。最大8時間）の稼ぎを入れて、動かし始める
 export function startKotsubo() {
-  syncSeason();
+  syncSeason(); S().skinOpen = false;  // 衣装の欄は、開くたびに閉じた状態から
   // 留守の時間は「前に見た一番先の時刻」から数える（時計を進めて稼いだあと戻し、また進めて稼ぐのを防ぐ。戻した分は、時計が追いつくまで入らない）
   const k = st(), now = Date.now(), away = Math.min(8 * 3600e3, now - Math.max(k.lastAt || now, k.seenAt || 0));
   k.seenAt = Math.max(k.seenAt || 0, now);
@@ -659,7 +705,7 @@ export function startKotsubo() {
 // 小壺の絵（icons/kotsubo/jar.svg）は、腕を動かすために画面の中へそのまま入れる。読み込むまでは画像として出す
 let JAR = null;
 const jarArt = () => JAR || '<img src="icons/kotsubo/jar.svg" alt="小壺" draggable="false">';
-fetch('icons/kotsubo/jar.svg').then(r => r.ok ? r.text() : Promise.reject()).then(t => { JAR = t.replace(/<!--[\s\S]*?-->/g, ''); const a = $('k-art'); if (a) a.innerHTML = JAR; }).catch(() => {});
+fetch('icons/kotsubo/jar.svg').then(r => r.ok ? r.text() : Promise.reject()).then(t => { JAR = t.replace(/<!--[\s\S]*?-->/g, ''); const a = $('k-art'); if (a) a.innerHTML = JAR + skinLayer(); }).catch(() => {});
 export function viewKotsubo() {
   syncSeason();
   const k = st(), esc = H.esc, n = S().buyN || 1;
@@ -694,16 +740,22 @@ export function viewKotsubo() {
   // 夜の王の欄の下：王が弱っているか・爪痕の傷（左）と、アイテムの絵と数（右）を1段に詰める（12/1。アイテムの説明は、挑むときの画面で見られる）
   const items = itemsOf(k), itemMini = ITEMS.filter(([id]) => id !== 'scar' || seesScar(k)).map(([id, icon, name]) => { const n = items[id] || 0;
     return `<div class="k-mini ${n ? '' : 'none'}" title="${esc(name)}" aria-label="${esc(name)} ${n}個"><span class="k-ico">${icon}</span><i id="k-item-${id}">${n}<small>/${ITEM_MAX}</small></i></div>`; }).join('');
+  // 今日の残りタスク（12/5 おたより「実績」の代わりに管理人が決めた）：戦果ボーナスでマークになる、ビルドへのリアクションと戦績の記録の、今日の残り。押すと内訳が開く
+  const rb = H.prefs().reactBonus, reactDone = rb?.day === jstDay() ? Math.min(REACT_PER_DAY, rb.today || 0) : 0, reactLeft = REACT_PER_DAY - reactDone;
+  const runDone = Math.min(MARK_PER_DAY, MARK_PER_DAY - spoils.markLeft + spoils.runs.length), runLeft = MARK_PER_DAY - runDone, todoLeft = reactLeft + runLeft, skinOpen = !!S().skinOpen;
+  const todoRow = (ico, name, left, done, max, unit) => `<div class="k-todo-row ${left ? '' : 'done'}"><span class="k-ico">${left ? ico : '✅'}</span><span class="k-main"><b>${name}</b><small>${done}/${max}${unit}</small></span><span class="k-todo-left">${left ? `あと${left}${unit}` : '達成'}</span></div>`;
+  const todoHtml = `<div class="k-todo" id="k-todo" hidden>${todoRow('📜', '戦績を記録する', runLeft, runDone, MARK_PER_DAY, '戦')}${todoRow('👍', 'みんなのビルドにリアクション', reactLeft, reactDone, REACT_PER_DAY, '件')}</div>`;
   const weakHtml = fight || !nextBoss ? '' : weakOf(k) < 1 ? `<p class="hint k-weak">長く戦い続けて、王は弱っている（体力 -${Math.round((1 - weakOf(k)) * 100)}%）</p>` : d > WEAK_MAX_DEPTH ? '<p class="hint k-weak">この深さの王は、時がたっても弱らない</p>' : '';
   return `<div class="stack-lg kotsubo">
-    <div class="k-backrow"><button class="ghost back-btn" data-act="kotsuboBack">‹ もどる</button><span class="k-lock-note" role="status">画面ロック中です！</span></div>
+    <div class="k-backrow"><button class="ghost back-btn" data-act="kotsuboBack">‹ もどる</button><button class="ghost k-sq" data-act="kTodo" aria-expanded="false" aria-controls="k-todo">タスク${todoLeft ? `<b class="k-sq-n">${todoLeft}</b>` : ' ✅'}</button><button class="ghost k-sq" data-act="kSkin" aria-expanded="${skinOpen}" aria-controls="k-skin-panel">衣装</button><span class="k-lock-note" role="status">画面ロック中です！</span></div>
+    ${todoHtml}<div class="k-skin-panel" id="k-skin-panel" ${skinOpen ? '' : 'hidden'}>${skinPanel()}</div>
     <section class="card-sec k-top">
       <div class="k-mark"><span id="k-mark" class="${k.fullDigits ? 'full' : ''}">${markText(k)}</span><small>マーク</small><button class="k-info" data-act="kUnits" aria-label="数の単位の読み方" title="数の単位">!</button></div>
       <div class="hint k-rate" id="k-rate">${rateText(k)}</div>
       <div class="k-taps" id="k-taps">${tapsText(k)}</div>
       <button class="link-btn k-digits" data-act="kDigits" aria-pressed="${!!k.fullDigits}">${digitsLabel(k)}</button>
       <div class="k-stage" id="k-stage">
-        <button class="k-tap" id="k-tap" aria-label="小壺を叩く"><span class="k-art" id="k-art">${jarArt()}</span></button>
+        <button class="k-tap" id="k-tap" aria-label="小壺を叩く"><span class="k-art ${skinColorClass()}" id="k-art">${jarArt()}${skinLayer()}</span></button>
         <span class="k-say" id="k-say"></span><span class="k-rush" id="k-rush" hidden>常夜ラッシュ中！×7</span><div class="k-fx" id="k-fx" aria-hidden="true"></div>
       </div>
       <button class="primary small-primary k-rush-go" id="k-rush-go" data-act="kRushGo" ${rushHeld && !countdown ? '' : 'hidden'}>🔥 常夜ラッシュを始める</button>
@@ -848,6 +900,12 @@ export function kotsuboAct(a, v) {
     }).catch(() => H.toast('通信できる所で、もう一度お試しください'));
     paintRank(); return false;
   }
+  // タスク・衣装：押したときだけ、もどるの段の下に開く（片方を開くと、もう片方は閉じる）
+  if (a === 'kTodo' || a === 'kSkin') { const id = a === 'kTodo' ? 'k-todo' : 'k-skin-panel', other = a === 'kTodo' ? 'k-skin-panel' : 'k-todo', el = $(id), on = !!el?.hidden;
+    el?.toggleAttribute('hidden', !on); $(other)?.setAttribute('hidden', ''); ui.skinOpen = a === 'kSkin' && on;
+    document.querySelectorAll('[data-act="kTodo"]').forEach(b => b.setAttribute('aria-expanded', String(a === 'kTodo' && on)));
+    document.querySelectorAll('[data-act="kSkin"]').forEach(b => b.setAttribute('aria-expanded', String(a === 'kSkin' && on))); return false; }
+  if (a === 'kSkinPick') { const [kind, id] = String(v).split(':'), s = skinOf(); if (!['hat', 'body', 'color'].includes(kind) || (id && !s.own.includes(id))) return false; s[kind] = id || ''; H.save(); return true; }
   if (a === 'kItemInfo') { ui.itemOpen = ui.itemOpen === v ? null : v; showFlavor('kItemInfo', ui.itemOpen); return false; }
   if (a === 'kOwned') {
     // 売り場と所持遺物は両方とも画面に入れておき、出し入れだけする（作り直すとカクつくため）
@@ -937,14 +995,14 @@ export function kotsuboAct(a, v) {
   if (a === 'kClaim') { const s = warSpoils(k); if (!s.gain) return false; gain(k, s.gain);
     // 使った記録の最後までを受け取り済みにする（全部使えたときは今まで）。余った記録は、次の日に受け取れる
     if (s.use.length) { k.claimAt = s.use.length < s.runs.length ? madeAt(s.use[s.use.length - 1]) : Date.now(); k.claimDay = { day: jstDay(), n: MARK_PER_DAY - s.markLeft + s.use.length }; }
-    if (H.prefs().reactBonus) H.prefs().reactBonus.pending = 0; const e = giveEss(k, s.use.length); H.toast(`戦果ボーナス ${fmtM(s.gain)} マーク！${essToast(e)}`); H.save(); return true; }
+    if (H.prefs().reactBonus) H.prefs().reactBonus.pending = 0; const e = giveEss(k, s.use.length), sk = giveSkin(s.use.length); H.toast(`戦果ボーナス ${fmtM(s.gain)} マーク！${essToast(e)}${skinToast(sk)}`); H.save(); return true; }
   // 爪痕で受け取る：古い記録から（爪痕の数×SCAR_PER_RUNS）戦ぶんを使い、使った最後の記録の時刻までを受け取り済みにする
   if (a === 'kClaimScar') {
     const s = warSpoils(k); if (!s.scars || !seesScar(k)) return false;
     const used = s.runs.slice().reverse().slice(0, s.scars * SCAR_PER_RUNS);
     const got = giveItem(k, 'scar', s.scars); k.claimAt = madeAt(used[used.length - 1]);
-    k.scarDay = { day: jstDay(), n: scarTodayOf(k) + s.scars }; const e = giveEss(k, used.length);
-    H.toast(`戦果ボーナス：🩸消えぬ爪痕を${got}つ手に入れた${essToast(e)}`); H.save(); return true;
+    k.scarDay = { day: jstDay(), n: scarTodayOf(k) + s.scars }; const e = giveEss(k, used.length), sk = giveSkin(used.length);
+    H.toast(`戦果ボーナス：🩸消えぬ爪痕を${got}つ手に入れた${essToast(e)}${skinToast(sk)}`); H.save(); return true;
   }
   if (a === 'kReset') {
     if (!ui.confirmReset) { ui.confirmReset = true; return true; }

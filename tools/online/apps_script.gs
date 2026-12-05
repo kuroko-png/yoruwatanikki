@@ -420,11 +420,12 @@ function doGet(e) {
   const from = ymd(prm.from), to = ymd(prm.to);
   // 夜の種類と深度で絞る（ランキング用）：mode＝deep（深き）／normal（浅き）／空（両方）。depth＝1〜5（深き夜のうち、その深度だけ。両方のときは浅き夜＋その深度の深き夜）
   const fMode = prm.mode === 'deep' || prm.mode === 'normal' ? prm.mode : '', fDepth = /^[1-5]$/.test(String(prm.depth || '')) ? Number(prm.depth) : 0;
-  const cacheKey = statsKey_(from, to, fMode, fDepth);
+  const fParty = prm.party === 'solo' || prm.party === 'multi' ? prm.party : '';  // 人数で絞る（12/5）：solo＝ソロだけ／multi＝デュオ・トリオだけ／空＝全人数
+  const cacheKey = statsKey_(from, to, fMode, fDepth, fParty);
   const cache = CacheService.getScriptCache();
   const hit = cache.get(cacheKey);
   if (hit) return ContentService.createTextOutput(hit).setMimeType(ContentService.MimeType.JSON);
-  const text = JSON.stringify(statsOut_(statsBase_(), from, to, fMode, fDepth));
+  const text = JSON.stringify(statsOut_(statsBase_(), from, to, fMode, fDepth, fParty));
   cache.put(cacheKey, text, 180);  // 3分ごとに数え直す（前もって数えた分があれば、上の hit で返している）
   return ContentService.createTextOutput(text).setMimeType(ContentService.MimeType.JSON);
 }
@@ -442,9 +443,9 @@ function statsBase_() {
   return latest;
 }
 // statsOut_：期間（from・to）と夜の種類・深度で絞って数える
-function statsOut_(latest, from, to, fMode, fDepth) {
+function statsOut_(latest, from, to, fMode, fDepth, fParty) {
   const add = (map, key, win) => { const x = map[key] || (map[key] = { n: 0, w: 0 }); x.n++; if (win) x.w++; };
-  const out = { ok: true, updatedAt: Date.now(), range: { from: from, to: to }, filter: { mode: fMode, depth: fDepth }, players: 0, total: { n: 0, w: 0 }, lord: {}, char: {}, lordChar: {}, style: {}, weapon: {}, depth: {}, party: {},
+  const out = { ok: true, updatedAt: Date.now(), range: { from: from, to: to }, filter: { mode: fMode, depth: fDepth, party: fParty || '' }, players: 0, total: { n: 0, w: 0 }, lord: {}, char: {}, lordChar: {}, style: {}, weapon: {}, depth: {}, party: {},
     byDate: {}, charDepth: {}, charWeapon: {}, charStyle: {},
     // 分析用（勝敗つき）：型・武器・深度・人数ごと、敗北した場所、夜の王／夜渡りごとの深度・人数・武器、日ごとの推移
     styleW: {}, weaponW: {}, depthW: {}, partyW: {}, loss: {}, lordLoss: {}, lordDepth: {}, charDepthW: {}, charWeaponW: {}, styleWeaponW: {}, charParty: {}, lordParty: {}, trend: {}, lordCharM: {}, matchW: {}, mateW: {}, lossBy: { d1: {}, d2: {} }, foeCharD: { d1: {}, d2: {} }, foeStyleD: { d1: {}, d2: {} }, foeChar: {}, foeStyle: {} };  // foeChar・foeStyle＝倒された夜の強敵ごとの、負けた夜渡り・型
@@ -465,6 +466,7 @@ function statsOut_(latest, from, to, fMode, fDepth) {
     if ((from && day < from) || (to && day > to)) return;  // 期間の外
     if (fMode && v[6] !== fMode) return;  // 夜の種類の外
     if (fDepth && fMode !== 'normal' && v[6] === 'deep' && Number(v[7]) !== fDepth) return;  // 深度の外（浅き夜は深度で絞らない）
+    if (fParty === 'solo' ? v[8] !== 'solo' : fParty === 'multi' ? (!v[8] || v[8] === 'solo') : false) return;  // 人数の外（人数を記録していない戦績は、全人数のときだけ数える）
     const win = v[10] === 'win', lord = v[4] + (v[5] === true || v[5] === 'TRUE' ? ':ever' : '');
     players[v[1]] = 1;
     add(out, 'total', win);
@@ -519,9 +521,15 @@ function precomputeStats() {
     const text = JSON.stringify(statsOut_(latest, f, t, m, d));
     if (text.length < 95000) put[statsKey_(f, t, m, d)] = text;  // 1つ100KBまでしか置けない
   }));
+  // 人数（ソロ／マルチ）で絞ったものは、深度で絞らない3つ（絞りなし・深き・浅き）だけ前もって数える（深度まで絞ったものは開いたときに数える）
+  periods.forEach(([f, t]) => [['', 0], ['deep', 0], ['normal', 0]].forEach(([m, d]) => ['solo', 'multi'].forEach(p => {
+    if (Date.now() - now > 240e3) return;
+    const text = JSON.stringify(statsOut_(latest, f, t, m, d, p));
+    if (text.length < 95000) put[statsKey_(f, t, m, d, p)] = text;
+  })));
   CacheService.getScriptCache().putAll(put, 1200);
 }
-const statsKey_ = (from, to, fMode, fDepth) => 'stats' + (from || to ? ':' + from + ':' + to : '') + (fMode || fDepth ? '|' + fMode + ':' + fDepth : '');
+const statsKey_ = (from, to, fMode, fDepth, fParty) => 'stats' + (from || to ? ':' + from + ':' + to : '') + (fMode || fDepth ? '|' + fMode + ':' + fDepth : '') + (fParty ? '#' + fParty : '');
 // 時間の引き金をつける（エディタで1回だけ実行する。もう付いていれば何もしない）
 function setupStatsTrigger() {
   if (ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'precomputeStats')) return;
