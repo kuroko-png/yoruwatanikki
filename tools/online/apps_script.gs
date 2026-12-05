@@ -243,8 +243,9 @@ function doPost(e) {
       const hit = sh.getRange('A:A').createTextFinder(clientId).matchEntireCell(true).findNext();
       if (body.type === 'kotsubo2_leave') {
         [KSHEET, SEASON_SHEET].forEach(n => { const s2 = sheet_(n, KOTSUBO_COLS), h2 = s2.getRange('A:A').createTextFinder(clientId).matchEntireCell(true).findNext(); if (h2) s2.deleteRow(h2.getRow()); });
-        // 壺渡りを最初からにしたとき（keepRenda）は、連打王の行は残す（叩いた回数はゲームの進み具合と関係ないため）。「ランキングから抜ける」ときは消す
-        if (!body.keepRenda) { const rs = sheet_(RENDA_SHEET, RENDA_COLS), rh = rs.getRange('A:A').createTextFinder(clientId).matchEntireCell(true).findNext(); if (rh) rs.deleteRow(rh.getRow()); }
+        // 壺渡りを最初からにしたとき（keepRenda）は、連打王の行は残す（叩いた回数はゲームの進み具合と関係ないため）。「ランキングから抜ける」ときは、rid の欄だけ空にして一覧から外す
+        // （12/4 ユーザーが決めた：前は行ごと消していたので、参加し直すと「期間の始まりから今まで」の分をまとめて認めてしまっていた。回数と時刻を残し、前に送ったときからの分だけ認める）
+        if (!body.keepRenda) { const rs = sheet_(RENDA_SHEET, RENDA_COLS), rh = rs.getRange('A:A').createTextFinder(clientId).matchEntireCell(true).findNext(); if (rh) rs.getRange(rh.getRow(), 2).setValue(''); }
         CacheService.getScriptCache().removeAll(['kotsubo_rank2', 'kotsubo_rank_' + SEASON_ID, 'renda_rank_' + RENDA_ID, 'boards_' + SEASON_ID]); return json_({ ok: true });
       }
       if (kbanned_()[rid]) { if (hit) sh.deleteRow(hit.getRow()); return json_({ ok: false, error: 'banned' }); }
@@ -419,15 +420,29 @@ function doGet(e) {
   const from = ymd(prm.from), to = ymd(prm.to);
   // 夜の種類と深度で絞る（ランキング用）：mode＝deep（深き）／normal（浅き）／空（両方）。depth＝1〜5（深き夜のうち、その深度だけ。両方のときは浅き夜＋その深度の深き夜）
   const fMode = prm.mode === 'deep' || prm.mode === 'normal' ? prm.mode : '', fDepth = /^[1-5]$/.test(String(prm.depth || '')) ? Number(prm.depth) : 0;
-  const cacheKey = 'stats' + (from || to ? ':' + from + ':' + to : '') + (fMode || fDepth ? '|' + fMode + ':' + fDepth : '');
+  const cacheKey = statsKey_(from, to, fMode, fDepth);
   const cache = CacheService.getScriptCache();
   const hit = cache.get(cacheKey);
   if (hit) return ContentService.createTextOutput(hit).setMimeType(ContentService.MimeType.JSON);
+  const text = JSON.stringify(statsOut_(statsBase_(), from, to, fMode, fDepth));
+  cache.put(cacheKey, text, 180);  // 3分ごとに数え直す（前もって数えた分があれば、上の hit で返している）
+  return ContentService.createTextOutput(text).setMimeType(ContentService.MimeType.JSON);
+}
+
+// みんなの統計の数え方（12/5 doGet から分けた）。statsBase_：表を1回読んで、端末ID＋戦績IDごとに一番新しい行だけにする
+function statsBase_() {
   const sh = sheet_('runs', RUN_COLS);
   const values = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, RUN_COLS.length).getValues() : [];
   // 同じ戦績が何度も送られてくるので、端末ID＋戦績IDごとに一番新しいものだけ数える
   const latest = {};
   values.forEach(v => { const k = v[1] + '/' + v[2]; if (!latest[k] || v[13] >= latest[k][13]) latest[k] = v; });
+  // 日付（D列）は、ここで1回だけ「yyyy-MM-dd」の文字にしておく（Utilities.formatDate は遅く、数えるたびに呼ぶと前もって数える仕事が6分を超えたため。12/5）
+  const fmt = {};
+  Object.keys(latest).forEach(k => { const v = latest[k]; if (v[3] instanceof Date) { const t = v[3].getTime(); v[3] = fmt[t] || (fmt[t] = Utilities.formatDate(v[3], 'Asia/Tokyo', 'yyyy-MM-dd')); } });
+  return latest;
+}
+// statsOut_：期間（from・to）と夜の種類・深度で絞って数える
+function statsOut_(latest, from, to, fMode, fDepth) {
   const add = (map, key, win) => { const x = map[key] || (map[key] = { n: 0, w: 0 }); x.n++; if (win) x.w++; };
   const out = { ok: true, updatedAt: Date.now(), range: { from: from, to: to }, filter: { mode: fMode, depth: fDepth }, players: 0, total: { n: 0, w: 0 }, lord: {}, char: {}, lordChar: {}, style: {}, weapon: {}, depth: {}, party: {},
     byDate: {}, charDepth: {}, charWeapon: {}, charStyle: {},
@@ -487,9 +502,31 @@ function doGet(e) {
     if (day >= trendSince) add(out.trend, day, win);
   });
   out.players = Object.keys(players).length;
-  const text = JSON.stringify(out);
-  cache.put(cacheKey, text, 180);  // 3分ごとに数え直す
-  return ContentService.createTextOutput(text).setMimeType(ContentService.MimeType.JSON);
+  return out;
+}
+
+// 前もって数えておく（12/5 ユーザーが決めた：期間を変えるたびに全部を数え直すと10秒かかるため）
+// 10分ごとの時間の引き金で動く。表は1回だけ読み、よく使う絞り込み（全期間・30日・7日・今日 × 絞りなし・深き・浅き・深度1〜5）をまとめて数えて、20分置いておく
+// 「指定」の期間は前もって数えない（開いたときに数える）。無料の Google アカウントの裏の仕事は1日90分までなので、1回で全部を数える
+function precomputeStats() {
+  const latest = statsBase_(), now = Date.now(), day = n => Utilities.formatDate(new Date(now - n * 864e5), 'Asia/Tokyo', 'yyyy-MM-dd'), today = day(0);
+  const periods = [['', ''], [day(29), today], [day(6), today], [today, today]];
+  const filters = [['', 0], ['deep', 0], ['normal', 0]];
+  for (let d = 1; d <= 5; d++) filters.push(['deep', d], ['', d]);
+  const put = {};
+  periods.forEach(([f, t]) => filters.forEach(([m, d]) => {
+    if (Date.now() - now > 240e3) return;  // 念のため4分で切り上げる（裏の仕事は1回6分まで）
+    const text = JSON.stringify(statsOut_(latest, f, t, m, d));
+    if (text.length < 95000) put[statsKey_(f, t, m, d)] = text;  // 1つ100KBまでしか置けない
+  }));
+  CacheService.getScriptCache().putAll(put, 1200);
+}
+const statsKey_ = (from, to, fMode, fDepth) => 'stats' + (from || to ? ':' + from + ':' + to : '') + (fMode || fDepth ? '|' + fMode + ':' + fDepth : '');
+// 時間の引き金をつける（エディタで1回だけ実行する。もう付いていれば何もしない）
+function setupStatsTrigger() {
+  if (ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'precomputeStats')) return;
+  ScriptApp.newTrigger('precomputeStats').timeBased().everyMinutes(10).create();
+  precomputeStats();
 }
 
 // 画面ごとの開かれた回数（v66＋）。1行＝1日（日付・中身は {画面: 回数} の JSON）。_visitors＝その日に開いた端末の数、_opens＝アプリを開いた回数
@@ -576,6 +613,7 @@ function renda_(clientId, rid, v, now, bans) {
   const sh = sheet_(RENDA_SHEET, RENDA_COLS);
   const hit = sh.getRange('A:A').createTextFinder(clientId).matchEntireCell(true).findNext();
   const prev = hit ? sh.getRange(hit.getRow(), 1, 1, RENDA_COLS.length).getValues()[0] : null;
+  if (prev && !prev[1]) sh.getRange(hit.getRow(), 2).setNumberFormat('@').setValue(rid);  // 抜けてから参加し直した人：rid を戻して一覧に出す（回数の確かめは、前に送ったときから）
   const prevTaps = prev ? Number(prev[2]) || 0 : 0, baseTaps = adj ? Math.max(prevTaps, adj.base) : prevTaps;
   let accepted = true, mine = prevTaps;
   if (isFinite(taps) && taps > prevTaps) {
