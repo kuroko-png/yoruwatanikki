@@ -2112,3 +2112,7 @@ html.k-locked nav.tabs { display: none; }
 .preset-card.pc2 .pub-head .pub-lords .ico { width: 20px; height: 20px; }
 .preset-card.pc2 .pub-name { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .preset-card.pc2 .pub-foot .rate { flex: 1; min-width: 0; font-size: 12px; }
+/* 履歴：ビルド名はふだん夜渡りのアイコンの右。入りきらないときだけ下の行へ（2行まで。12/6） */
+.run .who { flex-wrap: wrap; row-gap: 2px; }
+.run .who > .bn { flex: 0 1 auto; min-width: 0; font-weight: 700; font-size: 13px; line-height: 1.25; white-space: normal; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.run .who > .bn.dim { color: var(--dim); font-weight: 400; }
