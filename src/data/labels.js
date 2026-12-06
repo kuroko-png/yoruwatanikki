@@ -10,7 +10,7 @@ export const KINDS = [{ id: 'normal', name: '表', word: '景色' }, { id: 'deep
 
 // 型。上の3つは前の分け方（old）で、もう選べない（前に作ったプリセットの表示だけに使う）。
 // 今の分け方は、近接（ハルハル／片ハル／特定武器）、スペルの魔術（汎用／特化／混成）・祈祷（汎用／特化）、弓（毒／冷気／ナメレス／複合）。
-// group：近接 melee／魔術 sorc／祈祷 inc／弓 bow。needWeapon：メイン武器が必須。needSpec：何特化かの選択が必須（sorc＝魔術の系統、inc＝祈祷の系統）
+// group：近接 melee／魔術 sorc／祈祷 inc／弓 bow／サポート support（12/6 追加。下の選択はなく、これ1つ）。needWeapon：メイン武器が必須。needSpec：何特化かの選択が必須（sorc＝魔術の系統、inc＝祈祷の系統）
 export const STYLES = [{ id: 'melee', name: '近接', old: true }, { id: 'arts', name: '戦技', old: true }, { id: 'caster', name: 'スペル特化', old: true },
   { id: 'm_halhal', name: '近接・ハルハル', short: 'ハルハル', group: 'melee' },
   { id: 'm_kataharu', name: '近接・片ハル', short: '片ハル', group: 'melee' },
@@ -23,7 +23,8 @@ export const STYLES = [{ id: 'melee', name: '近接', old: true }, { id: 'arts',
   { id: 'b_poison', name: '弓・毒', short: '毒', group: 'bow' },
   { id: 'b_frost', name: '弓・冷気', short: '冷気', group: 'bow' },
   { id: 'b_nameless', name: '弓・ナメレス', short: 'ナメレス', group: 'bow' },
-  { id: 'b_mix', name: '弓・複合', short: '複合', group: 'bow' }];
+  { id: 'b_mix', name: '弓・複合', short: '複合', group: 'bow' },
+  { id: 'support', name: 'サポート', short: 'サポート', group: 'support' }];
 
 export const SPEC_SORC = ['輝剣', '石掘り', 'カーリアの剣', '不可視', '結晶人', '重力', '茨'];
 

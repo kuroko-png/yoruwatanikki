@@ -389,7 +389,7 @@ function recStyleBody(f) {
   const school = S.qStyleSchool ?? (st && (st.group === 'sorc' || st.group === 'inc') ? st.group : null);
   const sub = grp => `<div class="chips">${STYLES.filter(x => x.group === grp).map(x => chip('qstyle', x.id, x.short, f.style === x.id)).join('')}</div>`;
   return `<div class="quick-style"><span class="k">型</span><div class="qs-body">
-      <div class="chips">${[['melee', '近接'], ['spell', 'スペル'], ['bow', '弓']].map(([v, l]) => chip('qstyleGroup', v, l, sg === v)).join('')}</div>
+      <div class="chips">${[['melee', '近接'], ['spell', 'スペル'], ['bow', '弓'], ['support', 'サポート']].map(([v, l]) => chip('qstyleGroup', v, l, sg === v)).join('')}</div>
       ${sg === 'melee' || sg === 'bow' ? `<div class="subpanel">${sub(sg)}</div>` : ''}
       ${sg === 'spell' ? `<div class="subpanel"><div class="chips">${[['sorc', '魔術'], ['inc', '祈祷']].map(([v, l]) => chip('qstyleSchool', v, l, school === v)).join('')}</div>${school ? sub(school) : ''}
         ${st?.needSpec ? `<div class="label">何特化？（任意・複数選べます）</div><div class="chips">${(st.needSpec === 'sorc' ? SPEC_SORC : SPEC_INC).map(x => chip('qspec', x, x, (f.spec || []).includes(x))).join('')}</div>` : ''}</div>` : ''}
@@ -916,7 +916,7 @@ function rankCardG(g) {
   return rankCard({}, 'g', Gs.some(G => G.unsupported) ? 'この絞り込みは、スプレッドシート側の更新後に使えます。' : Gs.some(G => G.loading || !G.at) ? '読み込んでいます…' : '読み込めませんでした。通信できる所で、もう一度開いてください。');
 }
 // 型の大まかな分け方（前の分け方の型も、近い所に入れる）
-const STYLE_GRP = { melee: '近接', spell: 'スペル', bow: '弓' };
+const STYLE_GRP = { melee: '近接', spell: 'スペル', bow: '弓', support: 'サポート' };
 const styleGrp = id => { const st = STYLES.find(x => x.id === id); if (!st) return null; if (st.old) return st.id === 'caster' ? 'spell' : 'melee'; return styleTop(st); };
 const RANK_KINDS = [['char', '夜渡り'], ['mate', '味方'], ['lord', '夜の王'], ['weapon', '武器'], ['style', '型'], ['depth', '深度'], ['foe', '敗北した敵'], ['level', 'レベル']];
 function rankCard(g, K, msg) {
@@ -1959,7 +1959,7 @@ function editPreset() {
   const fav = favWeapons(p), wts = weaponTypesOf(p);
   const st = STYLES.find(x => x.id === p.style);
   const specList = st?.needSpec === 'sorc' ? SPEC_SORC : st?.needSpec === 'inc' ? SPEC_INC : null;
-  const styleOpts = `<option value="">未設定</option>` + [['melee', '近接'], ['sorc', '魔術'], ['inc', '祈祷'], ['bow', '弓']].map(([g, l]) => `<optgroup label="${l}">${STYLES.filter(x => x.group === g).map(x => `<option value="${x.id}" ${p.style === x.id ? 'selected' : ''}>${x.name}</option>`).join('')}</optgroup>`).join('');
+  const styleOpts = `<option value="">未設定</option>` + [['melee', '近接'], ['sorc', '魔術'], ['inc', '祈祷'], ['bow', '弓'], ['support', 'サポート']].map(([g, l]) => `<optgroup label="${l}">${STYLES.filter(x => x.group === g).map(x => `<option value="${x.id}" ${p.style === x.id ? 'selected' : ''}>${x.name}</option>`).join('')}</optgroup>`).join('');
   const ws = (p.wants || []).filter(n => BUFF_NAMES.has(n));
   if (!WPN && !wpnLoading) { wpnLoading = true; import('../data/dex_weapons.js').then(m => { WPN = m.ROWS; render(); }, () => { wpnLoading = false; }); }
   const conceptBody = `<label class="label" for="e-style">型</label>
@@ -2528,7 +2528,8 @@ document.addEventListener('click', e => {
     case 'mode': f.mode = v; f.depth = v === 'deep' ? (f.depth || prefs().lastDepth || null) : null; if (!S.editRun) { prefs().mode = v; prefs().depth = f.depth; } break;
     case 'depth': f.depth = +v; if (!S.editRun) { prefs().depth = f.depth; prefs().lastDepth = f.depth; } break;
     case 'party': f.party = v; if (!S.editRun) prefs().party = v; break;
-    case 'qstyleGroup': { const cur = STYLES.find(x => x.id === f.style); S.qStyleGroup = S.qStyleGroup === v || (S.qStyleGroup == null && cur && styleTop(cur) === v) ? '' : v; S.qStyleSchool = null; if (!cur || styleTop(cur) !== S.qStyleGroup) f.style = ''; if (!S.editRun && f.charId) (prefs().styleByChar ||= {})[f.charId] = f.style; break; }
+    case 'qstyleGroup': { const cur = STYLES.find(x => x.id === f.style); S.qStyleGroup = S.qStyleGroup === v || (S.qStyleGroup == null && cur && styleTop(cur) === v) ? '' : v; S.qStyleSchool = null; if (!cur || styleTop(cur) !== S.qStyleGroup) f.style = ''; if (S.qStyleGroup === 'support') f.style = 'support';  // サポートは下の選択がないので、押したらそのまま決まる
+      if (!S.editRun && f.charId) (prefs().styleByChar ||= {})[f.charId] = f.style; break; }
     case 'qstyleSchool': { const cur = STYLES.find(x => x.id === f.style); S.qStyleSchool = v; if (cur?.group !== v) f.style = ''; if (!S.editRun && f.charId) (prefs().styleByChar ||= {})[f.charId] = f.style; break; }
     case 'qspec': { const a = f.spec || []; f.spec = a.includes(v) ? a.filter(x => x !== v) : [...a, v]; break; }
     case 'qstyle': f.style = f.style === v ? '' : v; f.spec = []; if (!S.editRun && f.charId) (prefs().styleByChar ||= {})[f.charId] = f.style; break;  // 型（ビルドなしのとき）も、夜渡りごとに前回のものを覚えておく
