@@ -2131,3 +2131,5 @@ html.k-locked nav.tabs { display: none; }
 .pub-who { display: flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0; }
 .pub-who > :not(.pub-lords) { flex: none; }
 .pub-head .pub-lords { flex-wrap: wrap; min-width: 0; row-gap: 2px; flex: 0 1 auto; }
+/* ビルドステータス：同じ効果を何個積んでいるか（「× 6」。12/6） */
+.bs-n { font-style: normal; font-weight: 700; color: var(--accent); margin-left: 6px; white-space: nowrap; }

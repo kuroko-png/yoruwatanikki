@@ -50,7 +50,8 @@ export function buildSum(p, h) {
   const add = {}, mul = { HP: 1, FP: 1, スタミナ: 1 };  // 固定値で足す分・深層の割合（かけ算）
   const plus = (k, n) => { add[k] = (add[k] || 0) + n; };
   const attr = Object.fromEntries(ATTR.map(a => [a, 1])), other = new Map(), cond = [], skipped = [];
-  const putOther = (key, x) => other.set(key, (other.get(key) || 1) * x);
+  const otherN = new Map();  // 同じ効果を何個積んでいるか（12/6 管理人：「獣の祈祷を強化 × 6」のように出す）
+  const putOther = (key, x) => { other.set(key, (other.get(key) || 1) * x); otherN.set(key, (otherN.get(key) || 0) + 1); };
   const once = new Set();  // 重ね掛けできない効果（同じ効果は1回だけ）
   const bc = BASE_CUT[p.charId], cut = Object.fromEntries(ATTR.map((a, i) => [a, 1 - (bc ? bc[i] : 0) / 100])), cutUnk = new Set();  // 基礎カット率から始める（12/6 管理人）  // cut＝受けるダメージの倍率（1＝カットなし）
   const br = BASE_RES[p.charId] || RES.map(() => 0), res = Object.fromEntries(RES.map((k, i) => [k, br[i]])), res0 = { ...res };
@@ -122,7 +123,9 @@ export function buildSum(p, h) {
   const crit = other.get('致命の一撃') || 1; other.delete('致命の一撃');
   const poise0 = BASE_POISE[p.charId] || 40, poise = Math.round(poise0 * (1 + poisePct / 100));
   const critCell = `<span class="${crit > 1.0001 ? 'up' : ''}">致命<b>${fx2(crit)}</b></span>`, poiseCell = `<span class="${poise > poise0 ? 'up' : ''}">強靭<b>${poise}</b></span>`;
-  const li = ([k, x]) => `<li><span>${esc(k)}</span><b>${esc(x)}</b></li>`;
+  const li = ([k, x, n]) => `<li><span>${esc(k)}${n > 1 ? `<i class="bs-n">× ${n}</i>` : ''}</span><b>${esc(x)}</b></li>`;
+  // 条件つきも、同じ効果を重ねていれば1行にまとめて個数を出す
+  const condN = []; cond.forEach(([k, x]) => { const hit = condN.find(c => c[0] === k && c[1] === x); if (hit) hit[2]++; else condN.push([k, x, 1]); });
   const notes = [specials ? '夜の王の遺物など、効果の決まった遺物の効果は入っていません' : '', unk.size ? `${[...unk].join('・')}は、Lv${LV}の値が wiki にないので入っていません` : '',
     unkStat.size ? `能力値の入れ替えで変わる${[...unkStat].join('・')}の量は wiki にないので、能力値の欄には入れていません（最大HP・FPには入っています）` : '',
     cutUnk.size ? `${[...cutUnk].join('・')}は、カット率の値が wiki にないので入っていません` : '',
@@ -131,10 +134,10 @@ export function buildSum(p, h) {
     <div class="bs-tiles">${tile('HP', hp)}${tile('FP', fp)}${tile('スタミナ', stam)}</div>
     <div class="bs-row stats1">${statRow}</div>
     <div class="bs-row attr6">${attrRow}${critCell}</div>
-    ${other.size ? `<ul class="bs-list">${[...other].map(([k, x]) => li([k, fx(x)])).join('')}</ul>` : ''}
+    ${other.size ? `<ul class="bs-list">${[...other].map(([k, x]) => li([k, fx(x), otherN.get(k)])).join('')}</ul>` : ''}
     <div class="bs-row attr6">${cutRow}${poiseCell}</div>
     <div class="bs-row res7">${resRow}</div>
-    ${cond.length ? `<div class="bs-h">条件つき</div><ul class="bs-list">${cond.map(li).join('')}</ul>` : ''}
+    ${condN.length ? `<div class="bs-h">条件つき</div><ul class="bs-list">${condN.map(li).join('')}</ul>` : ''}
     ${notes.map(n => `<p class="hint bs-note">${esc(n)}</p>`).join('')}</div>`;
   return { short: `HP ${num(hp)}・FP ${num(fp)}`, html };
 }
