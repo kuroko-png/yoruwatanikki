@@ -2124,3 +2124,6 @@ html.k-locked nav.tabs { display: none; }
 .card-sec .sec-head h2:has(.unset-news) { white-space: normal; min-width: 0; word-break: keep-all; }
 .news-flag.unset-news { word-break: normal; }
 .card-sec .sec-head:has(.unset-news) > :last-child { flex: none; white-space: nowrap; }
+/* ビルドの一覧：夜の王の適性は全部の絵を出す（多いときは折り返す。12/6） */
+.pub-head > span { min-width: 0; flex-wrap: wrap; }
+.pub-head .pub-lords { flex-wrap: wrap; min-width: 0; row-gap: 2px; flex: 1 1 88px; }
