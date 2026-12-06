@@ -247,7 +247,7 @@ function on(a, el) {
   if (a === 'dot') S.dot = !S.dot;
   if (a === 'hp') { const n = Math.round(+v); if (n > 0) S.enemyHp = Math.min(9999999, n); }
   if (a === 'info') INFO.open = !INFO.open;
-  if (a === 'go') { document.getElementById('calc-detail')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });  // 「動きを減らす」の人はすっと飛ぶ return; }
+  if (a === 'go') { document.getElementById('calc-detail')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); return; }  // 「動きを減らす」の人はすっと飛ぶ
   if (a === 'pk-open') PK.open = true;
   if (a === 'pk-close') PK.open = false;
   if (a === 'pk-tab') { PK.tab = v; PK.exp = ''; }
