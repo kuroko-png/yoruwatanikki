@@ -349,7 +349,7 @@ const nightFoes = (lordId, day) => NIGHT_BOSSES[lordId]?.[day] || [...new Set(Ob
 // 1日目・2日目に倒された相手：その日の夜の強敵＋「前哨戦」（夜の強敵の前に出る敵に倒されたとき）
 const PRE_FOE = '前哨戦', foeChoices = (lordId, day) => [...nightFoes(lordId, day), PRE_FOE];
 const needFoe = f => f.result === 'loss' && (f.lossAt === 'd1' || f.lossAt === 'd2');  // 1日目・2日目の敗北は、相手を必ず選ぶ
-// 型のいちばん上の分け方（近接 melee／スペル spell／弓 bow）
+// 型のいちばん上の分け方（近接 melee／スペル spell／遠距離 bow／サポート support）
 const styleTop = st => st.group === 'sorc' || st.group === 'inc' ? 'spell' : st.group;
 function saveRecord() {
   const f = S.form;
@@ -382,14 +382,14 @@ const matesOf = f => f.party === 'solo' ? [] : [f.mate0, f.mate1].slice(0, f.par
 const mateRow = (f, chip) => MATCH.filter(m => f.party === 'trio' || m.id !== 'mixed').map(m => chip('match', m.id, m.name, f.match === m.id, 'chip small')).join('')
   + Array.from({ length: f.party === 'trio' ? 2 : 1 }, (_, i) => `<select class="lv-sel mate-sel ${CHAR[f['mate' + i]] ? 'on' : ''}" data-field="mate${i}" aria-label="味方${f.party === 'trio' ? i + 1 : ''}の夜渡り（任意）"><option value="">味方${f.party === 'trio' ? i + 1 : ''} 任意</option>${CHARS.map(c => `<option value="${c.id}" ${f['mate' + i] === c.id ? 'selected' : ''}>${c.name}</option>`).join('')}</select>`).join('');
 // 記録の「条件」カードの1行（左に項目名、右にボタン）。need＝まだ選んでいない（項目名を目立たせる）
-// 記録：ビルドなしのときの「型」。プリセットの型と同じ選び方（近接／スペル／弓 → 押すとその中の型。スペルは魔術／祈祷 → 型 → 特化なら何特化か）。メイン武器は選ばない（得意武器で数える）
+// 記録：ビルドなしのときの「型」。プリセットの型と同じ選び方（近接／スペル／遠距離／サポート → 押すとその中の型。スペルは魔術／祈祷 → 型 → 特化なら何特化か）。メイン武器は選ばない（得意武器で数える）
 function recStyleBody(f) {
   const chip = (act, v, label, on) => `<button class="chip small" data-act="${act}" data-v="${v}" ${pressed(on)}>${label}</button>`;
   const st = STYLES.find(x => x.id === f.style && !x.old), sg = S.qStyleGroup ?? (st ? styleTop(st) : null);
   const school = S.qStyleSchool ?? (st && (st.group === 'sorc' || st.group === 'inc') ? st.group : null);
   const sub = grp => `<div class="chips">${STYLES.filter(x => x.group === grp).map(x => chip('qstyle', x.id, x.short, f.style === x.id)).join('')}</div>`;
   return `<div class="quick-style"><span class="k">型</span><div class="qs-body">
-      <div class="chips">${[['melee', '近接'], ['spell', 'スペル'], ['bow', '弓'], ['support', 'サポート']].map(([v, l]) => chip('qstyleGroup', v, l, sg === v)).join('')}</div>
+      <div class="chips">${[['melee', '近接'], ['spell', 'スペル'], ['bow', '遠距離'], ['support', 'サポート']].map(([v, l]) => chip('qstyleGroup', v, l, sg === v)).join('')}</div>
       ${sg === 'melee' || sg === 'bow' ? `<div class="subpanel">${sub(sg)}</div>` : ''}
       ${sg === 'spell' ? `<div class="subpanel"><div class="chips">${[['sorc', '魔術'], ['inc', '祈祷']].map(([v, l]) => chip('qstyleSchool', v, l, school === v)).join('')}</div>${school ? sub(school) : ''}
         ${st?.needSpec ? `<div class="label">何特化？（任意・複数選べます）</div><div class="chips">${(st.needSpec === 'sorc' ? SPEC_SORC : SPEC_INC).map(x => chip('qspec', x, x, (f.spec || []).includes(x))).join('')}</div>` : ''}</div>` : ''}
@@ -916,7 +916,7 @@ function rankCardG(g) {
   return rankCard({}, 'g', Gs.some(G => G.unsupported) ? 'この絞り込みは、スプレッドシート側の更新後に使えます。' : Gs.some(G => G.loading || !G.at) ? '読み込んでいます…' : '読み込めませんでした。通信できる所で、もう一度開いてください。');
 }
 // 型の大まかな分け方（前の分け方の型も、近い所に入れる）
-const STYLE_GRP = { melee: '近接', spell: 'スペル', bow: '弓', support: 'サポート' };
+const STYLE_GRP = { melee: '近接', spell: 'スペル', bow: '遠距離', support: 'サポート' };
 const styleGrp = id => { const st = STYLES.find(x => x.id === id); if (!st) return null; if (st.old) return st.id === 'caster' ? 'spell' : 'melee'; return styleTop(st); };
 const RANK_KINDS = [['char', '夜渡り'], ['mate', '味方'], ['lord', '夜の王'], ['weapon', '武器'], ['style', '型'], ['depth', '深度'], ['foe', '敗北した敵'], ['level', 'レベル']];
 function rankCard(g, K, msg) {
@@ -933,7 +933,7 @@ function rankCard(g, K, msg) {
   if (kind === 'lord') items = Object.entries(sumBy(g.lord, k => k.split(':')[0])).filter(([id]) => LORD[id]).map(([id, x]) => ({ id, icon: ico('lord', id), name: LORD[id].name, x }));  // 通常と常夜はまとめて数え、押すと内訳が開く
   // 武器：得意武器が複数の夜渡り（無頼漢）は「大斧・大槌・特大武器」でひとまとめに数える
   if (kind === 'weapon') { items = Object.entries(g.weaponW || {}).filter(([k]) => k.split('・').every(w => WEAPON_TYPES.includes(w))).map(([k, x]) => ({ name: k, x })); note = 'ビルドか型を選んで記録した試合が対象です'; }
-  // 型：まず近接・スペル・弓の3つ（大まか）で並べ、押すとその中の型、型を押すとメイン武器と、その型の公開ビルドが開く
+  // 型：まず近接・スペル・遠距離・サポート（大まか）で並べ、押すとその中の型、型を押すとメイン武器と、その型の公開ビルドが開く
   if (kind === 'style') { items = Object.entries(sumBy(g.styleW, styleGrp)).map(([id, x]) => ({ id, name: STYLE_GRP[id], x })); note = 'ビルドか型を選んで記録した試合が対象です'; }
   if (kind === 'depth') items = Object.entries(g.depthW || {}).filter(([k]) => DEPTH[k]).map(([k, x]) => ({ name: DEPTH[k], x }));
   // 敗北した敵：「1日目」「2日目」（その日に倒された夜の強敵）と「最終戦」（夜の王ごと）を切り替える（おたより 11/30・12/1 3つに分けた）
@@ -1959,7 +1959,7 @@ function editPreset() {
   const fav = favWeapons(p), wts = weaponTypesOf(p);
   const st = STYLES.find(x => x.id === p.style);
   const specList = st?.needSpec === 'sorc' ? SPEC_SORC : st?.needSpec === 'inc' ? SPEC_INC : null;
-  const styleOpts = `<option value="">未設定</option>` + [['melee', '近接'], ['sorc', '魔術'], ['inc', '祈祷'], ['bow', '弓'], ['support', 'サポート']].map(([g, l]) => `<optgroup label="${l}">${STYLES.filter(x => x.group === g).map(x => `<option value="${x.id}" ${p.style === x.id ? 'selected' : ''}>${x.name}</option>`).join('')}</optgroup>`).join('');
+  const styleOpts = `<option value="">未設定</option>` + [['melee', '近接'], ['sorc', '魔術'], ['inc', '祈祷'], ['bow', '遠距離'], ['support', 'サポート']].map(([g, l]) => `<optgroup label="${l}">${STYLES.filter(x => x.group === g).map(x => `<option value="${x.id}" ${p.style === x.id ? 'selected' : ''}>${x.name}</option>`).join('')}</optgroup>`).join('');
   const ws = (p.wants || []).filter(n => BUFF_NAMES.has(n));
   if (!WPN && !wpnLoading) { wpnLoading = true; import('../data/dex_weapons.js').then(m => { WPN = m.ROWS; render(); }, () => { wpnLoading = false; }); }
   const conceptBody = `<label class="label" for="e-style">型</label>
@@ -1975,7 +1975,7 @@ function editPreset() {
       <div class="label">欲しい付帯（${WANT_MAX}個まで）</div>
       ${ws.length ? `<div class="chips want-chips">${ws.map(n => `<button class="chip small" data-act="wantDel" data-v="${esc(n)}" aria-label="${esc(n)}を外す">${esc(n)} ×</button>`).join('')}</div>` : ''}
       <button class="ghost small" data-act="wantOpen">付帯効果を選ぶ${ws.length ? `（${ws.length}/${WANT_MAX}）` : ''}</button>`;
-  // 畳んだときのまとめ（12/6 管理人）：近接・魔術・祈祷・弓の大分類は出さない。魔術・祈祷は特化（何特化か）だけ
+  // 畳んだときのまとめ（12/6 管理人）：近接・魔術・祈祷・遠距離の大分類は出さない。魔術・祈祷は特化（何特化か）だけ
   const conceptName = [st && !st.old ? (st.group === 'sorc' || st.group === 'inc' ? (p.spec || []).join('/') : st.short) : '', p.weaponName ? '' : wts.join('・'), p.weaponName || ''].filter(Boolean).join('・');  // 狙いの武器があれば武器種は出さない
   const val = (txt, set) => ({ html: `<span class="txt">${esc(txt)}</span>`, set });
   // 遺物の枠：埋まっている数と色を、畳んだ行の右側に出す
