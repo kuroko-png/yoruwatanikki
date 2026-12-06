@@ -685,6 +685,12 @@ function countView(name) {
   if (v.day !== d) { if (v.day && v.c && Object.keys(v.c).length) v.old = { day: v.day, c: v.c, first: !!v.first }; v.day = d; v.c = { _opens: 0 }; v.first = v.sentDay !== d; }
   v.c[name] = (v.c[name] || 0) + 1; if (opened) v.c._opens = (v.c._opens || 0) + 1; viewsSave(v);
 }
+// 画面の切り替えではない「開いた回数」（アップデート情報など）。今いる画面の数え方（viewLast）には触らない（12/6）
+function countEvent(name) {
+  const v = viewsLoad(), d = today();
+  if (v.day !== d) { if (v.day && v.c && Object.keys(v.c).length) v.old = { day: v.day, c: v.c, first: !!v.first }; v.day = d; v.c = { _opens: 0 }; v.first = v.sentDay !== d; }
+  v.c[name] = (v.c[name] || 0) + 1; viewsSave(v);
+}
 function sendViews() {
   if (DEV_HOST || !navigator.onLine) return;
   const v = viewsLoad(), jobs = [];
@@ -2990,7 +2996,7 @@ document.addEventListener('click', e => {
       return;
     }
     case 'unsetGo': S.sheet = null; S.edit = null; S.tab = 'builds'; S.buildView = 'presets'; S.buildChar = null; scrollTop(); break;  // 記録の「登録が完了してないビルド」から自分のビルドへ（12/6）
-    case 'newsOpen': S.sheet = { type: 'news' }; if (CHANGELOG[0]) prefs().seenNews = CHANGELOG[0].v; break;
+    case 'newsOpen': countEvent('news'); S.sheet = { type: 'news' }; if (CHANGELOG[0]) prefs().seenNews = CHANGELOG[0].v; break;
     case 'shareApp': {
       // アプリのURL（開いているページのアドレスから # などを除いたもの）をコピーする
       const url = location.origin + location.pathname;
