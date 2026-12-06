@@ -305,7 +305,7 @@ function viewRecord() {
       <div class="rec-btns ${missing.length ? 'not-yet' : ''}"><button class="result-btn win" data-act="recWin">勝利</button><button class="result-btn loss" data-act="recLoss">敗北</button></div></div>`;
   return `<div class="stack-lg">
     ${S.editRun ? `<div class="edit-banner"><b>戦績を編集中</b><span>直したら「更新する」を押してください</span></div>` : ''}
-    ${card(`日付${newsUnseen() ? `<button class="news-flag" data-act="newsOpen">${verLabel(CHANGELOG[0])}に更新しました ›</button>` : ''}`, dateStrip(f), `<span class="date-now">${dateLabel(recDate(f))}${recDate(f) !== today() ? '<button class="link-btn" data-act="pickDate" data-v="today">今日に戻す</button>' : ''}</span>`)}
+    ${card(`日付${newsUnseen() ? `<button class="news-flag" data-act="newsOpen">${verLabel(CHANGELOG[0])}に更新しました ›</button>` : ''}${activePresets().some(presetUnset) ? '<button class="news-flag unset-news" data-act="unsetGo">登録が完了してないビルドがあります！</button>' : ''}`, dateStrip(f), `<span class="date-now">${dateLabel(recDate(f))}${recDate(f) !== today() ? '<button class="link-btn" data-act="pickDate" data-v="today">今日に戻す</button>' : ''}</span>`)}
     <section class="card-sec pick-card">
       ${pickBtns() ? `<div class="pick-grid-wrap ${f.everdark === true ? 'ever' : ''}" id="pick-lord">
           <div class="pick-head"><div class="wheel-label">夜の王</div>${pickModeSwitch()}</div>
@@ -1617,6 +1617,8 @@ function charGrid(act, cur, count) {
     return `<button class="char-sq" data-act="${act}" data-v="${c.id}" ${pressed(cur === c.id)} aria-label="${c.name}で絞り込む">${ico('char', c.id)}<span>${c.name}</span>${n ? `<i>${n}</i>` : ''}</button>`; }).join('')}</div>
     ${cur ? `<p class="hint char-grid-note">${CHAR[cur].name}だけを表示中<button class="link-btn" data-act="${act}" data-v="${cur}">すべて表示</button></p>` : ''}`;
 }
+// 設定が終わっていないプリセット（12/6 管理人：型が未選択のもの。取り込んだビルドは数えない）
+const presetUnset = p => !p.imported && !p.style;
 const shownPresets = () => activePresets().filter(p => !S.buildChar || p.charId === S.buildChar);
 function viewBuilds() {
   if (S.edit) return S.edit.slot ? editSlot() : editPreset();
@@ -1639,7 +1641,7 @@ function viewBuilds() {
     ${charGrid('buildChar', S.buildChar || '', id => activePresets().filter(p => p.charId === id).length)}
     ${S.buildChar && !shownPresets().length ? `<div class="empty-state">${CHAR[S.buildChar].name}のプリセットはまだありません。</div>` : ''}
     ${(() => { const mine = shownPresets().filter(p => !p.imported), got = shownPresets().filter(p => p.imported), row = p => { const x = rate(liveRuns().filter(r => r.presetId === p.id)); return `<button class="card preset-card pc2" data-act="editPreset" data-v="${p.id}">
-      <span class="title pub-title pub-head"><span>${p.charId ? ico('char', p.charId) : ''}${(ls => ls.length ? `<span class="pub-fit">適性：</span><span class="pub-lords">${ls.slice(0, 5).map(id => ico('lord', id)).join('')}${ls.length > 5 ? '…' : ''}</span>` : '')(lordsOf(p))}${p.neta ? '<span class="badge neta">ネタ</span>' : ''}${p.public ? '<span class="badge pub">公開中</span>' : ''}</span></span>
+      <span class="title pub-title pub-head"><span>${p.charId ? ico('char', p.charId) : ''}${(ls => ls.length ? `<span class="pub-fit">適性：</span><span class="pub-lords">${ls.slice(0, 5).map(id => ico('lord', id)).join('')}${ls.length > 5 ? '…' : ''}</span>` : '')(lordsOf(p))}${p.neta ? '<span class="badge neta">ネタ</span>' : ''}${p.public ? '<span class="badge pub">公開中</span>' : ''}</span>${presetUnset(p) ? '<span class="unset-flag">設定が終わっていません</span>' : ''}</span>
       <span class="pub-name">${esc(presetName(p))}</span>
       <span class="pub-foot">${x.n ? `<span class="rate">勝率 ${pct(x.p)}（${x.w}/${x.n}）</span>` : '<span class="rate none">未使用</span>'}${p.createdAt ? `<small class="pub-date">${p.imported ? '取り込み' : '作成'} ${fmtWhen(p.createdAt)}</small>` : ''}</span></button>`; };  // 12/6 管理人：みんなのビルドと同じ形（1行目 夜渡りの絵と適性、2行目 名前、下に勝率と作成日）
       return (got.length ? `<div class="sub-head">マイプリセット<span>${mine.length}</span></div>` : '') + mine.map(row).join('')
@@ -2986,6 +2988,7 @@ document.addEventListener('click', e => {
           toast(err?.message === 'limit' ? '今日はもうコメントできません（1日20件まで）' : '送れませんでした。通信できる所でもう一度お試しください'); });
       return;
     }
+    case 'unsetGo': S.sheet = null; S.edit = null; S.tab = 'builds'; S.buildView = 'presets'; S.buildChar = null; scrollTop(); break;  // 記録の「登録が完了してないビルド」から自分のビルドへ（12/6）
     case 'newsOpen': S.sheet = { type: 'news' }; if (CHANGELOG[0]) prefs().seenNews = CHANGELOG[0].v; break;
     case 'shareApp': {
       // アプリのURL（開いているページのアドレスから # などを除いたもの）をコピーする

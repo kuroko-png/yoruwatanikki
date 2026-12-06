@@ -2116,3 +2116,11 @@ html.k-locked nav.tabs { display: none; }
 .run .who { flex-wrap: wrap; row-gap: 2px; }
 .run .who > .bn { flex: 0 1 auto; min-width: 0; font-weight: 700; font-size: 13px; line-height: 1.25; white-space: normal; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 .run .who > .bn.dim { color: var(--dim); font-weight: 400; }
+/* 設定が終わっていないプリセット（型が未選択）：自分のビルドの右上の札と、記録の「日付」の右のお知らせ（12/6） */
+.preset-card.pc2 .pub-head { display: flex; align-items: center; gap: 6px; }
+.preset-card.pc2 .pub-head > span:first-child { min-width: 0; }
+.unset-flag { margin-left: auto; flex: none; font-size: 11px; font-weight: 700; line-height: 1.2; color: var(--loss); border: 1px solid currentColor; border-radius: 6px; padding: 2px 6px; }
+.news-flag.unset-news { color: var(--loss); white-space: normal; text-align: left; min-width: 0; }
+.card-sec .sec-head h2:has(.unset-news) { white-space: normal; min-width: 0; word-break: keep-all; }
+.news-flag.unset-news { word-break: normal; }
+.card-sec .sec-head:has(.unset-news) > :last-child { flex: none; white-space: nowrap; }
