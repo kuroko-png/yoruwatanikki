@@ -2125,5 +2125,9 @@ html.k-locked nav.tabs { display: none; }
 .news-flag.unset-news { word-break: normal; }
 .card-sec .sec-head:has(.unset-news) > :last-child { flex: none; white-space: nowrap; }
 /* ビルドの一覧：夜の王の適性は全部の絵を出す（多いときは折り返す。12/6） */
-.pub-head > span { min-width: 0; flex-wrap: wrap; }
-.pub-head .pub-lords { flex-wrap: wrap; min-width: 0; row-gap: 2px; flex: 1 1 88px; }
+/* 1つ目のまとまり（夜渡りの絵・適性・夜の王の絵）が入りきらないときは、ネタ・公開中の札を下の段へ。それでも入らないときだけ、夜の王の絵を折り返す */
+.pub-head > span { min-width: 0; flex-wrap: wrap; row-gap: 4px; }
+.pub-head > span > .badge { flex: none; }
+.pub-who { display: flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0; }
+.pub-who > :not(.pub-lords) { flex: none; }
+.pub-head .pub-lords { flex-wrap: wrap; min-width: 0; row-gap: 2px; flex: 0 1 auto; }
