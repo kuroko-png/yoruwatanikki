@@ -56,10 +56,15 @@ export function buildSum(p, h) {
   const bc = BASE_CUT[p.charId], cut = Object.fromEntries(ATTR.map((a, i) => [a, 1 - (bc ? bc[i] : 0) / 100])), cutUnk = new Set();  // 基礎カット率から始める（12/6 管理人）  // cut＝受けるダメージの倍率（1＝カットなし）
   const br = BASE_RES[p.charId] || RES.map(() => 0), res = Object.fromEntries(RES.map((k, i) => [k, br[i]])), res0 = { ...res };
   let poisePct = 0;
-  let specials = 0;
+  const specials = new Set();  // 効果の決まった遺物の、計算に入れられなかった効果
   for (const r of [...p.normal, ...p.deep].filter(Boolean)) {
-    if (r.special) { specials++; continue; }
-    for (const id of [...(r.effects || []), ...(r.demerits || [])]) {
+    // 効果の決まった遺物（夜の王の遺物など）：ふつうの遺物と同じ名前の効果は同じものとして入れる（12/8 おたより：マリスの遺物の最大HP上昇）
+    let ids = [...(r.effects || []), ...(r.demerits || [])];
+    if (r.special) {
+      const sp = h.SPECIAL?.[r.special];
+      ids = (sp?.effects || []).map(n => { const id = h.NAME_N?.[n]; if (!id) specials.add(n); return id; });
+    }
+    for (const id of ids) {
       const e = id && h.ALL_EFF[id]; if (!e) continue;
       const deep = id[0] === 'p', dem = id[0] === 'm', name = e.name, who = h.FAM[e.fid]?.charName;
       if (who && who !== h.charName) { skipped.push(name); continue; }
@@ -126,7 +131,7 @@ export function buildSum(p, h) {
   const li = ([k, x, n]) => `<li><span>${esc(k)}${n > 1 ? `<i class="bs-n">× ${n}</i>` : ''}</span><b>${esc(x)}</b></li>`;
   // 条件つきも、同じ効果を重ねていれば1行にまとめて個数を出す
   const condN = []; cond.forEach(([k, x]) => { const hit = condN.find(c => c[0] === k && c[1] === x); if (hit) hit[2]++; else condN.push([k, x, 1]); });
-  const notes = [specials ? '夜の王の遺物など、効果の決まった遺物の効果は入っていません' : '', unk.size ? `${[...unk].join('・')}は、Lv${LV}の値が wiki にないので入っていません` : '',
+  const notes = [specials.size ? `効果の決まった遺物の${[...specials].join('・')}は入っていません` : '', unk.size ? `${[...unk].join('・')}は、Lv${LV}の値が wiki にないので入っていません` : '',
     unkStat.size ? `能力値の入れ替えで変わる${[...unkStat].join('・')}の量は wiki にないので、能力値の欄には入れていません（最大HP・FPには入っています）` : '',
     cutUnk.size ? `${[...cutUnk].join('・')}は、カット率の値が wiki にないので入っていません` : '',
     skipped.length ? `ほかの夜渡りだけの効果（${[...new Set(skipped)].join('・')}）は入れていません` : ''].filter(Boolean);

@@ -2133,3 +2133,14 @@ html.k-locked nav.tabs { display: none; }
 .pub-head .pub-lords { flex-wrap: wrap; min-width: 0; row-gap: 2px; flex: 0 1 auto; }
 /* ビルドステータス：同じ効果を何個積んでいるか（「× 6」。12/6） */
 .bs-n { font-style: normal; font-weight: 700; color: var(--accent); margin-left: 6px; white-space: nowrap; }
+
+/* ■ 記録：ビルドを選ぶ列は折り返す（多いと右に見切れて選べなかった。おたより 12/8） */
+.chips.build-chips .chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ■ 記録：倒した数・聖杯瓶・ルーン（12/9 おたより。任意） */
+.more-row .chips { gap: 8px; }
+.more-in { display: flex; flex-direction: column; gap: 4px; flex: 1 1 0; min-width: 0; font-size: 13px; color: var(--dim); }
+.more-in input { width: 100%; min-width: 0; height: 44px; padding: 0 10px; font-size: 16px; font-variant-numeric: tabular-nums; color: var(--fg); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius); }
+/* ■ 記録：一緒に遊んだ人の呼び名（12/9 おたより。この端末の中だけ） */
+.friend-add { display: flex; gap: 8px; flex: 1 1 100%; min-width: 0; }
+.friend-in { flex: 1; min-width: 0; height: 40px; padding: 0 10px; font-size: 16px; color: var(--fg); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius); }

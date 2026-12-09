@@ -25,7 +25,10 @@ export const STYLES = [{ id: 'melee', name: '近接', old: true }, { id: 'arts',
   { id: 'b_nameless', name: '遠距離・ナメレス', short: 'ナメレス', group: 'bow' },
   { id: 'b_mix', name: '遠距離・複合', short: '複合', group: 'bow' },
   { id: 'support', name: 'サポート', short: 'サポート', group: 'support' },
-  { id: 'b_item', name: '遠距離・アイテム', short: 'アイテム', group: 'bow' }];
+  { id: 'b_item', name: '遠距離・アイテム', short: 'アイテム', group: 'bow' },
+  // 12/8 おたより：近接でハルハル・片ハル・特定武器のどれでもないもの／近接＋遠距離・近接＋スペルなどの複合（下の選択はなく、これ1つ）
+  { id: 'm_gen', name: '近接・汎用', short: '汎用', group: 'melee' },
+  { id: 'hybrid', name: '複合', short: '複合', group: 'hybrid' }];
 
 export const SPEC_SORC = ['輝剣', '石掘り', 'カーリアの剣', '不可視', '結晶人', '重力', '茨'];
 
@@ -45,7 +48,7 @@ export const DEPTHS = [1, 2, 3, 4, 5];
 
 // 夜の王を選んだあとに付けられる印（あれば）
 // 「地図欠損」と「ボス不明」はどちらか一方だけ。「地変」はどちらとも一緒に選べる
-export const RUN_FLAGS = [{ id: 'mapLoss', name: '地図欠損' }, { id: 'bossUnknown', name: 'ボス不明' }, { id: 'shift', name: '地変' }];
+export const RUN_FLAGS = [{ id: 'mapLoss', name: '地図欠損' }, { id: 'bossUnknown', name: 'ボス不明' }, { id: 'shift', name: '地変' }, { id: 'event', name: 'イベント' }];  // event＝襲撃イベント・発生イベント（12/9 おたより。種類は boss_clues.js の CLUE_EVENTS）
 
 // 地変の種類（地変を選んだときだけ選べる）
 export const SHIFTS = [{ id: 'crater', name: '火口' }, { id: 'mountaintop', name: '山嶺' }, { id: 'rotwood', name: '腐れ森' }, { id: 'noklateo', name: 'ノクラテオ' }, { id: 'greathollow', name: '大空洞' }];  // 大空洞はDLC（追加は末尾に）
