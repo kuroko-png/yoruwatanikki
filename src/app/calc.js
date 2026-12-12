@@ -18,6 +18,11 @@ let S = (() => { try { const s = { ...DEF, ...JSON.parse(localStorage.getItem(LS
 const save = () => { try { localStorage.setItem(LS, JSON.stringify(S)); } catch { /* 残せない環境でも動く */ } };
 
 const IDX = Object.fromEntries(D.stats.map((k, i) => [k, i]));
+// ハルモニアの遺物（安寧者の遺志・安寧の遺志）の効果：近接は 6%（ふつうの「近接攻撃力上昇」の 5% とは別。神攻略wiki の解説「6%上昇」、
+// 2つで約12%・戦技約32% とも合う。12/12 管理人の訓練所の実測〔クレイモア・獅子斬り 814〕でも 5% より 6% のほうが近い）
+if (!D.effects.some(e => e.id === 'hm1')) D.effects.push(
+  { id: 'hm1', fid: 'hm1', name: '近接攻撃力上昇（ハルモニアの遺物）', tier: '', kind: '通常', what: '近接攻撃力', v: 6, stack: 'できる', cond: '常時', kill: false },
+  { id: 'hm2', fid: 'hm2', name: '戦技攻撃力上昇（ハルモニアの遺物）', tier: '', kind: '通常', what: '戦技攻撃力', v: 15, stack: 'できる', cond: '常時', kill: false });
 const EFF = Object.fromEntries(D.effects.map(e => [e.id, e]));
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const f1 = n => (Math.round(n * 10) / 10).toLocaleString('ja-JP', { maximumFractionDigits: 1 });
@@ -190,6 +195,10 @@ function calcW() {
     parts.push({ ei: 0, d: wd }); steps.push([`＋ ${atk.wave.name}`, `${atk.wave.a}＋${atk.wave.b}×（筋力・技量の伸び）・管理人の実測に合わせた式`, f1(wd)]);
   }
   const mulOf = ei => rows.filter(r => !r.why && (!r.el || r.el.includes(ei))).reduce((a, r) => a * r.x, 1);
+  // 表示攻撃力には、物理・魔力・炎・雷・聖・属性の攻撃力上昇も入れて出す（12/12 てちの指摘。ゲームの表示と同じ。ダメージの計算はこれまでどおり1回だけかける）
+  const elMul = ei => rows.filter(r => !r.why && r.el && r.el.includes(ei)).reduce((a, r) => a * r.x, 1);
+  const disp = Math.floor(A.els.reduce((a, p) => a + p.v * elMul(p.ei), 0));
+  if (disp !== A.total && steps[0]) { steps[0][2] = `表示 ${disp}`; steps[0][1] += `・物理攻撃力上昇などを含む（なしなら ${A.total}）`; }
   for (const p of parts) { base += p.d; total += p.d * mulOf(p.ei); }
   // 結果を分けて出す（12/12 てちの希望）：真空斬りは「直当て（刃＋真空）」「遠距離（真空だけ）」。「戦技」のときは派生・段ごと（R1派生・R2派生・追加入力・1段目…）
   const waveOf = m => m.wave ? m.wave.a + m.wave.b * (gv(0, st.v[IDX['筋力']] || 1) + gv(0, st.v[IDX['技量']] || 1)) : 0;
@@ -201,7 +210,7 @@ function calcW() {
   if (st.unk.size) warn.push(st.unk.has('all') ? 'この Lv の遺物の値は wiki にない（遺物なしで計算）' : `${[...st.unk].join('・')}の変わる量は wiki にない`);
   if (atk.kind !== '戦技' && WPN.mv.byName[w[0]] == null) warn.push(`${w[0]}のモーション値は wiki の表にないので、同じ武器種の${WPN.mv.rep[mvGroup(w)] || '代表'}の値で計算`);
   if (A.els.length > 1) warn.push('属性が2つある武器は、属性ごとに敵の防御で減り方が変わります（ここでは引く前の値）');
-  return { st, sp: { cls: [w[1]] }, steps, warn, total, base, rows, w, A, atk, vars };
+  return { st, sp: { cls: [w[1]] }, steps, warn, total, base, rows, w, A, atk, vars, disp };
 }
 
 function calc() {
@@ -231,7 +240,7 @@ const seg = (act, items, cur) => `<div class="seg" role="tablist">${items.map(([
 function defVariant(m, sp) { const vs = VAR(m); return vs ? (sp.cls || []).find(x => vs.includes(x)) || vs[0] : ''; }
 // 「よく使う」（12/12 てちの決め）：技の種類ごとに決まったものをいつも出す。段階（+0〜+4）があるものは、足したあと行の中で選ぶ
 // ハルモニアの遺物（安寧者の遺志・安寧の遺志）＝近接攻撃力上昇＋戦技攻撃力上昇。片ハル＝1つ、ハルハル＝2つ
-const HARM = ['n18', 'n19'];
+const HARM = ['hm1', 'hm2'];  // ハルモニアの遺物の効果（上の hm1・hm2）
 const QP = { name: null, side: null };  // よく使う：段階を選ぶ小さな欄（name＝効果の名前、side＝front 表／deep 裏）
 function qpHtml() {
   if (!QP.name) return '';
@@ -331,7 +340,7 @@ function wSection(c) {
   return `${TA ? '' : artSel}<div class="grid2">${field('武器種', `<select data-ca="wtype">${opt(types.map(t => [t, t]), w[1])}</select>`)}${field('武器', `<select data-ca="wname">${opt(names.map(x => [x[0], x[0]]), w[0])}</select>`)}</div>
     ${w[1] === YOTO ? '' : `<div class="grid2">${field('レアリティ', `<select data-ca="wrar">${opt(rarList(w).map(([i, n]) => [i, n]), Math.min(S.wrar, rarList(w).length - 1))}</select>`)}<div class="fld"><span>持ち方</span><button type="button" class="tg" data-ca="two" aria-pressed="${S.two}">両手持ち</button></div></div>`}
     ${TA ? artSel : ''}${S.kind === '戦技' || S.view === 'table' ? '' : `<div class="fld wide"><span>攻撃</span><select data-ca="atk">${opt(L.map(m => [m.key, atkName(m)]), atk?.key)}</select></div>`}
-    <p class="meta">表示攻撃力 ${A.total}${A.els.length > 1 ? `（${A.els.map(e => `${ELN[e.ei]} ${Math.floor(e.v)}`).join('・')}）` : ''}${grade ? '・補正 ' + grade : ''}${atk ? '・MV ' + atk.mv : ''}</p>`;
+    <p class="meta">表示攻撃力 ${c.disp ?? A.total}${A.els.length > 1 ? `（${A.els.map(e => `${ELN[e.ei]} ${Math.floor(e.v)}`).join('・')}）` : ''}${grade ? '・補正 ' + grade : ''}${atk ? '・MV ' + atk.mv : ''}</p>`;
 }
 
 // ---- 相対表（12/12）：列＝夜渡り10人、行＝「条件」で選んだもの（祈祷・魔術はその系統の全部、武器・戦技は選んだ攻撃・派生）。交わる所にダメージ ----
@@ -390,7 +399,7 @@ export function calcInner() {
   const cntBox = (i, txt) => `<div class="cnt"><button type="button" data-ca="dec" data-i="${i}" aria-label="減らす">－</button><b>${txt}</b><button type="button" data-ca="inc" data-i="${i}" aria-label="増やす">＋</button></div>`;
   const tag = m => m.src === '付帯' ? '<em class="tag">付帯</em>' : sameName(m).some(deepOf) && sameName(m).some(x => !deepOf(x)) ? `<em class="tag">${deepOf(m) ? '裏' : '表'}</em>` : m.kind === '深層' ? '<em class="tag">裏</em>' : '';  // 表＝通常の遺物・裏＝深層の遺物
   const effRows = c.rows.map(r => {
-    const vs = VAR(r.m), name = { '夜の侵入者を倒す度、攻撃力上昇': '夜侵入（倒した数）', '封牢の囚を倒す度、攻撃力上昇': '封牢（倒した数）' }[r.m.name] || r.m.name.replace(/^○○の?/, vs ? '' : '○○の');  // 長い名前は短く（元の名前は title）
+    const vs = VAR(r.m), name = { '夜の侵入者を倒す度、攻撃力上昇': '夜侵入（倒した数）', '封牢の囚を倒す度、攻撃力上昇': '封牢（倒した数）', '近接攻撃力上昇（ハルモニアの遺物）': '近接攻撃力上昇（ハル）', '戦技攻撃力上昇（ハルモニアの遺物）': '戦技攻撃力上昇（ハル）' }[r.m.name] || r.m.name.replace(/^○○の?/, vs ? '' : '○○の');  // 長い名前は短く（元の名前は title）
     return `<div class="eff ${r.why ? 'ng' : ''}"><div class="eff-line">
       ${vs ? `<select class="eff-var" data-ca="var" data-i="${r.i}" aria-label="対象">${opt(vs.map(v => [v, v]), r.e.variant)}</select>` : ''}<b class="eff-n" title="${esc(r.m.name + r.m.tier)}">${esc(name)}${tag(r.m)}</b><span class="eff-c">${tierSel(r.m, r.i)}
       ${cntBox(r.i, r.m.kill ? r.e.n + '体' : '×' + r.e.n)}<span class="eff-v">${r.why ? '—' : fx(r.x)}</span><button type="button" class="x" data-ca="del" data-i="${r.i}" aria-label="外す">✕</button></span></div>
