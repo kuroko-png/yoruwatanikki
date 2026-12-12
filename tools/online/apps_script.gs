@@ -235,7 +235,8 @@ function doPost(e) {
         return me ? all.filter(v => Number(v[1]) > Number(me[1])).length + 1 : 0; };
       return json_({ ok: true, season: ss.id, rid: rid,
         mark: { top: kotsuboTop_('kotsubo_' + tag, 'kotsubo_rank_' + ss.id), rank: rankIn('kotsubo_' + tag, KOTSUBO_COLS) },
-        renda: { top: rendaTop_(bans, ss.id), rank: rankIn('renda_' + tag, RENDA_COLS) } });
+        renda: { top: rendaTop_(bans, ss.id), rank: rankIn('renda_' + tag, RENDA_COLS) },
+        boards: ss.start >= LORDS_FROM_ ? boards_(ss.id, bans, ss) : undefined });  // シーズン2から：壺の主・マーク王・連打王・周回王の一覧（12/12。アプリはシーズン中と同じ形で出し、壺の主の1位に王冠を付ける）
     }
     if (body.type === 'kotsubo2' || body.type === 'kotsubo2_leave') {
       const season = body.season === SEASON_ID, sheetName = season ? SEASON_SHEET : KSHEET;
@@ -583,14 +584,14 @@ function inbox_(prm) {
 }
 
 // 壺の主の一覧（シーズン id の期間ごとの表から。1分ごとに数え直す）：{ master, mark, renda, loop } それぞれ [{ rid, loops, nb, v }]（多い順・0は出さない）
-function boards_(id, bans) {
+function boards_(id, bans, ss) {  // ss＝終わったシーズン（season_result）。その期間の日数で数える（今のシーズンが変わっても、結果が変わらないように）
   const cache = CacheService.getScriptCache(), key = 'boards_' + id, hit = cache.get(key);
   if (hit) return JSON.parse(hit);
   const tag = id.replace(/-/g, ''), ks = sheet_('kotsubo_' + tag, KOTSUBO_COLS), rs = sheet_('renda_' + tag, RENDA_COLS), ppl = {};
   // 列：B=rid, C=total, I=loops, J=pts, K=nb, L=kills, M=loop0, N=fix。周回王の点は、倒した数と★からここで数え直す（前の数え方の点の行も、新しい数え方で出す）
-  const days = seasonDays_();
+  const days = ss && ss.end <= Date.now() ? Math.min(7, Math.max(1, Math.ceil((ss.end - ss.start) / 864e5))) : seasonDays_();
   (ks.getLastRow() > 1 ? ks.getRange(2, 2, ks.getLastRow() - 1, 13).getValues() : []).forEach(v => { if (!v[0] || bans[v[0]]) return;
-    const a = adjRow_(v), l0 = String(v[11] ?? '') === '' ? (LOOP0_ZERO ? 0 : a.loops) : Number(v[11]) || 0;
+    const a = adjRow_(v), l0 = String(v[11] ?? '') === '' ? (id === '2026-11-30' ? 0 : a.loops) : Number(v[11]) || 0;
     ppl[v[0]] = { rid: a.rid, mark: a.total, loops: a.loops, pts: loopPts_(killsOf_(v), a.loops, l0, days), lb: loopBonus_(a.loops) - loopBonus_(Math.min(Math.max(0, l0), a.loops)), nb: String(v[9]) === '1', taps: 0 }; });
   (rs.getLastRow() > 1 ? rs.getRange(2, 2, rs.getLastRow() - 1, 2).getValues() : []).forEach(v => { const p = ppl[v[0]]; if (p) p.taps = Number(v[1]) || 0; });
   const list = Object.keys(ppl).map(r => ppl[r]);

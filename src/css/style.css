@@ -2144,3 +2144,24 @@ html.k-locked nav.tabs { display: none; }
 /* ■ 記録：一緒に遊んだ人の呼び名（12/9 おたより。この端末の中だけ） */
 .friend-add { display: flex; gap: 8px; flex: 1 1 100%; min-width: 0; }
 .friend-in { flex: 1; min-width: 0; height: 40px; padding: 0 10px; font-size: 16px; color: var(--fg); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius); }
+
+/* 王冠（終わったシーズンの1位。壺渡りのボタンの右にずっと出す 12/12） */
+.k-crown { display: inline-flex; align-items: flex-end; gap: 1px; margin-left: 2px; flex: none; }
+.k-crown[hidden] { display: none; }
+.k-crown svg { width: 22px; height: 19px; filter: drop-shadow(0 0 4px rgba(255, 210, 110, .45)); }
+.k-crown small { font-size: 11px; font-weight: 700; color: var(--accent, #f0c060); line-height: 1; }
+.appbar:has(.lock-btn:not([hidden])) .k-crown { display: none; }
+.k-boards.k-boards-2 { grid-template-columns: repeat(2, 1fr); }  /* シーズン1の結果：マーク／連打の2つ（12/12） */
+@media (max-width: 360px) { .k-crown svg { width: 20px; height: 17px; } }  /* 狭い画面：少し小さく（右のボタンと重ならないように） */
+.k-crown.many svg { width: 26px; height: 22px; }  /* 王冠が2つ以上：中の数字が読めるように少し大きく */
+@media (max-width: 360px) { .k-crown { margin-left: 0; } .k-crown.many svg { width: 20px; height: 17px; } }  /* 狭い画面：2つ以上でも右のボタンと重ならない大きさ */
+/* ■ヘッダー：王冠の位置を iPhone（Safari）でもずれないように（12/12）。壺のボタンと同じ高さの箱の真ん中に置く */
+.title-row .k-crown { display: inline-grid; place-items: center; align-self: center; height: 24px; margin-left: 0; line-height: 0; }
+.title-row .k-crown[hidden] { display: none; }
+.title-row .k-crown svg { display: block; }
+/* ■ヘッダー：王冠は壺の絵の右上に少し重ねる（横幅を使わない。右のボタンの文字が長いタブで重なったため 12/12） */
+.title-row .k-crown { position: relative; z-index: 1; height: 20px; margin-left: -13px; transform: translateY(-9px); pointer-events: none; }
+.title-row .k-crown svg, .title-row .k-crown.many svg { width: 22px; height: 19px; }
+@media (max-width: 360px) { .title-row .k-crown svg, .title-row .k-crown.many svg { width: 20px; height: 17px; } }
+/* ■ヘッダー：王冠は壺の右に、上下まん中で並べる（12/12。重ねる形は上にずれて見えたのでやめた。右のボタンは王冠があると短い「使い方」になるので横幅は足りる） */
+.title-row .k-crown { margin-left: 0; transform: none; height: 24px; align-self: center; }

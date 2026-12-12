@@ -16,7 +16,7 @@ export const KNOW_TOPICS = [
   { id: 'bases', name: '拠点', icon: 'icons/know/event.svg', sub: '拠点の属性・ルーン・出るボスを調べる' },
   { id: 'zukan', name: '図鑑', icon: 'icons/know/weapon.svg', sub: '武器・戦技・魔術・祈祷・アイテムを調べる' },
   { id: 'effects', name: '効果辞典', icon: 'icons/know/relic.svg', sub: '遺物効果・付帯効果と重ね掛けを調べる' },
-  { id: 'calc', name: 'ダメージ計算（試験版）', icon: 'icons/know/relic.svg', sub: '魔術・祈祷のダメージを計算する' },
+  { id: 'calc', name: 'ダメージ計算（試験版）', icon: 'icons/know/relic.svg', sub: '武器・魔術・祈祷のダメージを計算する' },
 ];
 const topicOf = () => KNOW_TOPICS.find(t => t.id === H.ui().topic);
 export const knowledgeSub = () => topicOf()?.sub || 'ゲームの知識を調べる';
@@ -87,7 +87,7 @@ function day2Options(d1) {
 }
 // その王でこのイベントが起きるか（新たなる脅威は、大空洞ならほかの王でも起きる）
 // DLCの襲撃イベント（deepAny）は、浅き夜と選んだときだけ絞る（深き夜・分からないときは、どの夜の王でもありえる）
-const evFits = (ev, id, shift, night) => !ev || (ev.deepAny && night !== 'normal') || ev.lords.includes(id) || (shift === '大空洞' && (ev.caveLords || []).includes(id));
+const evFits = (ev, id, shift, night) => !ev || (ev.deepAny && night !== 'normal') || ev.lords.includes(id) || (shift === '大空洞' && (ev.caveAny || (ev.caveLords || []).includes(id)));  // caveAny＝大空洞ではどの夜の王でも（狂い火）
 
 // 選んだ手がかりで、夜の王ごとに「ありえる」か（決まりは boss_clues.js の上の説明のとおり）
 export function judgeBoss(c) {

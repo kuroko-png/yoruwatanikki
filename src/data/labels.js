@@ -28,7 +28,9 @@ export const STYLES = [{ id: 'melee', name: '近接', old: true }, { id: 'arts',
   { id: 'b_item', name: '遠距離・アイテム', short: 'アイテム', group: 'bow' },
   // 12/8 おたより：近接でハルハル・片ハル・特定武器のどれでもないもの／近接＋遠距離・近接＋スペルなどの複合（下の選択はなく、これ1つ）
   { id: 'm_gen', name: '近接・汎用', short: '汎用', group: 'melee' },
-  { id: 'hybrid', name: '複合', short: '複合', group: 'hybrid' }];
+  { id: 'hybrid', name: '複合', short: '複合', group: 'hybrid' },
+  // 12/10 おたより：ガードカウンター型（近接の中に）
+  { id: 'm_guard', name: '近接・ガードカウンター', short: 'ガードカウンター', group: 'melee' }];
 
 export const SPEC_SORC = ['輝剣', '石掘り', 'カーリアの剣', '不可視', '結晶人', '重力', '茨'];
 

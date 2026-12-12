@@ -140,3 +140,124 @@
 .calc .calc-top { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .calc .calc-info { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; font-size: 12.5px; color: var(--dim); }
 .calc .calc-info p { margin: 0; } .calc .calc-info p + p { margin-top: 4px; }
+/* ■ダメージ計算：余白を詰める（12/12 てちの希望）。夜渡りは絵だけ（名前は aria-label と title） */
+.calc { gap: 10px; }
+.calc .card-sec { padding: 12px; }
+.calc .calc-h { margin-bottom: 8px; }
+.calc .chars { gap: 6px; }
+.calc .char { padding: 3px 0; border-radius: 10px; }
+.calc .char img { max-width: 40px; }
+.calc .grid2 { margin: 6px 0; }
+.calc .lv-row { margin: 8px 0 6px; }
+.calc .toggles { margin-top: 6px; }
+.calc .meta { margin-top: 6px; line-height: 1.5; }
+.calc .eff { padding: 6px 0; }
+.calc .eff-ctl { margin-top: 4px; }
+.calc .sug { margin-top: 8px; }
+.calc .steps td { padding: 6px 0; }
+.calc .reset { margin-top: 8px; }
+.calc .grid2 { margin: 0 0 8px; }
+.calc .seg + .grid2, .calc .seg + .fld { margin-top: 10px; }
+.calc .fld.wide { margin: 0 0 6px; }
+/* ■ダメージ計算：「② 技」の見出しと、武器・戦技・祈祷・魔術の切り替えを1行に（12/12） */
+.calc .calc-h2 { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.calc .calc-h2 .calc-h { flex: none; margin: 0; }
+.calc .calc-h2 .seg { flex: 1; min-width: 0; }
+.calc .calc-h2 .seg button { padding: 0 2px; }
+.calc .calc-h2 + .grid2, .calc .calc-h2 + .fld { margin-top: 0; }
+/* ■ダメージ計算：足した効果は1行に（12/12）。名前は入りきらなければ「…」。効かない理由は下に小さく */
+.calc .eff { padding: 6px 0; }
+.calc .eff-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.calc .eff-n { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.calc .eff-n .tag { margin-left: 4px; }
+.calc .eff.ng .eff-n { color: var(--dim); }
+.calc .eff-line select { flex: none; width: auto; height: 32px; font-size: 16px; padding: 0 6px; }
+.calc .eff-line .eff-var { max-width: 6.5em; }
+.calc .eff-line .cnt button { width: 28px; height: 32px; }
+.calc .eff-line .cnt b { min-width: 2em; font-size: 13px; }
+.calc .eff-line .eff-v { flex: none; min-width: 3.4em; text-align: right; font-size: 13px; }
+.calc .eff-line .x { flex: none; width: 28px; }
+.calc .eff-why { display: block; color: var(--ng); font-size: 12px; margin-top: 2px; }
+.calc .chip-add[aria-pressed=true] { border-style: solid; border-color: var(--accent); color: var(--accent); background: var(--accent-bg); }
+.calc > *, .calc .card-sec, .calc .eff { min-width: 0; }  /* 1行の効果の名前（折り返さない）で、カードが横に広がらないように */
+.calc .eff-line { flex-wrap: wrap; row-gap: 4px; }
+.calc .eff-n { flex: 1 1 7.5em; }
+.calc .eff-c { display: flex; align-items: center; gap: 6px; margin-left: auto; }  /* 入りきらないときは、名前の下の段に右寄せで回る */
+/* ■ダメージ計算：直当てと遠距離を並べるとき（真空斬りなど）。2つ目の数字は少し小さく */
+.calc .calc-bar > div:nth-child(2):not(.bar-sub) { display: grid; line-height: 1.1; }
+.calc .calc-bar > div:nth-child(2):not(.bar-sub) b { font-size: 20px; }
+.calc .calc-bar > div:not(.bar-sub) { min-width: 0; }
+.calc .calc-bar > div:not(.bar-sub) small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 7.5em; display: block; }  /* 派生の名前が長いときは「…」 */
+/* ■ダメージ計算：遺物の「表／裏」（通常と深層）の切り替え（12/12） */
+.calc .eff-side { display: inline-flex; border: 1px solid var(--line2); border-radius: 8px; overflow: hidden; flex: none; }
+.calc .eff-side button { height: 32px; min-width: 32px; padding: 0 8px; border: 0; background: var(--card2); color: var(--dim); font-size: 13px; }
+.calc .eff-side button[aria-pressed=true] { background: var(--accent-bg); color: var(--accent); font-weight: 700; }
+/* ■ダメージ計算：よく使う → 表か裏 → 段階 を選ぶ小さな欄（12/12） */
+.calc .qpick { margin-top: 8px; padding: 10px; border: 1px solid var(--accent); border-radius: var(--radius); background: var(--accent-bg); }
+.calc .qpick-h { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; font-size: 13px; }
+.calc .qpick-h small { color: var(--dim); font-size: 12px; }
+.calc .qpick-b { display: flex; flex-wrap: wrap; gap: 8px; }
+.calc .qpick-b .chip-add { min-width: 56px; min-height: 40px; border-style: solid; font-size: 14px; display: grid; justify-items: center; line-height: 1.15; }
+.calc .qpick-b .chip-add small { font-size: 11px; color: var(--dim); }
+.calc .eff-line .eff-tier { flex: none; font-size: 13px; color: var(--accent); font-variant-numeric: tabular-nums; }
+/* ■ダメージ計算：いちばん上の「夜渡りごと／相対表」の切り替えと、相対表（12/12） */
+.calc .calc-view .seg button { height: 36px; }
+.calc .rel-wrap { overflow-x: auto; margin: 0 -12px; padding: 0 12px; -webkit-overflow-scrolling: touch;
+  mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent); }  /* 右端を薄く：横に続きがある */
+.calc .rel { border-collapse: separate; border-spacing: 0; font-size: 12px; font-variant-numeric: tabular-nums; }
+.calc .rel th, .calc .rel td { padding: 6px 4px; border-bottom: 1px solid var(--line); white-space: nowrap; text-align: right; }
+.calc .rel thead th { padding: 2px; border-bottom: 1px solid var(--line2); }
+.calc .rel tbody th { position: sticky; left: 0; z-index: 1; background: var(--panel); text-align: left; font-weight: 600; max-width: 7.5em; overflow: hidden; text-overflow: ellipsis; padding-right: 8px; }
+.calc .rel .rel-corner { position: sticky; left: 0; z-index: 2; background: var(--panel); font-size: 12px; color: var(--dim); text-align: left; }
+.calc .rel .rel-corner select { width: auto; height: 32px; margin-left: 4px; padding: 0 4px; font-size: 16px; }
+.calc .rel td { min-width: 3.4em; }
+.calc .rel td.top { color: var(--accent); font-weight: 700; }
+.calc .rel-char { width: 40px; height: 40px; padding: 2px; border: 1px solid var(--line); border-radius: 10px; background: var(--card2); }
+.calc .rel-char img { width: 100%; height: 100%; object-fit: contain; border-radius: 8px; }
+.calc .rel-char.on { border-color: var(--accent); background: var(--accent-bg); box-shadow: 0 0 0 1px var(--accent); }  /* 能力値の入れ替えを付けた夜渡り */
+.calc .rel-char[aria-pressed=true] { outline: 2px solid var(--accent); outline-offset: 1px; }
+.calc .rel-pick { margin: 0 0 10px; }
+/* ■ダメージ計算：相対表の「遺物・付帯効果」をたたむボタン（12/12） */
+.calc .calc-fold { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border: 1px solid var(--line2); border-radius: 999px; background: var(--card2); color: var(--fg); font-size: 13px; }
+.calc .calc-fold .chev { width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg) translateY(-2px); transition: transform .15s; }
+.calc .calc-fold[aria-expanded=true] .chev { transform: rotate(-135deg) translateY(-2px); }
+.calc .calc-clear2 { display: block; margin: 0 0 6px auto; }
+/* ■相対表：技の名前は見切らずに折り返す（12/12 てちの指摘：魔術・祈祷の名前が長くて切れていた） */
+.calc .rel tbody th { white-space: normal; overflow: visible; text-overflow: clip; min-width: 7em; max-width: 8.5em; line-height: 1.3; font-size: 12px; word-break: keep-all; overflow-wrap: anywhere; }
+/* ■相対表：技の名前は折り返さず1行に。表ごと右へずらして見る（12/12 てちの希望。名前の列も一緒に動く） */
+.calc .rel tbody th { position: static; white-space: nowrap; max-width: none; min-width: 0; overflow: visible; font-size: 12px; line-height: 1.4; }
+.calc .rel .rel-corner { position: static; }
+/* ■相対表：名前の列は1行のまま、左に止める（12/12 てちの決め。右にずらしても、どの技の行かわかる） */
+.calc .rel tbody th, .calc .rel .rel-corner { position: sticky; left: 0; z-index: 1; background: var(--panel); box-shadow: 1px 0 0 var(--line2); }
+.calc .rel .rel-corner { z-index: 2; }
+.calc .rel-wrap { margin: 0; padding: 0; }  /* 左のすき間から、後ろに回った数字が見えないように */
+/* ■相対表：見出しの右のレア度（戦技のとき。12/12） */
+.calc .calc-h .rel-rar { margin-left: auto; width: auto; height: 36px; font-size: 16px; padding: 0 8px; color: var(--fg); font-weight: 400; letter-spacing: 0; }
+/* ■相対表：夜渡りの能力値の入れ替えを選ぶ画面（下から出る。12/12 作り直し） */
+:root:has(.calc .rs) { overflow: hidden; }
+.calc .rs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; max-width: 520px; margin: 0 auto; display: grid; gap: 12px;
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px)); background: var(--panel); border: 1px solid var(--line2); border-bottom: 0; border-radius: 18px 18px 0 0; box-shadow: 0 -12px 32px rgba(0,0,0,.45);
+  animation: rs-up .18s ease-out; }
+@keyframes rs-up { from { transform: translateY(24px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .calc .rs { animation: none; } }
+.calc .rs-head { display: flex; align-items: center; gap: 12px; }
+.calc .rs-head img { width: 44px; height: 44px; object-fit: contain; border-radius: 12px; background: var(--card2); border: 1px solid var(--line); padding: 2px; }
+.calc .rs-head > div { flex: 1; display: grid; line-height: 1.3; }
+.calc .rs-head b { font-size: 16px; }
+.calc .rs-head small { font-size: 12px; color: var(--dim); }
+.calc .rs-list { display: grid; gap: 8px; }
+.calc .rs-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 10px 12px; text-align: left; border: 1px solid var(--line2); border-radius: var(--radius); background: var(--card2); color: var(--fg); transition: transform .12s, border-color .12s; }
+.calc .rs-item:active { transform: scale(.98); }
+.calc .rs-item[aria-pressed=true] { border-color: var(--accent); background: var(--accent-bg); }
+.calc .rs-check { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line2); display: grid; place-items: center; }
+.calc .rs-item[aria-pressed=true] .rs-check { border-color: var(--accent); background: var(--accent); }
+.calc .rs-item[aria-pressed=true] .rs-check::after { content: ''; width: 6px; height: 10px; border: solid var(--accent-ink); border-width: 0 2px 2px 0; transform: translateY(-1px) rotate(45deg); }
+.calc .rs-txt { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.calc .rs-txt b { font-size: 14px; font-weight: 600; }
+.calc .rs-diff { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.calc .rs-diff .up { color: var(--win); }
+.calc .rs-diff .dn { color: var(--loss); }
+.calc .rs-clear { justify-self: center; }
+.calc .rs { background: linear-gradient(var(--panel), var(--panel)), var(--bg1); }  /* 透けないように（後ろのタブが見えていた） */
+.calc .rel-info { margin: 0 0 10px; font-size: 12px; line-height: 1.6; }  /* 相対表の「!」の説明（12/12） */
+.calc .rel td.low { color: var(--r-blue); font-weight: 700; }  /* 相対表：行の中でいちばん低い所（12/12） */

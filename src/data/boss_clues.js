@@ -69,7 +69,8 @@ export const CLUE_EVENTS = [
   { id: 'omen', kind: 'raid', name: '兆し', lords: ['gnoster', 'caligo', 'final', 'strages'] },
   { id: 'tuner', kind: 'raid', name: '調律の魔物', lords: ['fulghor', 'caligo', 'final', 'strages'] },
   { id: 'night', kind: 'occur', name: '夜の勢力', lords: ['gladius', 'maris', 'fulghor'] },
-  { id: 'frenzy', kind: 'occur', name: '狂い火', lords: ['gnoster', 'libra', 'harmonia', 'strages'] },
+  // caveAny：地変「大空洞」ではどの夜の王でも起きる（記録のイベントの候補だけに使う。12/11 おたより：グラディウスの大空洞で狂い火。wiki のコメントにも同じ報告）
+  { id: 'frenzy', kind: 'occur', name: '狂い火', lords: ['gnoster', 'libra', 'harmonia', 'strages'], caveAny: true },
   { id: 'tower', kind: 'occur', name: '古の魔術師塔', lords: ['gnoster', 'libra', 'harmonia'] },
   { id: 'meteor', kind: 'occur', name: '隕石', lords: ['gladius', 'adel', 'caligo', 'harmonia'] },
   { id: 'mausoleum', kind: 'occur', name: '歩く霊廟', lords: ['maris', 'caligo', 'harmonia'] },

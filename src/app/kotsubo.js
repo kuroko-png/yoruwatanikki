@@ -27,6 +27,7 @@ export function initKotsubo(helpers) {
     history.replaceState(null, '', location.pathname); H.save();
     setTimeout(() => H.toast('開発用：遺物をすべて持った状態にしました'), 500);
   }
+  paintCrown(); setTimeout(checkCrowns, 4000);  // 王冠（前のシーズンの1位）：アプリを開いたらすぐ出す。確かめていないシーズンは、少しあとに受け取り口へ聞く
 }
 
 // 夜渡り：[id, 最初の値段, 1人あたりの毎秒マーク, ひとこと]
@@ -547,18 +548,22 @@ const boardsOn = () => !!(rankList && rankList.boards);
 // 別の「連打王」の欄をしまうか（壺の主の一覧が来たとき。シーズン2からは、参加する前も「ランキングに参加する」1つにまとめる）
 // （シーズン2からは、一覧が届く前から壺の主の形で出す。前は届くまで数秒、シーズン1の形の画面が出ていた）
 const rendaBoxOff = k => boardsOn() || loopOn();
-const boardId = () => BOARDS.some(b => b[0] === S().board) ? S().board : 'master';
-function lordsBody(k) {
-  const ui = S(), id = boardId(), b = BOARDS.find(x => x[0] === id), loaded = boardsOn(), all = loaded ? rankList.boards[id] || [] : [], nbOnly = !!ui.nbOnly, list = nbOnly ? all.filter(x => x.nb) : all;
-  const me = k.rankMe?.rid, idx = list.findIndex(x => x.rid === me), pages = Math.max(1, Math.ceil(list.length / PAGE));
+const boardId = (ui = S()) => BOARDS.some(b => b[0] === ui.board) ? ui.board : 'master';
+// 終わったシーズンの結果を、シーズン中と同じ形（壺の主・マーク王・連打王・周回王）で見るときの画面の状態（12/12 ユーザーの希望）。ボタンの data-v に「p:」を付けて見分ける
+const pastUi = () => S().pastUi || (S().pastUi = {});
+// past＝{ boards, rid, ss }：終わったシーズンの結果（受け取り口の season_result）。順位を見るだけで、管理人のボタン・抜けるボタンは出さない
+function lordsBody(k, past) {
+  const ui = past ? pastUi() : S(), P = past ? 'p:' : '', SS = past ? past.ss : SEASON, src = past ? past.boards : rankList?.boards;
+  const id = boardId(ui), b = BOARDS.find(x => x[0] === id), loaded = past ? true : boardsOn(), all = loaded ? src[id] || [] : [], nbOnly = !!ui.nbOnly, list = nbOnly ? all.filter(x => x.nb) : all;
+  const me = past ? past.rid : k.rankMe?.rid, idx = list.findIndex(x => x.rid === me), pages = Math.max(1, Math.ceil(list.length / PAGE));
   const page = Math.min(pages - 1, Math.max(0, ui.page ?? (idx >= 0 ? Math.floor(idx / PAGE) : 0)));
   const fmt = n => k.fullDigits ? Math.floor(n).toLocaleString('ja-JP') : fmtM(n);
   const val = v => id === 'mark' ? `${fmt(v)} マーク` : id === 'renda' ? `${Math.floor(v).toLocaleString('ja-JP')} 回` : `${(+v).toLocaleString('ja-JP', { maximumFractionDigits: 1 })} 点`;
-  const mineV = id === 'master' ? all.find(x => x.rid === me)?.v ?? 0 : { mark: rankValue(k), renda: rendaOf(k), loop: loopPtsOf(k) }[id];
-  const admin = !!H.adminKey?.();
+  const mineV = id === 'master' || past ? all.find(x => x.rid === me)?.v ?? 0 : { mark: rankValue(k), renda: rendaOf(k), loop: loopPtsOf(k) }[id];
+  const admin = !past && !!H.adminKey?.();
   const adm = x => admin && x.rid !== me ? ['rank_del', 'rank_ban'].map(op => { const key = `${op}:${x.rid}`; return `<button class="link-btn k-rank-adm" data-act="kRankAdmin" data-v="${key}">${ui.rankConfirm === key ? 'もう一度押す' : op === 'rank_del' ? '消す' : '締め出す'}</button>`; }).join('') : '';
   // 壺の主：順位の行を押すと、点数の内訳（マーク・連打・周回）を出す（12/2。ほかの一覧の、同じ rid の数字から数える）
-  const vOf = (bid, rid) => (loaded && (rankList.boards[bid] || []).find(y => y.rid === rid)?.v) || 0;
+  const vOf = (bid, rid) => (loaded && (src[bid] || []).find(y => y.rid === rid)?.v) || 0;
   const p1 = n => (Math.round(n * 10) / 10).toLocaleString('ja-JP', { maximumFractionDigits: 1 });
   // 周回王：倒した夜の王の点と、★を上げた点（受け取り口が b＝★の点を返す。返さない古い受け取り口では、シーズン2は全員★0からなので loopBonus(★) と同じ）
   const loopSub = x => { const b = x.b ?? loopBonus(x.loops || 0), kp = Math.max(0, x.v - b);
@@ -566,18 +571,18 @@ function lordsBody(k) {
   const tappable = id === 'master' || id === 'loop';
   const detail = x => !tappable || ui.masterOpen !== x.rid ? '' : `<div class="k-master-sub">${id === 'loop' ? loopSub(x) : `マーク：${p1(MASTER_DIGIT * digitsOf(vOf('mark', x.rid)))}点　連打：${p1(vOf('renda', x.rid) / MASTER_TAPS)}点　周回：${p1(vOf('loop', x.rid))}点`}</div>`;
   const rows = list.slice(page * PAGE, page * PAGE + PAGE).map((x, j) => { const i = page * PAGE + j, self = x.rid === me;
-    return `<li class="${[self ? 'me' : '', i < 3 ? `top${i + 1}` : '', tappable ? 'k-master-row' : ''].join(' ').trim()}"${tappable ? ` data-act="kMasterRow" data-v="${H.esc(x.rid)}" aria-expanded="${ui.masterOpen === x.rid}"` : ''}><b>${id === 'renda' && i < 3 ? rendaIco(i) : ''}${i + 1}位</b><span>${val(x.v)}</span>${loopTag(x.loops)}${x.nb ? '<span class="k-nb" title="まだ深き壺を開けていない人">🔰</span>' : ''}${self ? '<span class="badge">あなた</span>' : ''}${adm(x)}${detail(x)}</li>`; }).join('');
-  const pager = pages > 1 ? `<div class="k-pager"><button class="chip mini" data-act="kPage" data-v="prev" ${page ? '' : 'disabled'}>‹ 前の10人</button><span>${page * PAGE + 1}〜${Math.min(list.length, page * PAGE + PAGE)}位</span><button class="chip mini" data-act="kPage" data-v="next" ${page < pages - 1 ? '' : 'disabled'}>次の10人 ›</button></div>`
-    + (idx >= 0 && Math.floor(idx / PAGE) !== page ? '<button class="link-btn k-pager-me" data-act="kPage" data-v="me">自分の順位へ</button>' : '') : '';
+    return `<li class="${[self ? 'me' : '', i < 3 ? `top${i + 1}` : '', tappable ? 'k-master-row' : ''].join(' ').trim()}"${tappable ? ` data-act="kMasterRow" data-v="${P}${H.esc(x.rid)}" aria-expanded="${ui.masterOpen === x.rid}"` : ''}><b>${id === 'renda' && i < 3 ? rendaIco(i) : ''}${i + 1}位</b><span>${val(x.v)}</span>${loopTag(x.loops)}${x.nb ? '<span class="k-nb" title="まだ深き壺を開けていない人">🔰</span>' : ''}${self ? '<span class="badge">あなた</span>' : ''}${adm(x)}${detail(x)}</li>`; }).join('');
+  const pager = pages > 1 ? `<div class="k-pager"><button class="chip mini" data-act="kPage" data-v="${P}prev" ${page ? '' : 'disabled'}>‹ 前の10人</button><span>${page * PAGE + 1}〜${Math.min(list.length, page * PAGE + PAGE)}位</span><button class="chip mini" data-act="kPage" data-v="${P}next" ${page < pages - 1 ? '' : 'disabled'}>次の10人 ›</button></div>`
+    + (idx >= 0 && Math.floor(idx / PAGE) !== page ? `<button class="link-btn k-pager-me" data-act="kPage" data-v="${P}me">自分の順位へ</button>` : '') : '';
   const now = Date.now();
-  return `<div class="k-boards" role="tablist">${BOARDS.map(([bid, label]) => `<button role="tab" data-act="kBoard" data-v="${bid}" aria-selected="${bid === id}" class="${bid === 'master' ? 'k-board-master' : ''}">${label}</button>`).join('')}</div>
-    <div class="k-nb-row"><button class="chip mini" data-act="kNbOnly" aria-pressed="${nbOnly}">🔰だけ見る</button><button class="k-info" data-act="kBoardInfo" aria-expanded="${!!ui.boardInfo}" aria-label="点数の説明" title="説明">!</button></div>
-    ${ui.boardInfo ? `<p class="hint k-board-info">${b[2].replace(/／/g, '<br>')}<br>${SEASON.name}（${SEASON.label}）${now >= SEASON.end ? '。終わりました。おつかれさまでした！' : ''}<br>🔰＝まだ深き壺を開けていない人</p>` : ''}
-    ${now >= SEASON.end ? '<p class="hint">このシーズンは終わりました。おつかれさまでした！</p>' : ''}
-    ${!loaded ? `<p class="hint">${rankFailed ? '読み込めませんでした。通信できる所で、もう一度開いてください。' : '読み込んでいます…'}</p>` : `<p class="k-rank-me">${nbOnly ? '🔰の中で、' : ''}あなたは <b>${idx >= 0 ? `${idx + 1}位` : nbOnly ? '（🔰ではありません）' : '-'}</b>${idx >= 0 ? `（${val(mineV)}）` : ''}</p>
+  return `<div class="k-boards" role="tablist">${BOARDS.map(([bid, label]) => `<button role="tab" data-act="kBoard" data-v="${P}${bid}" aria-selected="${bid === id}" class="${bid === 'master' ? 'k-board-master' : ''}">${label}</button>`).join('')}</div>
+    <div class="k-nb-row"><button class="chip mini" data-act="kNbOnly" data-v="${P}" aria-pressed="${nbOnly}">🔰だけ見る</button><button class="k-info" data-act="kBoardInfo" data-v="${P}" aria-expanded="${!!ui.boardInfo}" aria-label="点数の説明" title="説明">!</button></div>
+    ${ui.boardInfo ? `<p class="hint k-board-info">${b[2].replace(/／/g, '<br>')}<br>${SS.name}（${SS.label}）${now >= SS.end ? '。終わりました。おつかれさまでした！' : ''}<br>🔰＝まだ深き壺を開けていない人</p>` : ''}
+    ${!past && now >= SEASON.end ? '<p class="hint">このシーズンは終わりました。おつかれさまでした！</p>' : ''}
+    ${!loaded ? `<p class="hint">${rankFailed ? '読み込めませんでした。通信できる所で、もう一度開いてください。' : '読み込んでいます…'}</p>` : `<p class="k-rank-me">${nbOnly ? '🔰の中で、' : ''}あなたは <b>${idx >= 0 ? `${idx + 1}位` : nbOnly ? '（🔰ではありません）' : '-'}</b>${idx >= 0 ? `（${val(mineV)}）${past ? 'でした' : ''}` : past && !nbOnly ? '（参加していませんでした）' : ''}</p>
     ${list.length ? `<ol class="k-rank-list">${rows}</ol>${pager}` : `<p class="hint">${nbOnly ? '🔰の人は、まだいません。' : 'まだ誰も参加していません。'}</p>`}`}
-    ${id === 'renda' ? '<p class="k-renda-note">連打ツールに縋るなかれ。<br>絡繰の指で玉座に就こうとも、誰も汝を王とは認めぬ。<br>鍛え上げし己が指で、壺を叩け。</p>' : ''}
-    <button class="link-btn dim-link k-rank-leave" data-act="kRankLeave">${ui.rankConfirm === 'leave' ? 'もう一度押すと、ランキングから抜けます' : 'ランキングから抜ける'}</button>`;
+    ${id === 'renda' && !past ? '<p class="k-renda-note">連打ツールに縋るなかれ。<br>絡繰の指で玉座に就こうとも、誰も汝を王とは認めぬ。<br>鍛え上げし己が指で、壺を叩け。</p>' : ''}
+    ${past ? '' : `<button class="link-btn dim-link k-rank-leave" data-act="kRankLeave">${ui.rankConfirm === 'leave' ? 'もう一度押すと、ランキングから抜けます' : 'ランキングから抜ける'}</button>`}`;
 }
 // 開発用の画面では本物に送らず、見本の順位・一覧を出す
 const DEV_RANK = () => ({ top: [9.1e33, 4.2e30, 7.7e27, 3.3e24, 8e20, 5.5e17, 2.1e15, 6e12, 9e10, 3e9].map((t, i) => ({ rid: i === 2 ? 'dev-me' : `dev-${i}`, total: t, loops: [3, 1][i] || 0 })) });
@@ -660,7 +665,7 @@ const seasonRes = {};
 function loadSeason(id) {
   const r = seasonRes[id];
   if (r && (r.loading || r.data)) return;
-  if (H.devHost) { seasonRes[id] = { data: { rid: 'dev-me', mark: { rank: 3, top: DEV_RANK().top }, renda: { rank: 4, top: DEV_RENDA().top } } }; paintSeason(); return; }
+  if (H.devHost) { const ss = SEASONS.find(x => x.id === id); seasonRes[id] = { data: { rid: 'dev-me', mark: { rank: 3, top: DEV_RANK().top }, renda: { rank: 4, top: DEV_RENDA().top }, boards: ss && ss.start >= LORDS_FROM ? devBoards(st()) : undefined } }; paintSeason(); return; }
   seasonRes[id] = { loading: true }; paintSeason();
   H.postOnline({ type: 'season_result', season: id }).then(x => { seasonRes[id] = x?.ok ? { data: x } : { failed: true }; })
     .catch(() => { seasonRes[id] = { failed: true }; }).finally(paintSeason);
@@ -670,11 +675,42 @@ function seasonBody(k) {
   const r = seasonRes[id] || {}, fmt = n => k.fullDigits ? Math.floor(n).toLocaleString('ja-JP') : fmtM(n);
   if (!r.data) return `<p class="hint">${r.failed ? '読み込めませんでした。通信できる所で、もう一度押してください。' : '読み込んでいます…'}</p>`;
   const d = r.data, me = d.rid;
+  // シーズン2から：シーズン中と同じ形（壺の主・マーク王・連打王・周回王）で出す（12/12 ユーザーの希望。受け取り口が boards を返すとき）
+  if (d.boards) return `<p class="hint">${ss.name}（${ss.label}）の結果です。おつかれさまでした！</p>${lordsBody(k, { boards: d.boards, rid: me, ss })}`;
   const list = (top, val, medal) => top?.length ? `<ol class="k-rank-list">${top.map((x, i) => `<li class="${[x.rid === me ? 'me' : '', i < 3 ? `top${i + 1}` : ''].join(' ').trim()}"><b>${medal && i < 3 ? rendaIco(i) : ''}${i + 1}位</b><span>${val(x)}</span>${x.loops ? loopTag(x.loops) : ''}${x.rid === me ? '<span class="badge">あなた</span>' : ''}</li>`).join('')}</ol>` : '<p class="hint">参加した人はいませんでした。</p>';
   const mine = n => n ? `<p class="k-rank-me">あなたは <b>${n}位</b>でした</p>` : '';
+  // シーズン1：「マーク」と「連打」を切り替えて1つずつ出す（12/12 ユーザーの希望。シーズン2からの形に近づける）
+  const tab = pastUi().s1 === 'renda' ? 'renda' : 'mark';
   return `<p class="hint">${ss.name}（${ss.label}）の結果です。おつかれさまでした！</p>
-    <h3 class="k-season-h">マークのランキング<small>期間中に稼いだマーク</small></h3>${mine(d.mark?.rank)}${list(d.mark?.top, x => `${fmt(x.total)} マーク`)}
-    <h3 class="k-season-h">🥊 連打王<small>期間中に小壺を叩いた回数</small></h3>${mine(d.renda?.rank)}${list(d.renda?.top, x => `${Number(x.taps).toLocaleString('ja-JP')} 回`, true)}`;
+    <div class="k-boards k-boards-2" role="tablist">${[['mark', '💰 マーク'], ['renda', '🥊 連打']].map(([v, l]) => `<button role="tab" data-act="kS1Tab" data-v="${v}" aria-selected="${tab === v}">${l}</button>`).join('')}</div>
+    ${tab === 'mark' ? `<p class="hint">期間中に稼いだマーク</p>${mine(d.mark?.rank)}${list(d.mark?.top, x => `${fmt(x.total)} マーク`)}`
+      : `<p class="hint">期間中に小壺を叩いた回数</p>${mine(d.renda?.rank)}${list(d.renda?.top, x => `${Number(x.taps).toLocaleString('ja-JP')} 回`, true)}`}`;
+}
+// 王冠：終わったシーズンで1位だった人に、壺渡りのボタンの右にずっと出す（12/6 おたより・12/12 ユーザーの判断）
+// シーズン2からは「👑 壺の主」の1位、シーズン1は（壺の主がまだなかったので）マークのランキングの1位。1つのシーズンにつき1回だけ受け取り口に聞いて、端末に残す
+// 開発用の画面では、王冠をまだもらっていなくても、始まったシーズンすべての王冠を出す（見た目の確かめ用。12/12 ユーザーの希望）
+const crownSeasons = k => H.devHost && !Object.keys(k.crowns || {}).length ? SEASONS.filter(x => x.start <= Date.now()) : SEASONS.filter(x => (k.crowns || {})[x.id]);
+// n＝王冠の数。2つ以上なら、王冠の中に数字を入れる（12/12 ユーザーの希望）
+const crownSvg = n => `<svg viewBox="0 0 30 26" aria-hidden="true"><path d="M3 9l6 5 6-10 6 10 6-5-2.5 13h-19z" fill="url(#k-crown-g)" stroke="#8a5a12" stroke-width="1.2" stroke-linejoin="round"/><circle cx="3" cy="8" r="2" fill="#ffe08a"/><circle cx="15" cy="3.5" r="2" fill="#ffe08a"/><circle cx="27" cy="8" r="2" fill="#ffe08a"/><rect x="5.5" y="21" width="19" height="3.5" rx="1" fill="#c8891c" stroke="#8a5a12" stroke-width="1"/>${n > 1 ? `<text x="15" y="19.6" text-anchor="middle" font-size="${n > 9 ? 9.5 : 12}" font-weight="900" fill="#4a2a02">${n}</text>` : ''}<defs><linearGradient id="k-crown-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a3"/><stop offset="1" stop-color="#e0a62a"/></linearGradient></defs></svg>`;
+function paintCrown() {
+  const el = document.getElementById('k-crown'); if (!el) return;
+  const list = crownSeasons(st()), t = list.map(x => `${x.name}${x.start >= LORDS_FROM ? ' 壺の主' : ' マーク'} 1位`).join('・');
+  el.hidden = !list.length; el.classList.toggle('many', list.length > 1); el.innerHTML = list.length ? crownSvg(list.length) : '';
+  el.title = t; el.setAttribute('aria-label', t ? `王冠：${t}` : '');
+}
+function checkCrowns() {
+  const k = st(); if (!k.rankJoin && !k.rankSeason) return;  // ランキングに参加したことがない人は聞かない
+  const todo = SEASONS.filter(x => x.end <= Date.now() && !(k.crownChecked || {})[x.id]);
+  if (!todo.length || H.devHost || !navigator.onLine) return;
+  todo.forEach(ss => H.postOnline({ type: 'season_result', season: ss.id }).then(x => {
+    if (!x?.ok) return;
+    const top = ss.start >= LORDS_FROM ? x.boards?.master?.[0] : x.mark?.top?.[0];
+    if (ss.start >= LORDS_FROM && !x.boards) return;  // 古い受け取り口（壺の主の結果を返さない）のときは、まだ決めない
+    k.crownChecked = { ...(k.crownChecked || {}), [ss.id]: true };
+    if (top && x.rid && top.rid === x.rid) { k.crowns = { ...(k.crowns || {}), [ss.id]: true }; H.toast(`${ss.name}の1位でした！王冠を贈ります`); }
+    if (!seasonRes[ss.id]?.data) seasonRes[ss.id] = { data: x };
+    H.save(); paintCrown();
+  }).catch(() => {}));
 }
 function paintSeason() { const b = $('k-season-body'); if (b) { b.innerHTML = seasonBody(st()); b.hidden = !S().seasonOpen; } }
 function paintRank() { const k = st(), b = $('k-rank-body'); if (b && !b.hidden) b.innerHTML = rankBody(k); const r = $('k-renda-body'); if (r) r.innerHTML = rendaBody(k);
@@ -879,7 +915,8 @@ export function kotsuboAct(a, v) {
     if (ui.rankOpen) { paintRank(); loadRank(false); }
     return false;
   }
-  if (a === 'kSeason') { const ui = S(); ui.seasonOpen = ui.seasonOpen === v ? null : v;
+  if (a === 'kS1Tab') { pastUi().s1 = v; paintSeason(); return false; }
+  if (a === 'kSeason') { const ui = S(); ui.seasonOpen = ui.seasonOpen === v ? null : v; ui.pastUi = {};
     document.querySelectorAll('[data-act="kSeason"]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.v === ui.seasonOpen)));
     if (ui.seasonOpen) loadSeason(ui.seasonOpen); paintSeason(); return false; }
   if (a === 'kRankJoin') { k.rankJoin = true; H.save(); paintRank(); rankSend(true); return false; }
@@ -951,12 +988,17 @@ export function kotsuboAct(a, v) {
   if (a === 'kPrepLock') { if (!prep) return false; prep.lock = v === 'on'; paintPrep(k); return false; }
   if (a === 'kPrepClose') { closePrep(); return false; }
   if (a === 'kUnits') { openUnits(k); return false; }
-  if (a === 'kBoard') { ui.board = v; ui.page = null; ui.masterOpen = null; paintRank(); return false; }
-  if (a === 'kMasterRow') { ui.masterOpen = ui.masterOpen === v ? null : v; paintRank(); return false; }
-  if (a === 'kBoardInfo') { ui.boardInfo = !ui.boardInfo; paintRank(); return false; }
-  if (a === 'kNbOnly') { ui.nbOnly = !ui.nbOnly; ui.page = null; paintRank(); return false; }
-  if (a === 'kPage') { const all = rankList?.boards?.[boardId()] || [], list = ui.nbOnly ? all.filter(x => x.nb) : all, idx = list.findIndex(x => x.rid === k.rankMe?.rid);
-    const cur = ui.page ?? (idx >= 0 ? Math.floor(idx / PAGE) : 0); ui.page = v === 'me' ? null : Math.max(0, cur + (v === 'next' ? 1 : -1)); paintRank(); return false; }
+  // 壺の主の一覧のボタン。data-v が「p:」で始まるものは、終わったシーズンの結果の一覧
+  if (['kBoard', 'kMasterRow', 'kBoardInfo', 'kNbOnly', 'kPage'].includes(a)) {
+    const past = String(v ?? '').startsWith('p:'), u = past ? pastUi() : ui, w = past ? String(v).slice(2) : v, paint = past ? paintSeason : paintRank;
+    if (a === 'kBoard') { u.board = w; u.page = null; u.masterOpen = null; }
+    if (a === 'kMasterRow') u.masterOpen = u.masterOpen === w ? null : w;
+    if (a === 'kBoardInfo') u.boardInfo = !u.boardInfo;
+    if (a === 'kNbOnly') { u.nbOnly = !u.nbOnly; u.page = null; }
+    if (a === 'kPage') { const d = past ? seasonRes[ui.seasonOpen]?.data : null, src = past ? d?.boards : rankList?.boards, meId = past ? d?.rid : k.rankMe?.rid;
+      const all = src?.[boardId(u)] || [], list = u.nbOnly ? all.filter(x => x.nb) : all, idx = list.findIndex(x => x.rid === meId);
+      const cur = u.page ?? (idx >= 0 ? Math.floor(idx / PAGE) : 0); u.page = w === 'me' ? null : Math.max(0, cur + (w === 'next' ? 1 : -1)); }
+    paint(); return false; }
   if (a === 'kUnitsClose') { closeUnits(); return false; }
   // 夜の王の欄の「!」：説明を出す
   if (a === 'kBossInfo') { H.toast(`${FIGHT_SEC}秒のうちに削り切れば討伐。討伐するたびに、すべての稼ぎが永久に1.25倍（今 ${fmtX(globalMult(k))}倍）`); return false; }
