@@ -484,6 +484,7 @@ let rankSentAt = 0, rankList = null, rankListAt = 0, rankLoading = false, rankFa
 const SEASONS = [
   { id: '2026-11-26', name: 'シーズン1', label: '11/26（木）12:00〜11/29（日）23:59', start: Date.parse('2026-11-26T12:00:00+09:00'), end: Date.parse('2026-11-29T23:59:00+09:00') },
   { id: '2026-11-30', name: 'シーズン2', label: '11/30（月）0:00〜12/6（日）23:59', start: Date.parse('2026-11-30T00:00:00+09:00'), end: Date.parse('2026-12-06T23:59:00+09:00') },
+  { id: '2026-12-15', name: 'シーズン3', label: '12/15（火）12:00〜12/21（日）23:59', start: Date.parse('2026-12-15T12:00:00+09:00'), end: Date.parse('2026-12-21T23:59:00+09:00') },
 ];
 const curSeason = () => SEASONS.filter(x => x.start <= Date.now()).pop() || SEASONS[0];
 let RENDA = curSeason(), RENDA_SHOW = RENDA.end + 7 * 86400e3;
@@ -504,12 +505,14 @@ function seasonBase(k) { if (Date.now() >= SEASON.start && k.rankSeason !== SEAS
 // ── 壺の主（シーズン2から）：総合の「壺の主」と、その下の「マーク王」「連打王」「周回王」 ──
 // 周回王（11/30 作り直し。ユーザーの判断）＝夜の王1体10点（1日10体まで）＋ そのシーズンに★を上げた点（上げたときに1回だけ：★1〜7は1つ50点・★8〜20は20点・★21からは10点）
 // 深度の点や「1体ごとの★の点」はやめた（★を上げて深度1に戻ると点が下がり、周回した人がしていない人より下になったため）。シーズン2は★がこのシーズンから始まったので、全員★0から数える
-// 壺の主＝決まった点数の足し算：周回王の点 ＋ 小壺1万回で4点 ＋ マークの桁1つで6点（全員を足すと、周回45%・連打30%・マーク25%くらい。ずれてきたらシーズンの終わりに見直す）
+// 壺の主＝決まった点数の足し算：周回王の点 ＋ 連打の点 ＋ マークの桁1つで6点（連打の点はシーズン3から「叩いた回数の平方根×0.7」。シーズン2までは2500回で1点。12/14 ユーザーの判断：連打1位が強すぎたので、叩くほど伸びを鈍くして、少し叩いた人の点を上げた。全員を足すと、周回45%・連打30%・マーク25%くらい。ずれてきたらシーズンの終わりに見直す）
 // 🔰＝まだ深き壺を開けていない人（1周目の夜の王を倒しきっていない）。🔰だけの順位も見られる
 // 周回王で数える討伐は1日10体まで（★が増えるほど速く倒せるので、何周もして点が青天井にならないように）
 // 受け取り口が一覧（boards）を返してきたときだけ、この形で出す（返さない間は、今までのランキングのまま）。開発用の画面では見本を出す
 const LORDS_FROM = Date.parse('2026-11-30T00:00:00+09:00');
-const KILL_PT = 10, KILL_PER_DAY = 10, MASTER_TAPS = 2500, MASTER_DIGIT = 6;
+const KILL_PT = 10, KILL_PER_DAY = 10, MASTER_TAPS = 2500, MASTER_DIGIT = 6, TAP_SQRT = 0.7, TAP_SQRT_FROM = '2026-12-15';
+// 連打の点（受け取り口の tapPts_ と同じ）。sid＝シーズンの id
+const tapPts = (taps, sid = SEASON.id) => sid >= TAP_SQRT_FROM ? TAP_SQRT * Math.sqrt(Math.max(0, taps)) : taps / MASTER_TAPS;
 // ★を上げた点（受け取り口の loopBonus_ と同じ）：★が増えるほど1つあたりを小さくする（頑張った分は残しつつ、青天井にしない）
 const loopBonus = L => 50 * Math.min(L, 7) + 20 * Math.max(0, Math.min(L, 20) - 7) + 10 * Math.max(0, L - 20);
 const seasonPts = k => k.sp && k.sp.id === SEASON.id ? k.sp : { id: SEASON.id, pts: 0, kills: 0 };
@@ -522,10 +525,10 @@ function addKillPts(k) {
 }
 const digitsOf = n => n >= 1 ? Math.floor(Math.log10(n)) + 1 : 0;
 // 壺の主の点（ppl＝{ mark, taps, pts } の一覧。受け取り口でも同じ数え方をする）
-function masterPts(ppl) { ppl.forEach(x => { x.master = Math.round((x.pts + x.taps / MASTER_TAPS + MASTER_DIGIT * digitsOf(x.mark)) * 10) / 10; }); }
+function masterPts(ppl) { ppl.forEach(x => { x.master = Math.round((x.pts + tapPts(x.taps) + MASTER_DIGIT * digitsOf(x.mark)) * 10) / 10; }); }
 const isNewbie = k => maxDepthOf(k) === 0 && (k.lords || 0) < BOSSES.length;  // 🔰：まだ深き壺を開けていない
 const BOARDS = [
-  ['master', '👑 壺の主', '総合の王。周回王の点（夜の王1体10点・1日10体まで。★を1つ上げると★1〜7は＋50点・★8〜20は＋20点・★21〜は＋10点）／小壺を1万回叩くと4点／マークの桁が1つ増えると6点'],
+  ['master', '👑 壺の主', '総合の王。周回王の点（夜の王1体10点・1日10体まで。★を1つ上げると★1〜7は＋50点・★8〜20は＋20点・★21〜は＋10点）／連打は叩いた回数の平方根×0.7点（1万回で70点・10万回で約221点・100万回で700点。叩くほど伸びはゆるやか）／マークの桁が1つ増えると6点'],
   ['mark', '💰 マーク王', 'シーズンの間に稼いだマーク'],
   ['renda', '🥊 連打王', 'シーズンの間に小壺を叩いた回数（夜の王との戦いの中も数えます）'],
   ['loop', '🔁 周回王', '夜の王討伐：1体10点／※数えるのは1日10体まで／★を1つ上げる：／　★1〜7　＋50点／　★8〜20　＋20点／　★21〜　＋10点／例）10体倒して、★を1つ上げた＝150点'],
@@ -569,7 +572,7 @@ function lordsBody(k, past) {
   const loopSub = x => { const b = x.b ?? loopBonus(x.loops || 0), kp = Math.max(0, x.v - b);
     return `討伐${Math.round(kp / KILL_PT)}体：${p1(kp)}点　周回ボーナス：${p1(b)}点`; };
   const tappable = id === 'master' || id === 'loop';
-  const detail = x => !tappable || ui.masterOpen !== x.rid ? '' : `<div class="k-master-sub">${id === 'loop' ? loopSub(x) : `マーク：${p1(MASTER_DIGIT * digitsOf(vOf('mark', x.rid)))}点　連打：${p1(vOf('renda', x.rid) / MASTER_TAPS)}点　周回：${p1(vOf('loop', x.rid))}点`}</div>`;
+  const detail = x => !tappable || ui.masterOpen !== x.rid ? '' : `<div class="k-master-sub">${id === 'loop' ? loopSub(x) : `マーク：${p1(MASTER_DIGIT * digitsOf(vOf('mark', x.rid)))}点　連打：${p1(tapPts(vOf('renda', x.rid), SS.id))}点　周回：${p1(vOf('loop', x.rid))}点`}</div>`;
   const rows = list.slice(page * PAGE, page * PAGE + PAGE).map((x, j) => { const i = page * PAGE + j, self = x.rid === me;
     return `<li class="${[self ? 'me' : '', i < 3 ? `top${i + 1}` : '', tappable ? 'k-master-row' : ''].join(' ').trim()}"${tappable ? ` data-act="kMasterRow" data-v="${P}${H.esc(x.rid)}" aria-expanded="${ui.masterOpen === x.rid}"` : ''}><b>${id === 'renda' && i < 3 ? rendaIco(i) : ''}${i + 1}位</b><span>${val(x.v)}</span>${loopTag(x.loops)}${x.nb ? '<span class="k-nb" title="まだ深き壺を開けていない人">🔰</span>' : ''}${self ? '<span class="badge">あなた</span>' : ''}${adm(x)}${detail(x)}</li>`; }).join('');
   const pager = pages > 1 ? `<div class="k-pager"><button class="chip mini" data-act="kPage" data-v="${P}prev" ${page ? '' : 'disabled'}>‹ 前の10人</button><span>${page * PAGE + 1}〜${Math.min(list.length, page * PAGE + PAGE)}位</span><button class="chip mini" data-act="kPage" data-v="${P}next" ${page < pages - 1 ? '' : 'disabled'}>次の10人 ›</button></div>`
@@ -577,7 +580,7 @@ function lordsBody(k, past) {
   const now = Date.now();
   return `<div class="k-boards" role="tablist">${BOARDS.map(([bid, label]) => `<button role="tab" data-act="kBoard" data-v="${P}${bid}" aria-selected="${bid === id}" class="${bid === 'master' ? 'k-board-master' : ''}">${label}</button>`).join('')}</div>
     <div class="k-nb-row"><button class="chip mini" data-act="kNbOnly" data-v="${P}" aria-pressed="${nbOnly}">🔰だけ見る</button><button class="k-info" data-act="kBoardInfo" data-v="${P}" aria-expanded="${!!ui.boardInfo}" aria-label="点数の説明" title="説明">!</button></div>
-    ${ui.boardInfo ? `<p class="hint k-board-info">${b[2].replace(/／/g, '<br>')}<br>${SS.name}（${SS.label}）${now >= SS.end ? '。終わりました。おつかれさまでした！' : ''}<br>🔰＝まだ深き壺を開けていない人</p>` : ''}
+    ${ui.boardInfo ? `<p class="hint k-board-info">${(SS.id < TAP_SQRT_FROM ? b[2].replace(/連打は[^／]*/, '小壺を1万回叩くと4点') : b[2]).replace(/／/g, '<br>')}<br>${SS.name}（${SS.label}）${now >= SS.end ? '。終わりました。おつかれさまでした！' : ''}<br>🔰＝まだ深き壺を開けていない人</p>` : ''}
     ${!past && now >= SEASON.end ? '<p class="hint">このシーズンは終わりました。おつかれさまでした！</p>' : ''}
     ${!loaded ? `<p class="hint">${rankFailed ? '読み込めませんでした。通信できる所で、もう一度開いてください。' : '読み込んでいます…'}</p>` : `<p class="k-rank-me">${nbOnly ? '🔰の中で、' : ''}あなたは <b>${idx >= 0 ? `${idx + 1}位` : nbOnly ? '（🔰ではありません）' : '-'}</b>${idx >= 0 ? `（${val(mineV)}）${past ? 'でした' : ''}` : past && !nbOnly ? '（参加していませんでした）' : ''}</p>
     ${list.length ? `<ol class="k-rank-list">${rows}</ol>${pager}` : `<p class="hint">${nbOnly ? '🔰の人は、まだいません。' : 'まだ誰も参加していません。'}</p>`}`}

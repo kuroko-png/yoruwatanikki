@@ -16,10 +16,16 @@ const DEF = { cid: 'revenant', lv: 15, swaps: [], kind: '祈祷', spell: '獣爪
 const LS = 'yowatari-nikki-calc';
 let S = (() => { try { const s = { ...DEF, ...JSON.parse(localStorage.getItem(LS) || '{}') }; if (!KINDS.includes(s.kind)) s.kind = DEF.kind; return s; } catch { return { ...DEF }; } })();
 const save = () => { try { localStorage.setItem(LS, JSON.stringify(S)); } catch { /* 残せない環境でも動く */ } };
+// 12/12 より前に「片ハル」「ハルハル」を押した人は、ふつうの近接（n18・5%）と戦技（n19）が同じ数で残っている。
+// それをハルモニアの遺物（hm1・6%／hm2）に置き換える（そのままだと 5% で計算され、ボタンも押されていない表示になる）
+{ const a = S.effs?.find(e => e.id === 'n18'), b = S.effs?.find(e => e.id === 'n19');
+  if (a && b && a.n === b.n && (a.n === 1 || a.n === 2) && !S.effs.some(e => e.id === 'hm1' || e.id === 'hm2')) {
+    S.effs = S.effs.map(e => e === a ? { ...e, id: 'hm1' } : e === b ? { ...e, id: 'hm2' } : e); save();
+  } }
 
 const IDX = Object.fromEntries(D.stats.map((k, i) => [k, i]));
 // ハルモニアの遺物（安寧者の遺志・安寧の遺志）の効果：近接は 6%（ふつうの「近接攻撃力上昇」の 5% とは別。神攻略wiki の解説「6%上昇」、
-// 2つで約12%・戦技約32% とも合う。12/12 管理人の訓練所の実測〔クレイモア・獅子斬り 814〕でも 5% より 6% のほうが近い）
+// 2つで約12%・戦技約32% とも合う。12/12 管理人の訓練所の実測〔クレイモア・獅子斬り 814／片手R1 256〕で、近接は2つで足し算＝×1.12 とわかった。factorOf を参照）
 if (!D.effects.some(e => e.id === 'hm1')) D.effects.push(
   { id: 'hm1', fid: 'hm1', name: '近接攻撃力上昇（ハルモニアの遺物）', tier: '', kind: '通常', what: '近接攻撃力', v: 6, stack: 'できる', cond: '常時', kill: false },
   { id: 'hm2', fid: 'hm2', name: '戦技攻撃力上昇（ハルモニアの遺物）', tier: '', kind: '通常', what: '戦技攻撃力', v: 15, stack: 'できる', cond: '常時', kill: false });
@@ -84,6 +90,8 @@ const factorOf = (m, e) => {
   let n = e.n;
   if (m.kill) return { x: Math.pow(1 + m.v / 100, n), n };  // 効果は基本かけ算（12/12 管理人）。倒した数の分も、1体ごとにかけ算
   if (m.stack === 'できない' && n > 1) n = 1;
+  // ハルモニアの遺物の近接だけは足し算（ハルハル＝6%＋6%＝×1.12）。12/12 管理人の訓練所の実測（片手R1 256・獅子斬り 814）とぴったり合う。戦技の分はかけ算のまま
+  if (m.id === 'hm1') return { x: 1 + m.v * n / 100, n };
   return { x: Math.pow(1 + m.v / 100, n), n };
 };
 
@@ -114,7 +122,10 @@ const CODE = { R1: '弱攻撃', R2: '強攻撃', 'タメ': 'ため強攻撃', JR
 const mvGroup = w => WPN.mv.byName[w[0]] ?? WPN.mv.byType[w[1]];
 function atkList(w) {
   if (w[1] === YOTO) return exArts();
-  const g = mvGroup(w), rows = [...(WPN.mv.groups[g] || []), ...(WPN.mv.groups[WPN.mv.dual[w[1]]] || [])].map((r, i) => ({ key: 'm:' + i, code: r[0], kind: CODE[r[0]] || r[0], step: r[1], two: r[2], mv: r[3] }));
+  // 武器ごとの表に一部の攻撃しかないもの（クレイモアは強攻撃・ため・ローリングだけ）は、表にない攻撃を同じ武器種の代表の表で補う（12/12 てちの指摘：弱攻撃が選べなかった）
+  const g = mvGroup(w), gt = WPN.mv.byType[w[1]], own = WPN.mv.groups[g] || [], has = new Set(own.map(r => r[0] + ':' + r[2]));  // 片手・両手は別に見る
+  const fill = gt != null && gt !== g ? (WPN.mv.groups[gt] || []).filter(r => !has.has(r[0] + ':' + r[2])).map(r => [...r.slice(0, 4), 1]) : [];
+  const rows = [...own, ...fill, ...(WPN.mv.groups[WPN.mv.dual[w[1]]] || [])].map((r, i) => ({ key: 'm:' + i, code: r[0], kind: CODE[r[0]] || r[0], step: r[1], two: r[2], mv: r[3], fb: !!r[4] }));
   const hand = S.two ? 1 : 0, ms = rows.some(r => r.two === hand) ? rows.filter(r => r.two === hand || r.code.includes('L1')) : rows;
   const top = {}; ms.forEach(r => { const k = r.code; top[k] = Math.max(top[k] || 0, r.step); });
   ms.forEach(r => { r.last = r.step > 1 && r.step === top[r.code]; r.multi = top[r.code] > 1; });
@@ -186,10 +197,11 @@ function calcW() {
   const sb = A.els.reduce((a, e) => a + e.base, 0), ss = A.els.reduce((a, e) => a + e.sc, 0);
   steps.push([`${w[0]}・${rn}${S.two && !exw && !noTwo ? '・両手' : ''}`, `基礎 ${f1(sb)} ＋ 能力値の補正 ${f1(ss)} → ×${WPN.k}${A.rb > 1 ? `・無頼漢の${w[1]} ×${A.rb}` : ''}`, `表示 ${A.total}`]);
   if (!atk) { warn.push('この武器種のモーション値がまだありません'); return { st, sp: { cls: [w[1]] }, steps, warn, total: 0, base: 0, rows: [], w, A, atk }; }
-  steps.push([`× ${atkName(atk)} の MV ${atk.mv}`, atk.ex ? `執行者だけ・管理人の実測に合わせた倍率（${f1(atk.m0 * 100)}＋${f1(atk.m1 * 100)}×Lv）` : '', f1(A.els.reduce((a, e) => a + e.v, 0) * atk.mv / 100)]);
+  steps.push([`× ${atkName(atk)} の MV ${atk.mv}`, atk.ex ? `執行者だけ・管理人の実測に合わせた倍率（${f1(atk.m0 * 100)}＋${f1(atk.m1 * 100)}×Lv）` : '', f1(A.els.reduce((a, e) => a + Math.floor(e.v), 0) * atk.mv / 100)]);
   const rows = S.effs.map((e, i) => { const m = EFF[e.id]; if (!m || m.what === '能力値') return null; const why = whyNotW(m, e), { x, n } = factorOf(m, e); return { e, m, n, x, why, i, el: EL_OF[m.what] }; }).filter(Boolean);
   let base = 0, total = 0;
-  const parts = A.els.map(p => ({ ei: p.ei, d: p.v * atk.mv / 100 }));
+  // 攻撃力は属性ごとに整数へ切り捨ててから MV をかける（12/12 管理人の実測に合わせた：163.26 ではなく 163）
+  const parts = A.els.map(p => ({ ei: p.ei, d: Math.floor(p.v) * atk.mv / 100 }));
   if (atk.wave) {  // 飛ぶ部分：能力値（両手持ちは関係なし）で伸びる。物理として効果をかける
     const g = k => gv(0, st.v[IDX[k]] || 1), wd = atk.wave.a + atk.wave.b * (g('筋力') + g('技量'));
     parts.push({ ei: 0, d: wd }); steps.push([`＋ ${atk.wave.name}`, `${atk.wave.a}＋${atk.wave.b}×（筋力・技量の伸び）・管理人の実測に合わせた式`, f1(wd)]);
@@ -202,13 +214,14 @@ function calcW() {
   for (const p of parts) { base += p.d; total += p.d * mulOf(p.ei); }
   // 結果を分けて出す（12/12 てちの希望）：真空斬りは「直当て（刃＋真空）」「遠距離（真空だけ）」。「戦技」のときは派生・段ごと（R1派生・R2派生・追加入力・1段目…）
   const waveOf = m => m.wave ? m.wave.a + m.wave.b * (gv(0, st.v[IDX['筋力']] || 1) + gv(0, st.v[IDX['技量']] || 1)) : 0;
-  const dmgFor = m => A.els.reduce((a, p) => a + p.v * m.mv / 100 * mulOf(p.ei), 0) + waveOf(m) * mulOf(0);
+  const dmgFor = m => A.els.reduce((a, p) => a + Math.floor(p.v) * m.mv / 100 * mulOf(p.ei), 0) + waveOf(m) * mulOf(0);
   let vars = null;
   if (S.kind === '戦技') { const L = atkList(w0).filter(m => m.kind === '戦技' && m.b === S.art); if (L.length > 1) vars = L.map(m => ({ label: varLabel(m), v: dmgFor(m) })); }
   if (!vars && atk.wave) vars = [{ label: '直当て', sub: `刃＋${atk.wave.name}`, v: total }, { label: '遠距離', sub: `${atk.wave.name}だけ`, v: waveOf(atk) * mulOf(0) }];
   for (const r of rows) steps.push([`${r.m.name.replace('○○', r.e.variant || '○○')}${r.m.tier}${r.m.kill ? `（${r.n}体）` : r.n > 1 ? ` ×${r.n}` : ''}`, r.why || (r.el && A.els.length > 1 ? `${r.el.map(x => ELN[x]).join('・')}の分だけ` : ''), r.why ? '—' : fx(r.x), r.why ? 'off' : 'x']);
   if (st.unk.size) warn.push(st.unk.has('all') ? 'この Lv の遺物の値は wiki にない（遺物なしで計算）' : `${[...st.unk].join('・')}の変わる量は wiki にない`);
-  if (atk.kind !== '戦技' && WPN.mv.byName[w[0]] == null) warn.push(`${w[0]}のモーション値は wiki の表にないので、同じ武器種の${WPN.mv.rep[mvGroup(w)] || '代表'}の値で計算`);
+  if (atk.fb) warn.push(`${w[0]}の${atk.kind}のモーション値は wiki の表にないので、同じ武器種の${WPN.mv.rep[WPN.mv.byType[w[1]]] || '代表'}の値で計算`);
+  else if (atk.kind !== '戦技' && WPN.mv.byName[w[0]] == null) warn.push(`${w[0]}のモーション値は wiki の表にないので、同じ武器種の${WPN.mv.rep[mvGroup(w)] || '代表'}の値で計算`);
   if (A.els.length > 1) warn.push('属性が2つある武器は、属性ごとに敵の防御で減り方が変わります（ここでは引く前の値）');
   return { st, sp: { cls: [w[1]] }, steps, warn, total, base, rows, w, A, atk, vars, disp };
 }

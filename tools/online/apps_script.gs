@@ -80,6 +80,7 @@ const KOTSUBO_NEW_MAX = KOTSUBO_FLOOR * Math.pow(10, KOTSUBO_SLACK_LOG10);
 const SEASONS = [
   { id: '2026-11-26', start: '2026-11-26T12:00:00+09:00', end: '2026-11-29T23:59:00+09:00' },
   { id: '2026-11-30', start: '2026-11-30T00:00:00+09:00', end: '2026-12-06T23:59:00+09:00' },
+  { id: '2026-12-15', start: '2026-12-15T12:00:00+09:00', end: '2026-12-21T23:59:00+09:00' },
 ].map(x => ({ id: x.id, start: new Date(x.start).getTime(), end: new Date(x.end).getTime() }));
 const CUR_SEASON_ = SEASONS.filter(x => x.start <= Date.now()).pop() || SEASONS[0];
 // 連打王（期間限定）
@@ -92,17 +93,20 @@ const RENDA_BURST_SEC = 600, RENDA_LONG_PER_SEC = 10;
 // マークのランキングも同じ期間で比べる（開催ごとに表が別になる）
 const SEASON_ID = RENDA_ID, SEASON_END = RENDA_END, SEASON_SHEET = 'kotsubo_' + SEASON_ID.replace(/-/g, '');
 // 壺の主（シーズン2から）：期間ごとの表から「壺の主・マーク王・連打王・周回王」の一覧（全員）を返す。アプリの kotsubo.js と同じ数え方
-// 周回王の点（11/30 作り直し）＝夜の王1体10点（1日10体まで）＋ そのシーズンに★を上げた点（★1〜7は1つ50点・★8〜20は20点・★21からは10点）。壺の主＝周回王の点＋連打2500回で1点＋マークの桁1つで6点
+// 周回王の点（11/30 作り直し）＝夜の王1体10点（1日10体まで）＋ そのシーズンに★を上げた点（★1〜7は1つ50点・★8〜20は20点・★21からは10点）。壺の主＝周回王の点＋連打の点＋マークの桁1つで6点（連打の点はシーズン3から「叩いた回数の平方根×0.7」、シーズン2までは2500回で1点。12/14 ユーザーの判断）
 // 周回王の点は、ここで「倒した数（kills）」と「★」から数える（アプリの点は使わない）。倒した数は、シーズンが始まってからの日数×10体まで
 // ★（周回）1つごとに稼ぎが10倍になるので、マークの上限（KOTSUBO_CAP_LOG10）も★1つにつき1桁ゆるめる
 const LORDS_FROM_ = Date.parse('2026-11-30T00:00:00+09:00'), LORDS_ON = CUR_SEASON_.start >= LORDS_FROM_;
 const KILL_PER_DAY = 10, MASTER_TAPS = 2500, MASTER_DIGIT = 6, BOARD_MAX = 2000;
+const tapPts_ = (taps, id) => id >= '2026-12-15' ? 0.7 * Math.sqrt(Math.max(0, taps)) : taps / MASTER_TAPS;  // アプリの tapPts と同じ
 // ★を上げた点はアプリの loopBonus と同じ。シーズン2は★がこのシーズンから始まったので、シーズンの始まりの★は全員0
 const loopBonus_ = L => 50 * Math.min(L, 7) + 20 * Math.max(0, Math.min(L, 20) - 7) + 10 * Math.max(0, L - 20);
 const LOOP0_ZERO = SEASON_ID === '2026-11-30';
 const killsOf_ = v => String(v[10] ?? '') === '' ? Math.round((Number(v[8]) || 0) / 20) : Number(v[10]) || 0;  // v＝B列から。kills がまだない行（前の数え方の点）は、点から倒した数を見積もる
 const loopPts_ = (kills, loops, loop0, days) => 10 * Math.min(Math.max(0, kills), days * KILL_PER_DAY) + loopBonus_(loops) - loopBonus_(Math.min(Math.max(0, loop0), loops));
-const seasonDays_ = () => Math.min(7, Math.max(1, Math.floor((Date.now() - CUR_SEASON_.start) / 864e5) + 1));
+// 日本の日付で数える（アプリの「1日10体」と同じ。シーズン3は 12:00 始まりなので、24時間ごとだと 0:00〜12:00 に上限が1日分少なくなるため）
+const jstDay_ = t => Math.floor((t + 9 * 3600e3) / 864e5);
+const seasonDays_ = () => Math.min(7, Math.max(1, jstDay_(Date.now()) - jstDay_(CUR_SEASON_.start) + 1));
 const digits_ = n => n >= 1 ? Math.floor(Math.log10(n)) + 1 : 0;
 const KOTSUBO_TOP = 10;  // 上位10人だけ返す。参加している人数は返さない（分母は見せない）
 const ridOf_ = clientId => Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, 'kotsubo:' + clientId).slice(0, 6).map(b => ((b + 256) % 256).toString(16).padStart(2, '0')).join('');
@@ -595,7 +599,7 @@ function boards_(id, bans, ss) {  // ss＝終わったシーズン（season_resu
     ppl[v[0]] = { rid: a.rid, mark: a.total, loops: a.loops, pts: loopPts_(killsOf_(v), a.loops, l0, days), lb: loopBonus_(a.loops) - loopBonus_(Math.min(Math.max(0, l0), a.loops)), nb: String(v[9]) === '1', taps: 0 }; });
   (rs.getLastRow() > 1 ? rs.getRange(2, 2, rs.getLastRow() - 1, 2).getValues() : []).forEach(v => { const p = ppl[v[0]]; if (p) p.taps = Number(v[1]) || 0; });
   const list = Object.keys(ppl).map(r => ppl[r]);
-  list.forEach(x => { x.master = Math.round((x.pts + x.taps / MASTER_TAPS + MASTER_DIGIT * digits_(x.mark)) * 10) / 10; });
+  list.forEach(x => { x.master = Math.round((x.pts + tapPts_(x.taps, id) + MASTER_DIGIT * digits_(x.mark)) * 10) / 10; });
   const by = f => list.filter(x => x[f] > 0).sort((a, b) => b[f] - a[f]).slice(0, BOARD_MAX).map(x => f === 'pts' ? { rid: x.rid, loops: x.loops, nb: x.nb, v: x[f], b: x.lb } : { rid: x.rid, loops: x.loops, nb: x.nb, v: x[f] });  // 周回王は b＝★を上げた点も返す（アプリで内訳を出す）
   const out = { master: by('master'), mark: by('mark'), renda: by('taps'), loop: by('pts') };
   try { cache.put(key, JSON.stringify(out), 60); } catch (err) { /* 大きすぎるときは作り置きしない */ }
