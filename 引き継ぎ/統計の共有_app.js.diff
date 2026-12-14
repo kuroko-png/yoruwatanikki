@@ -1,0 +1,110 @@
+--- a/src/app/app.js
++++ b/src/app/app.js
+@@ -2221,6 +2221,7 @@
+   if (sh.type === 'news') { el.innerHTML = newsSheet(); return; }
+   if (sh.type === 'gacha') { el.innerHTML = gachaSheet(); return; }
+   if (sh.type === 'pubShare') { el.innerHTML = pubShareSheet(); return; }
++  if (sh.type === 'statsShare') { el.innerHTML = statsShareSheet(); return; }
+   if (sh.type === 'admin') { el.innerHTML = adminSheet(); return; }
+   if (sh.type === 'pubGacha') { el.innerHTML = pubGachaSheet(); return; }
+   if (sh.type === 'restore') { el.innerHTML = restoreSheet(); return; }
+@@ -2409,6 +2410,43 @@
+ // 画像を共有するときに添える文（X などで、画像と一緒に出る）
+ const SHARE_TEXT = '#夜渡り日記 #ナイトレイン\nhttps://kuroko-png.github.io/yoruwatanikki/';
+ const menuItem = (act, title, sub, cls = '') => `<button class="pick ${cls}" data-act="${act}"><span><b>${title}</b><br><span class="hint">${sub}</span></span><span class="cat">›</span></button>`;
++// 今見ている統計（自分・みんな）を、共有画像の中身にする（12/14 管理人）。今の期間・人数で数える。記録がなければ null
++function statsShareData() {
++  const mine = S.stats.scope !== 'all', md = d => d ? `${+d.slice(5, 7)}/${+d.slice(8, 10)}` : '';
++  const runs = mine ? myRuns() : [], g = mine ? myAgg(runs) : loadGlobal().data;
++  if (!g?.total?.n) { toast(mine ? 'この期間の記録がありません' : 'みんなの統計を読み込んでから押してください'); return null; }
++  const iconOf = (kind, id) => ICON_URL[`${kind}/${id}`] || `icons/${ICON_DIR[kind]}/${id}.png`;
++  const lordW = {}; Object.entries(g.lord || {}).forEach(([k, x]) => { const id = k.split(':')[0], o = lordW[id] || (lordW[id] = { n: 0, w: 0 }); o.n += x.n || 0; o.w += x.w || 0; });  // 常夜も合わせる
++  const chars = Object.entries(g.char || {}).filter(([id, x]) => CHAR[id] && x.n).sort((a, z) => z[1].n - a[1].n).map(([id, x]) => ({ n: x.n, w: x.w, name: CHAR[id].name, icon: iconOf('char', id) }));
++  const lords = Object.entries(lordW).filter(([id, x]) => LORD[id] && x.n).sort((a, z) => z[1].n - a[1].n).map(([id, x]) => ({ n: x.n, w: x.w, name: LORD[id].name, icon: iconOf('lord', id) }));
++  const n = g.total.n, w = g.total.w, party = (PARTY_CHIPS.find(x => x[0] === ((mine ? S.stats.party : S.stats.gParty) || 'all')) || [, '全人数'])[1];
++  let period, tiles;
++  if (mine) {
++    const best = deep => { let b = 0, c = 0; [...runs].filter(r => (r.mode === 'deep') === deep).sort((a, z) => a.date.localeCompare(z.date) || a.updatedAt - z.updatedAt).forEach(r => { c = r.result === 'win' ? c + 1 : 0; b = Math.max(b, c); }); return b; };
++    const p = S.stats.period; period = p === 'custom' ? `${md(S.stats.mFrom)}〜${md(S.stats.mTo || today())}` : { all: '全期間', 30: '直近30日', 7: '直近7日', today: '今日' }[p];
++    tiles = [['戦数', String(n), `${w}勝 ${n - w}敗`], ['勝率', pct(w / n), '', true], ['最高連勝', String(Math.max(best(false), best(true))), '']];
++  } else {
++    period = S.stats.gPeriod && S.stats.gPeriod !== 'all' ? gPeriodLabel() : '全期間';
++    tiles = [['出撃', n.toLocaleString('ja-JP'), `${w.toLocaleString('ja-JP')}勝 ${(n - w).toLocaleString('ja-JP')}敗`], ['勝率', pct(w / n), '', true], ['参加者', `${g.players}人`, '']];
++  }
++  const d = { scope: `${mine ? '' : 'みんなの統計・'}${period}・${party}`, tiles, charTitle: mine ? 'よく使う夜渡り' : 'よく使われる夜渡り', chars, lordTitle: '夜の王ごとの勝率', lords };
++  // Xに載せる文：数字のまとめ＋#夜渡り日記・アプリのURL（SHARE_TEXT）
++  const head = mine ? `夜渡り日記の戦績（${period}・${party}）\n${n}戦 ${w}勝${n - w}敗・勝率${pct(w / n)}`
++    : `夜渡り日記のみんなの統計（${period}・${party}）\n${n.toLocaleString('ja-JP')}戦・勝率${pct(w / n)}・${g.players}人`;
++  return { d, fname: `夜渡り日記_${mine ? '戦績' : 'みんなの統計'}_${today()}.png`, text: `${head}\n${SHARE_TEXT}` };
++}
++// 統計の「共有」を押したあとの選択肢（12/14 管理人）
++const statsShareSheet = () => `<div class="scrim" data-act="sClose"></div><div class="sheet" role="dialog" aria-label="統計を共有">
++    <div class="sheet-head"><h2>統計を共有</h2><button class="ghost" data-act="sClose">閉じる</button></div>
++    <div class="form-actions"><button class="ghost" data-act="statsSave">画像を保存</button><button class="primary" data-act="statsX">Xで共有</button></div></div>`;
++// Xの投稿画面を開く（#夜渡り日記・URL入り）。日本語はリンクの中で長い記号の列になり、開く前の確認画面のURLがとても長くなるので、数字のまとめは入れない（数字は画像にある）。画像は渡せないので、コピーしておいて投稿欄に貼り付けてもらう。コピーできなければ保存してもらう
++function xIntent(sh) {
++  let copied = null;
++  try { if (window.ClipboardItem && navigator.clipboard?.write) copied = navigator.clipboard.write([new ClipboardItem({ 'image/png': sh.ready || sh.blob })]); } catch { copied = null; }
++  const a = document.createElement('a'); a.href = `https://x.com/intent/post?text=${encodeURIComponent(SHARE_TEXT)}`; a.target = '_blank'; a.rel = 'noopener'; document.body.append(a); a.click(); a.remove();  // 新しい画面で開く。この画面は残す
++  (copied || Promise.reject()).then(() => toast('画像をコピーしました。Xの投稿欄に貼り付けてください'),
++    () => sh.blob.then(b => import('./shareimg.js').then(m => m.shareImage(b, sh.sd.fname))).then(res => { if (res === 'saved') toast('画像を保存しました。Xの投稿に付けてください'); }, () => {}));
++}
+ // データ管理：見出しなしで、よく使う順に1行ずつ。バックアップは1行にまとめ、押すと引き継ぎコードなどの画面を開く
+ function menuSheet() {
+   const n = liveRuns().length, item = menuItem, cl = cloud();
+@@ -3110,30 +3148,34 @@
+     }
+     case 'unsetGo': S.sheet = null; S.edit = null; S.tab = 'builds'; S.buildView = 'presets'; S.buildChar = null; scrollTop(); break;  // 記録の「登録が完了してないビルド」から自分のビルドへ（12/6）
+     case 'newsOpen': countEvent('news'); S.sheet = { type: 'news' }; if (CHANGELOG[0]) prefs().seenNews = CHANGELOG[0].v; break;
+-    case 'statsImage': {  // 今見ている統計（自分・みんな）を1枚の画像にして共有（12/14 管理人）。今の期間・人数で数える
+-      const mine = S.stats.scope !== 'all', md = d => d ? `${+d.slice(5, 7)}/${+d.slice(8, 10)}` : '';
+-      const runs = mine ? myRuns() : [], g = mine ? myAgg(runs) : loadGlobal().data;
+-      if (!g?.total?.n) { toast(mine ? 'この期間の記録がありません' : 'みんなの統計を読み込んでから押してください'); return; }
+-      const iconOf = (kind, id) => ICON_URL[`${kind}/${id}`] || `icons/${ICON_DIR[kind]}/${id}.png`;
+-      const lordW = {}; Object.entries(g.lord || {}).forEach(([k, x]) => { const id = k.split(':')[0], o = lordW[id] || (lordW[id] = { n: 0, w: 0 }); o.n += x.n || 0; o.w += x.w || 0; });  // 常夜も合わせる
+-      const chars = Object.entries(g.char || {}).filter(([id, x]) => CHAR[id] && x.n).sort((a, z) => z[1].n - a[1].n).map(([id, x]) => ({ n: x.n, w: x.w, name: CHAR[id].name, icon: iconOf('char', id) }));
+-      const lords = Object.entries(lordW).filter(([id, x]) => LORD[id] && x.n).sort((a, z) => z[1].n - a[1].n).map(([id, x]) => ({ n: x.n, w: x.w, name: LORD[id].name, icon: iconOf('lord', id) }));
+-      const n = g.total.n, w = g.total.w, party = (PARTY_CHIPS.find(x => x[0] === ((mine ? S.stats.party : S.stats.gParty) || 'all')) || [, '全人数'])[1];
+-      let period, tiles;
+-      if (mine) {
+-        const best = deep => { let b = 0, c = 0; [...runs].filter(r => (r.mode === 'deep') === deep).sort((a, z) => a.date.localeCompare(z.date) || a.updatedAt - z.updatedAt).forEach(r => { c = r.result === 'win' ? c + 1 : 0; b = Math.max(b, c); }); return b; };
+-        const p = S.stats.period; period = p === 'custom' ? `${md(S.stats.mFrom)}〜${md(S.stats.mTo || today())}` : { all: '全期間', 30: '直近30日', 7: '直近7日', today: '今日' }[p];
+-        tiles = [['戦数', String(n), `${w}勝 ${n - w}敗`], ['勝率', pct(w / n), '', true], ['最高連勝', String(Math.max(best(false), best(true))), '']];
+-      } else {
+-        period = S.stats.gPeriod && S.stats.gPeriod !== 'all' ? gPeriodLabel() : '全期間';
+-        tiles = [['出撃', n.toLocaleString('ja-JP'), `${w.toLocaleString('ja-JP')}勝 ${(n - w).toLocaleString('ja-JP')}敗`], ['勝率', pct(w / n), '', true], ['参加者', `${g.players}人`, '']];
+-      }
+-      const d = { scope: `${mine ? '' : 'みんなの統計・'}${period}・${party}`, tiles, charTitle: mine ? 'よく使う夜渡り' : 'よく使われる夜渡り', chars, lordTitle: '夜の王ごとの勝率', lords };
+-      toast('画像を作っています…');
+-      import('./shareimg.js').then(async m => { const res = await m.shareImage(await m.statsCardBlob(d), `夜渡り日記_${mine ? '戦績' : 'みんなの統計'}_${today()}.png`, SHARE_TEXT); if (res === 'saved') toast('画像を保存しました'); })
++    case 'statsImage': {  // 共有：「画像を保存」「Xで共有」を選ぶ（12/14 管理人）。画像は選んでいるあいだに先に作っておく
++      const sd = statsShareData(); if (!sd) return;
++      const sh = S.sheet = { type: 'statsShare', sd };
++      sh.blob = import('./shareimg.js').then(m => m.statsCardBlob(sd.d)).then(b => (sh.ready = b));
++      sh.blob.catch(err => console.error(err));
++      break;
++    }
++    case 'statsSave': {  // 画像を保存：スマホは共有シート（「画像を保存」で写真に入る）、ほかはダウンロード
++      const sh = S.sheet; if (sh?.type !== 'statsShare') return; S.sheet = null; render();
++      if (!sh.ready) toast('画像を作っています…');
++      sh.blob.then(b => import('./shareimg.js').then(m => m.shareImage(b, sh.sd.fname))).then(res => { if (res === 'saved') toast('画像を保存しました'); })
+         .catch(err => { console.error(err); toast('画像を作れませんでした'); });
+       return;
+     }
++    case 'statsX': {  // Xで共有：画像・数字のまとめ・#夜渡り日記・URLをまとめてXへ
++      const sh = S.sheet; if (sh?.type !== 'statsShare') return; S.sheet = null; render();
++      const { text, fname } = sh.sd;
++      // スマホ：共有シートで画像と文を一緒に渡す（Xを選ぶと、画像つきの投稿画面になる）。Xの投稿画面を直接開く方法では画像を渡せないため
++      // 押した直後でないと共有シートを出せないので、画像は共有の画面を開いたときに先に作ってある（sh.ready）
++      const file = sh.ready && new File([sh.ready], fname, { type: 'image/png' });
++      if (file && navigator.canShare?.({ files: [file], text })) {
++        navigator.share({ files: [file], text }).catch(e => { if (e.name !== 'AbortError') xIntent(sh); });
++        return;
++      }
++      if (!sh.ready && navigator.canShare) { toast('画像を作っています。もう一度「Xで共有」を押してください'); S.sheet = sh; break; }
++      xIntent(sh);  // パソコンなど：Xの投稿画面を開き、画像はコピーしておいて貼り付けてもらう
++      return;
++    }
+     case 'xOpen': window.open(X_URL, '_blank', 'noopener'); return;  // 12/14 管理人：X のお知らせ用アカウント
+     case 'shareApp': {
+       // アプリのURL（開いているページのアドレスから # などを除いたもの）をコピーする
