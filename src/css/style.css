@@ -2183,3 +2183,9 @@ html.k-locked nav.tabs { display: none; }
 .scope-row .scope-share { flex: none; min-height: 44px; padding: 0 14px; }
 .scope-row .scope-seg button { white-space: nowrap; padding: 9px 4px; }
 @media (max-width: 340px) { .scope-row .scope-share { padding: 0 10px; } }
+
+/* ■壺渡り：「これまで」の下の「共有」と、選ぶ画面（12/14） */
+.k-share-row { justify-content: center; margin-top: 8px; }
+.k-share-btns { display: grid; gap: 10px; padding: 4px 0 8px; }
+.k-share-btns .ghost { min-height: 48px; font-size: 15px; }
+.k-share-btns .hint { margin: 0; font-size: 13px; text-align: center; }

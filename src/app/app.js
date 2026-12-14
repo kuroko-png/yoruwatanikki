@@ -3262,7 +3262,7 @@ if (location.hash.startsWith('#build=')) {
   S.tab = 'builds'; S.sheet = d ? { type: 'import', data: d } : { type: 'import', err: true };
 }
 // ミニゲームに、使う道具を渡す（動き出すのは、タイトル横の小壺から開いたとき）
-initKotsubo({ prefs, shareText: SHARE_TEXT, save: () => save(db), toast, render: () => render(), liveRuns, ico, esc, CHAR, LORD, tab: () => S.tab, ui: () => (S.kui ||= {}),
+initKotsubo({ prefs, shareText: SHARE_TEXT, cardBase: CARD_BASE, save: () => save(db), toast, render: () => render(), liveRuns, ico, esc, CHAR, LORD, tab: () => S.tab, ui: () => (S.kui ||= {}),
   // 壺渡りのランキング：送る（一覧は送った返事に付いてくる）・管理人の操作（合言葉は app.js の管理人モードのもの）
   postOnline, adminKey, devHost: DEV_HOST });
 // 知識タブ（敵の情報・ボス判別など）に、使う道具を渡す

@@ -41,10 +41,11 @@ async function font(text, weight) {
   return (await fetch(url)).arrayBuffer();
 }
 // アイコン（アプリの icons/ から読み、画像の中に埋め込む）
-async function icon(kind, id) {
-  try { const r = await fetch(`${APP}icons/${kind}/${id}.png`, { cf: { cacheTtl: 86400 } }); if (!r.ok) return '';
+const icon = (kind, id) => asset(`icons/${kind}/${id}.png`);
+async function asset(path, type = 'image/png') {
+  try { const r = await fetch(`${APP}${path}`, { cf: { cacheTtl: 86400 } }); if (!r.ok) return '';
     const b = new Uint8Array(await r.arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
-    return `data:image/png;base64,${btoa(s)}`; } catch { return ''; }
+    return `data:${type};base64,${btoa(s)}`; } catch { return ''; }
 }
 
 async function card(d) {
@@ -75,14 +76,61 @@ async function card(d) {
     <div style="display:flex;margin-top:20px;gap:20px;flex:1">${cols.join('')}</div>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-top:16px;font-size:22px;color:${C.dim};font-weight:500">
       <span>ナイトレインの戦績記録アプリ（無料・登録なし）</span><span style="color:${C.fg};font-weight:800;font-size:26px">kuroko-png.github.io/yoruwatanikki</span></div></div>`;
+  return render(html);
+}
+// HTML を 1200×630 の PNG に（日本語の字は使う字だけ読む）
+async function render(html) {
   const flat = html.replace(/>\s+</g, '><').replace(/\s*\n\s*/g, ' ');  // タグの間の空白は、字として並べられてしまうので消す
-  const text = flat.replace(/<[^>]*>/g, '') + '0123456789%,/〜・人戦勝敗率出現ピック';
+  const text = flat.replace(/<[^>]*>/g, '') + '0123456789%,./〜・人戦勝敗率出現ピック位回マーク周';
   const [f5, f8] = await Promise.all([font(text, 500), font(text, 800)]);
   return new ImageResponse(flat, { width: 1200, height: 630, fonts: [{ name: 'NotoJP', data: f5, weight: 500, style: 'normal' }, { name: 'NotoJP', data: f8, weight: 800, style: 'normal' }] });
 }
+const FOOTER = `<div style="display:flex;justify-content:space-between;align-items:center;margin-top:16px;font-size:22px;color:${C.dim};font-weight:500">
+      <span>ナイトレインの戦績記録アプリ（無料・登録なし）</span><span style="color:${C.fg};font-weight:800;font-size:26px">kuroko-png.github.io/yoruwatanikki</span></div>`;
+const frame = (right, body) => `<div style="display:flex;flex-direction:column;width:1200px;height:630px;padding:34px 48px 26px;background:linear-gradient(180deg, ${C.bg1}, ${C.bg0});font-family:'NotoJP';color:${C.fg}">
+    <div style="display:flex;justify-content:space-between;align-items:center;height:56px">
+      <div style="display:flex;font-size:42px;font-weight:800;color:${C.accent}">夜渡り日記</div>
+      <div style="display:flex;font-size:26px;font-weight:500;color:${C.dim}">${right}</div></div>${body}${FOOTER}</div>`;
 
-function page(url, d) {
-  const img = `${url.origin}/img${url.search}`, t = esc(title(d)), s = esc(summary(d));
+// ── 壺渡り（12/14 管理人）：k＝h これまでの履歴（t 叩いた回数・mk マーク）／r 自分のランキング（sn シーズンの番号・m 壺の主・a マーク王・b 連打王・c 周回王の順位、av マーク・bv 連打・cv ★） ──
+// 大きな数は「1.2万」「3.4載」のように（アプリの fmtM と同じ）
+const UNITS = [[1e68, '無量大数'], [1e64, '不可思議'], [1e60, '那由他'], [1e56, '阿僧祇'], [1e52, '恒河沙'], [1e48, '極'], [1e44, '載'], [1e40, '正'], [1e36, '澗'], [1e32, '溝'],
+  [1e28, '穣'], [1e24, '秭'], [1e20, '垓'], [1e16, '京'], [1e12, '兆'], [1e8, '億'], [1e4, '万']];
+function fmtM(n) {
+  n = Math.floor(n); if (n < 1e4) return n.toLocaleString('ja-JP');
+  const u = UNITS.find(([v]) => n >= v), x = n / u[0];
+  return `${x >= 1000 ? Math.floor(x).toLocaleString('ja-JP') : x >= 100 ? x.toFixed(0) : x.toFixed(1)}${u[1]}`;
+}
+function parseK(sp) {
+  const big = k => { const v = Number(sp.get(k)); return Number.isFinite(v) && v >= 0 ? Math.min(v, 1e300) : 0; };
+  const int = (k, max) => Math.min(Math.max(0, Math.floor(Number(sp.get(k))) || 0), max);
+  if (sp.get('k') === 'h') return { kind: 'h', taps: int('t', 1e12), mark: big('mk') };
+  return { kind: 'r', sn: int('sn', 99), m: int('m', 1e6), a: int('a', 1e6), av: big('av'), b: int('b', 1e6), bv: int('bv', 1e12), c: int('c', 1e6), cv: int('cv', 999) };
+}
+const rk = r => r ? `${num(r)}位` : '-';
+const kTitle = d => d.kind === 'h' ? '夜渡り日記・壺渡りのこれまで' : `夜渡り日記・壺渡り${d.sn ? ` シーズン${d.sn}` : ''}の順位`;
+const kSummary = d => d.kind === 'h' ? `壺を${num(d.taps)}回叩いて、${fmtM(d.mark)}マーク稼いだ`
+  : `壺の主 ${rk(d.m)}・マーク王 ${rk(d.a)}・連打王 ${rk(d.b)}・周回王 ${rk(d.c)}`;
+async function kcard(d) {
+  const box = (inner, extra = '') => `<div style="display:flex;flex-direction:column;flex:1;padding:22px 30px;background:${C.panel};border:2px solid ${C.line};border-radius:22px;${extra}">${inner}</div>`;
+  const lab = t => `<div style="display:flex;font-size:26px;color:${C.dim};font-weight:500">${t}</div>`;
+  if (d.kind === 'h') {
+    const big = (t, v, unit) => box(`${lab(t)}<div style="display:flex;align-items:baseline;margin-top:6px"><span style="font-size:${v.length > 8 ? 76 : 88}px;font-weight:800;color:${C.accent}">${esc(v)}</span><span style="font-size:34px;font-weight:800;margin-left:12px">${unit}</span></div>`, 'justify-content:center');
+    const jar = await asset('icons/kotsubo/jar.svg', 'image/svg+xml');
+    return render(frame('壺渡り・これまで', `<div style="display:flex;flex:1;gap:24px;margin-top:22px">
+      <div style="display:flex;width:300px;align-items:center;justify-content:center;background:${C.panel};border:2px solid ${C.line};border-radius:22px">${jar ? `<img src="${jar}" width="220" height="220" />` : ''}</div>
+      <div style="display:flex;flex-direction:column;flex:1;gap:20px">${big('これまでに壺を叩いた回数', num(d.taps), '回')}${big('これまでに稼いだマーク', fmtM(d.mark), 'マーク')}</div></div>`));
+  }
+  const tile = (t, r, v) => box(`${lab(t)}<div style="display:flex;font-size:64px;font-weight:800;color:${r ? C.fg : C.dim};margin-top:auto">${rk(r)}</div><div style="display:flex;font-size:26px;color:${C.dim};font-weight:500;margin-top:4px">${v}</div>`);
+  return render(frame(`壺渡り${d.sn ? `・シーズン${d.sn}` : ''}`, `
+    <div style="display:flex;align-items:center;margin-top:18px;height:170px;padding:0 36px;background:${C.panel2};border:3px solid ${C.accent};border-radius:24px">
+      <div style="display:flex;font-size:40px;font-weight:800;color:${C.accent}">壺の主</div>
+      <div style="display:flex;margin-left:auto;font-size:120px;font-weight:800;color:${C.accent}">${rk(d.m)}</div></div>
+    <div style="display:flex;flex:1;gap:20px;margin-top:20px">${tile('マーク王', d.a, d.a ? `${fmtM(d.av)} マーク` : '')}${tile('連打王', d.b, d.b ? `${num(d.bv)} 回` : '')}${tile('周回王', d.c, d.c ? `${num(d.cv)}周` : '')}</div>`));
+}
+
+function page(url, imgPath, title0, summary0) {
+  const img = `${url.origin}${imgPath}${url.search}`, t = esc(title0), s = esc(summary0);
   return `<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><title>${t}</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta property="og:type" content="website"><meta property="og:site_name" content="夜渡り日記">
@@ -101,13 +149,16 @@ export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('', { status: 405 });
-    if (url.pathname === '/s') return new Response(page(url, parse(url.searchParams)), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=86400' } });
-    if (url.pathname === '/img') {
+    const html = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=86400' };
+    if (url.pathname === '/s') { const d = parse(url.searchParams); return new Response(page(url, '/img', title(d), summary(d)), { headers: html }); }
+    if (url.pathname === '/k') { const d = parseK(url.searchParams); return new Response(page(url, '/kimg', kTitle(d), kSummary(d)), { headers: html }); }
+    if (url.pathname === '/img' || url.pathname === '/kimg') {
+      const make = url.pathname === '/img' ? () => card(parse(url.searchParams)) : () => kcard(parseK(url.searchParams));
       const cache = caches.default, key = new Request(url.toString() + (url.search ? '&' : '?') + '_v=3');  // 見た目を変えたら v を上げる（前の画像が残らないように）
       const hit = await cache.match(key); if (hit) return hit;
       try {
         // 画像を作る部品は、最初の1回だけ準備する作り。同時に2つ来ると準備が重なって失敗するので、1つずつ順に作る
-        const run = gate.then(() => card(parse(url.searchParams))).then(r => r.arrayBuffer()); gate = run.catch(() => {});
+        const run = gate.then(make).then(r => r.arrayBuffer()); gate = run.catch(() => {});
         const body = await run;
         const res = new Response(body, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=31536000, immutable' } });
         ctx.waitUntil(cache.put(key, res.clone())); return res;

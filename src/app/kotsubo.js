@@ -584,7 +584,6 @@ function lordsBody(k, past) {
     ${!past && now >= SEASON.end ? '<p class="hint">このシーズンは終わりました。おつかれさまでした！</p>' : ''}
     ${!loaded ? `<p class="hint">${rankFailed ? '読み込めませんでした。通信できる所で、もう一度開いてください。' : '読み込んでいます…'}</p>` : `<p class="k-rank-me">${nbOnly ? '🔰の中で、' : ''}あなたは <b>${idx >= 0 ? `${idx + 1}位` : nbOnly ? '（🔰ではありません）' : '-'}</b>${idx >= 0 ? `（${val(mineV)}）${past ? 'でした' : ''}` : past && !nbOnly ? '（参加していませんでした）' : ''}</p>
     ${list.length ? `<ol class="k-rank-list">${rows}</ol>${pager}` : `<p class="hint">${nbOnly ? '🔰の人は、まだいません。' : 'まだ誰も参加していません。'}</p>`}`}
-    ${loaded && (src.master || []).some(x => x.rid === me) ? `<div class="share-img-row"><button class="ghost" data-act="kShareImg" data-v="${P}">画像で共有</button></div>` : ''}
     ${id === 'renda' && !past ? '<p class="k-renda-note">連打ツールに縋るなかれ。<br>絡繰の指で玉座に就こうとも、誰も汝を王とは認めぬ。<br>鍛え上げし己が指で、壺を叩け。</p>' : ''}
     ${past ? '' : `<button class="link-btn dim-link k-rank-leave" data-act="kRankLeave">${ui.rankConfirm === 'leave' ? 'もう一度押すと、ランキングから抜けます' : 'ランキングから抜ける'}</button>`}`;
 }
@@ -812,6 +811,7 @@ export function viewKotsubo() {
     ${Date.now() < RENDA_SHOW && !rendaBoxOff(k) ? `<section class="card-sec k-rank k-renda"><div class="sec-head"><h2>🥊 連打王</h2></div><div id="k-renda-body">${rendaBody(k)}</div></section>` : ''}
     ${pastSeasons().length ? `<section class="card-sec k-rank k-season"><div class="sec-head"><h2>🏆 シーズンの結果</h2><div class="chips">${pastSeasons().map(x => `<button class="chip mini" data-act="kSeason" data-v="${x.id}" aria-pressed="${S().seasonOpen === x.id}">${x.name}</button>`).join('')}</div></div><div id="k-season-body" ${S().seasonOpen ? '' : 'hidden'}>${seasonBody(k)}</div></section>` : ''}
     <p class="hint k-stats">これまで<br>${[`${fmtM(k.total)} マーク`, `${fmtM(k.taps)} 回叩いた`, `常夜の小壺 ${k.jars || 0} 回`, `討伐 ${k.lords || 0}/${BOSSES.length}`, d ? `深度${d}` : ''].filter(Boolean).join('<br>')}</p>
+    <div class="share-img-row k-share-row"><button class="ghost" data-act="kShare">共有</button></div>
     <button class="link-btn dim-link k-reset ${S().confirmReset ? 'danger-text' : ''}" data-act="kReset">${S().confirmReset ? 'もう一度押すと、小壺のデータを最初からにします' : '最初からやり直す'}</button>
   </div>`;
 }
@@ -866,6 +866,23 @@ function openUnits(k) {
   box.querySelector('.now')?.scrollIntoView({ block: 'center' });
 }
 function closeUnits() { $('k-units')?.remove(); }
+// 共有の選択肢（12/14 管理人）。ランキングは、参加していて今のシーズンの一覧に自分がいるときだけ選べる
+const rankJoined = k => !!k.rankJoin;
+function myBoards(k) {
+  const src = rankList?.boards, me = k.rankMe?.rid; if (!src || !me || !(src.master || []).some(x => x.rid === me)) return null;
+  const pos = bid => { const list = src[bid] || [], i = list.findIndex(x => x.rid === me); const v = list[i]?.v || 0; return { r: i >= 0 && v > 0 ? i + 1 : 0, v, loops: list[i]?.loops || 0 }; };  // まだ数字がない（0）王は順位なし
+  return { master: pos('master'), mark: pos('mark'), renda: pos('renda'), loop: pos('loop') };
+}
+function openShare(k) {
+  closeShare(); const box = document.createElement('div'); box.id = 'k-share'; document.body.appendChild(box);
+  const rankOk = !!myBoards(k);
+  box.innerHTML = `<div class="scrim" data-act="kShareClose"></div><div class="sheet k-prep k-share" role="dialog" aria-label="壺渡りを共有">
+    <div class="sheet-head"><h2>壺渡りを共有</h2><button class="ghost" data-act="kShareClose">閉じる</button></div>
+    <div class="k-share-btns"><button class="primary" data-act="kShareHist">これまでの履歴を共有</button>
+      <button class="ghost" data-act="kShareRank">自分のランキングを共有</button>
+      ${rankOk ? '' : `<p class="hint">${rankJoined(k) ? 'ランキングを読み込んでいます。読み込めたら選べます。' : 'ランキングに参加すると、自分の順位を共有できます。'}</p>`}</div></div>`;
+}
+function closeShare() { $('k-share')?.remove(); }
 // 「3・2・1」：数字を大きく出してから、戦いを始める。カウントダウン中は叩けない
 function startCountdown(onGo, goText = '挑め！') {
   stopCountdown();
@@ -1003,19 +1020,25 @@ export function kotsuboAct(a, v) {
       const all = src?.[boardId(u)] || [], list = u.nbOnly ? all.filter(x => x.nb) : all, idx = list.findIndex(x => x.rid === meId);
       const cur = u.page ?? (idx >= 0 ? Math.floor(idx / PAGE) : 0); u.page = w === 'me' ? null : Math.max(0, cur + (w === 'next' ? 1 : -1)); }
     paint(); return false; }
-  // 順位を1枚の画像にして共有（12/14 管理人）。data-v が「p:」なら終わったシーズンの結果
-  if (a === 'kShareImg') {
-    const past = v === 'p:', d = past ? seasonRes[ui.seasonOpen]?.data : null, src = past ? d?.boards : rankList?.boards, me = past ? d?.rid : k.rankMe?.rid;
-    const SS = past ? SEASONS.find(x => x.id === ui.seasonOpen) : SEASON; if (!src || !SS) return false;
-    const pos = bid => { const list = src[bid] || [], i = list.findIndex(x => x.rid === me); return { i, x: list[i], n: list.length }; };
-    const pt = v => `${(Math.round(v * 10) / 10).toLocaleString('ja-JP', { maximumFractionDigits: 1 })}点`;
-    const val = (bid, v) => bid === 'mark' ? `${fmtM(v)} マーク` : bid === 'renda' ? `${Math.floor(v).toLocaleString('ja-JP')}回` : pt(v);
-    const m = pos('master');
-    const data = { season: SS.name, label: SS.label, over: Date.now() >= SS.end, loops: m.x?.loops || 0, master: { rank: m.i + 1, total: m.n, v: m.x ? val('master', m.x.v) : null },
-      boards: BOARDS.filter(b => b[0] !== 'master').map(([bid, label]) => { const q = pos(bid); return [label, q.i >= 0 ? `${q.i + 1}位` : '-', q.x ? val(bid, q.x.v) : '']; }) };
-    H.toast('画像を作っています…');
-    import('./shareimg.js').then(async mod => { const res = await mod.shareImage(await mod.kotsuboCardBlob(data), `夜渡り日記_壺渡り_${SS.name}.png`, H.shareText); if (res === 'saved') H.toast('画像を保存しました'); })
-      .catch(err => { console.error(err); H.toast('画像を作れませんでした'); });
+  // 共有（12/14 管理人）：「これまで」の下の「共有」→ これまでの履歴か、自分のランキングを選ぶ → X の投稿画面（統計と同じリンクカード。tools/card の /k）
+  if (a === 'kShare') { if (rankJoined(k) && !myBoards(k)) rankSend(true); openShare(k); return false; }
+  if (a === 'kShareClose') { closeShare(); return false; }
+  if (a === 'kShareHist' || a === 'kShareRank') {
+    let q, head;
+    if (a === 'kShareHist') {
+      q = { k: 'h', t: Math.floor(k.taps || 0), mk: Math.floor(k.total || 0).toExponential(3) };
+      head = `壺渡りで、これまでに${(k.taps || 0).toLocaleString('ja-JP')}回 壺を叩いて、${fmtM(k.total || 0)}マーク稼いだ`;
+    } else {
+      const b = myBoards(k); if (!b) { H.toast(rankJoined(k) ? 'ランキングを読み込んでいます。少し待ってから、もう一度押してください' : 'ランキングに参加すると、共有できます'); if (rankJoined(k)) rankSend(true); return false; }
+      const sn = (SEASON.name.match(/\d+/) || [''])[0];
+      q = { k: 'r', sn, m: b.master.r, a: b.mark.r, av: Math.floor(b.mark.v).toExponential(3), b: b.renda.r, bv: Math.floor(b.renda.v), c: b.loop.r, cv: b.loop.loops };
+      const rt = r => r ? `${r}位` : '-';
+      head = `壺渡り ${SEASON.name}の順位\n壺の主 ${rt(b.master.r)}・マーク王 ${rt(b.mark.r)}・連打王 ${rt(b.renda.r)}・周回王 ${rt(b.loop.r)}`;
+    }
+    closeShare();
+    const card = `${H.cardBase}/k?${new URLSearchParams(q)}`;
+    const el = document.createElement('a'); el.href = `https://x.com/intent/post?text=${encodeURIComponent(`${head}\n#夜渡り日記 #ナイトレイン\n${card}`)}`; el.target = '_blank'; el.rel = 'noopener';
+    document.body.append(el); el.click(); el.remove();  // 新しい画面で X を開く（この画面は残す）
     return false; }
   if (a === 'kUnitsClose') { closeUnits(); return false; }
   // 夜の王の欄の「!」：説明を出す
