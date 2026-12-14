@@ -1038,7 +1038,7 @@ export function kotsuboAct(a, v) {
       const rt = r => r ? `${r}位` : '-';
       head = `壺渡り ${SEASON.name}の順位\n壺の主 ${rt(b.master.r)}・マーク王 ${rt(b.mark.r)}・連打王 ${rt(b.renda.r)}・周回王 ${rt(b.loop.r)}`;
     }
-    closeShare();
+    closeShare(); H.countEvent?.(a === 'kShareHist' ? 'act:k_share_h' : 'act:k_share_r');
     const card = `${H.cardBase}/k?${new URLSearchParams(q)}`;
     const el = document.createElement('a'); el.href = `https://x.com/intent/post?text=${encodeURIComponent(`${head}\n#夜渡り日記 #ナイトレイン\n${card}`)}`; el.target = '_blank'; el.rel = 'noopener';
     document.body.append(el); el.click(); el.remove();  // 新しい画面で X を開く（この画面は残す）

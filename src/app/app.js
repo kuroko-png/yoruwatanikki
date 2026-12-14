@@ -402,7 +402,7 @@ function saveRecord() {
   if (f.party !== 'solo') { prefs().mates = [f.mate0 || '', f.mate1 || '']; prefs().mateStyles = [f.mateStyle0 || '', f.mateStyle1 || '']; prefs().friends = friendsOf(f); }
   if (friendsOf(f).length) prefs().friendNames = [...new Set([...friendsOf(f), ...(prefs().friendNames || [])])].slice(0, FRIEND_KEEP);  // 呼び名の候補（新しく使った順）  // 味方の夜渡りは、次の記録でもそのまま（固定のときに入れ直さなくてよいように）
   db.runs.push({ id: newId, ...fields, presetRev: p ? presetRev(p) : null, createdAt: Date.now(), updatedAt: Date.now(), deleted: false });
-  S.undo = { type: 'add', id: newId };
+  S.undo = { type: 'add', id: newId }; countEvent('act:record');  // 記録した（回数と、記録した端末の数）
   toast(`${LORD[f.lordId].name}戦の${f.result === 'win' ? '勝利' : '敗北'}を記録しました`, { act: 'undo', label: '取り消す' });
   // 日付は、過去の日を選んでいたら、続けて記録しやすいようにそのまま残す（「今日」のままなら次も今日）
   // 夜の王はグラディウス、夜渡りは「未選択」に戻す（前回のまま記録してしまわないように）。ビルドは夜渡りを選ぶと、その夜渡りで前回使ったものが入る
@@ -723,7 +723,29 @@ let viewLast = '';
 const viewsLoad = () => { try { return JSON.parse(localStorage.getItem(VIEW_KEY) || 'null') || {}; } catch { return {}; } };
 const viewsSave = v => { try { localStorage.setItem(VIEW_KEY, JSON.stringify(v)); } catch { /* 数えられなくても動く */ } };
 // 1端末1日1回の数（12/14 管理人：同じ端末が何回も開いた分を除いた「何台が見たか」）。その日はじめての画面だけ「u:画面の名前」を1つ足す（送ったあとも、その日の印は残す）
-function viewUniq(v, d, name) { if (v.seenDay !== d) { v.seen = {}; v.seenDay = d; } if (!v.seen[name]) { v.seen[name] = 1; v.c['u:' + name] = (v.c['u:' + name] || 0) + 1; } }
+function viewUniq(v, d, name) { if (v.seenDay !== d) { v.seen = {}; v.seenDay = d; } if (!v.seen[name]) { v.seen[name] = 1; v.c['u:' + name] = (v.c['u:' + name] || 0) + 1; } viewDaily(v, d); }
+// 1日1回だけ送る「端末のようす」（12/14 管理人：これからの統計のため。どれも1台1日1回・端末の番号は送らない）
+//   _new＝はじめて開いた端末／c:週＝使い始めた週（その週の月曜の日付。続けて使っている人の割合＝継続率を出すため。前から使っている端末は、いちばん古い記録の日から。分からなければ c:old）
+//   os:端末の種類（ios android win mac other）／mode:pwa（ホーム画面のアプリ）か mode:web（ブラウザ）／v:アプリの版
+const monday = day => { const t = new Date(day + 'T12:00:00'); t.setDate(t.getDate() - (t.getDay() + 6) % 7); return ymd(t); };
+function viewDaily(v, d) {
+  if (v.dailyDay === d) return;
+  try {
+    const p = prefs(); if (!p) return;
+    if (!p.firstDay) {  // はじめて数える日：前から使っていた端末か（記録がある・前に数を送った）を見て、使い始めた日を決める
+      const runs = (db.runs || []).map(r => r.date).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x || '')).sort(), had = runs.length > 0 || !!v.sentDay;
+      p.firstDay = had ? (runs[0] || 'old') : d; p.firstNew = !had; save(db);
+    }
+    const ua = navigator.userAgent || '', os = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'ios' : /Android/.test(ua) ? 'android' : /Windows/.test(ua) ? 'win' : /Mac/.test(ua) ? 'mac' : 'other';
+    const pwa = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+    const add = k => { v.c[k] = (v.c[k] || 0) + 1; };
+    if (p.firstNew && p.firstDay === d) add('_new');
+    add('c:' + (p.firstDay === 'old' ? 'old' : monday(p.firstDay)));
+    add('os:' + os); add(pwa ? 'mode:pwa' : 'mode:web');
+    if (CHANGELOG[0]?.v) add('v:' + String(CHANGELOG[0].v).toLowerCase());
+    v.dailyDay = d;
+  } catch { /* 数えられなくても動く */ }
+}
 function countView(name) {
   if (!name || name === viewLast) return; const opened = !viewLast; viewLast = name;
   const v = viewsLoad(), d = today();
@@ -755,7 +777,10 @@ function sendViews() {
   if (!jobs.length) return;
   // 送ったことにしてから送る（届かなかった分は数えない。二重に数えないほうを優先）
   if (v.old) delete v.old; if (v.day) { v.c = {}; if (v.first) { v.first = false; v.sentDay = v.day; } } viewsSave(v);
-  jobs.forEach(([, day, counts, first]) => { try { fetch(ONLINE_URL, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ type: 'views', day, counts, first, clientId: 'views' }) }).catch(() => {}); } catch { /* 送れなくても動く */ } });
+  // 受け取り口は1回に40項目までしか受け取らないので、35項目ずつに分けて送る（「今日はじめて」の印は最初の1回だけ）
+  jobs.forEach(([, day, counts, first]) => { const ks = Object.keys(counts); for (let i = 0; i < ks.length; i += 35) {
+    const part = Object.fromEntries(ks.slice(i, i + 35).map(k => [k, counts[k]]));
+    try { fetch(ONLINE_URL, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ type: 'views', day, counts: part, first: first && i === 0, clientId: 'views' }) }).catch(() => {}); } catch { /* 送れなくても動く */ } } });
 }
 // 引き継ぎコードで取り出す
 async function cloudFetch(code) {
@@ -3003,6 +3028,7 @@ document.addEventListener('click', e => {
     case 'pubShareBack': S.sheet = { type: 'pubShare', id: null }; break;
     case 'pubShareNeta': { const sh = S.sheet, p = presetById(sh.id); sh.note = document.getElementById('pubshare-note')?.value ?? sh.note; sh.neta = !(sh.neta ?? !!p?.neta); break; }
     case 'pubShareGo': {
+      countEvent('act:pub_build');
       const sh = S.sheet, d = presetById(sh.id); if (!d) break;
       const note = (document.getElementById('pubshare-note')?.value ?? '').trim();
       if (ngHit(d.nameAuto ? '' : d.name) || ngHit(d.weaponName) || ngHit(note)) { toast('名前・武器名・説明に不適切な言葉が含まれているため、公開できません'); break; }
@@ -3157,6 +3183,7 @@ document.addEventListener('click', e => {
       break;
     }
     case 'statsSave': {  // 画像を保存：スマホは共有シート（「画像を保存」で写真に入る）、ほかはダウンロード
+      countEvent('act:save_stats');
       const sh = S.sheet; if (sh?.type !== 'statsShare') return; S.sheet = null; render();
       if (!sh.ready) toast('画像を作っています…');
       sh.blob.then(b => import('./shareimg.js').then(m => m.shareImage(b, sh.sd.fname))).then(res => { if (res === 'saved') toast('画像を保存しました'); })
@@ -3164,13 +3191,14 @@ document.addEventListener('click', e => {
       return;
     }
     case 'statsX': {  // Xで共有（12/14 管理人）：数字のまとめと、統計の画像が出るリンク（リンクカード）を入れて X の投稿画面を開く。画像の貼り付けはいらない
-      const sh = S.sheet; if (sh?.type !== 'statsShare') return; S.sheet = null; render();
+      const sh = S.sheet; if (sh?.type !== 'statsShare') return; S.sheet = null; render(); countEvent('act:share_stats');
       const a = document.createElement('a'); a.href = `https://x.com/intent/post?text=${encodeURIComponent(sh.sd.text)}`; a.target = '_blank'; a.rel = 'noopener';
       document.body.append(a); a.click(); a.remove();  // 新しい画面で開く（window.open の noopener は null を返すので使わない）。この画面は残す
       return;
     }
     case 'xOpen': window.open(X_URL, '_blank', 'noopener'); return;  // 12/14 管理人：X のお知らせ用アカウント
     case 'shareApp': {
+      countEvent('act:share_app');
       // アプリのURL（開いているページのアドレスから # などを除いたもの）をコピーする
       const url = location.origin + location.pathname;
       const done = () => toast('URLをコピーしました。LINEなどに貼り付けて送ってください');
@@ -3264,7 +3292,7 @@ if (location.hash.startsWith('#build=')) {
   S.tab = 'builds'; S.sheet = d ? { type: 'import', data: d } : { type: 'import', err: true };
 }
 // ミニゲームに、使う道具を渡す（動き出すのは、タイトル横の小壺から開いたとき）
-initKotsubo({ prefs, shareText: SHARE_TEXT, cardBase: CARD_BASE, save: () => save(db), toast, render: () => render(), liveRuns, ico, esc, CHAR, LORD, tab: () => S.tab, ui: () => (S.kui ||= {}),
+initKotsubo({ prefs, shareText: SHARE_TEXT, cardBase: CARD_BASE, countEvent, save: () => save(db), toast, render: () => render(), liveRuns, ico, esc, CHAR, LORD, tab: () => S.tab, ui: () => (S.kui ||= {}),
   // 壺渡りのランキング：送る（一覧は送った返事に付いてくる）・管理人の操作（合言葉は app.js の管理人モードのもの）
   postOnline, adminKey, devHost: DEV_HOST });
 // 知識タブ（敵の情報・ボス判別など）に、使う道具を渡す
