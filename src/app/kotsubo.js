@@ -484,7 +484,7 @@ let rankSentAt = 0, rankList = null, rankListAt = 0, rankLoading = false, rankFa
 const SEASONS = [
   { id: '2026-11-26', name: 'シーズン1', label: '11/26（木）12:00〜11/29（日）23:59', start: Date.parse('2026-11-26T12:00:00+09:00'), end: Date.parse('2026-11-29T23:59:00+09:00') },
   { id: '2026-11-30', name: 'シーズン2', label: '11/30（月）0:00〜12/6（日）23:59', start: Date.parse('2026-11-30T00:00:00+09:00'), end: Date.parse('2026-12-06T23:59:00+09:00') },
-  { id: '2026-12-15', name: 'シーズン3', label: '12/15（火）12:00〜12/21（日）23:59', start: Date.parse('2026-12-15T12:00:00+09:00'), end: Date.parse('2026-12-21T23:59:00+09:00') },
+  { id: '2026-12-15', name: 'シーズン3', label: '12/14（月）12:00〜12/21（日）23:59', start: Date.parse('2026-12-14T12:00:00+09:00'), end: Date.parse('2026-12-21T23:59:00+09:00') },
 ];
 const curSeason = () => SEASONS.filter(x => x.start <= Date.now()).pop() || SEASONS[0];
 let RENDA = curSeason(), RENDA_SHOW = RENDA.end + 7 * 86400e3;

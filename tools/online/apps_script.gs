@@ -80,7 +80,7 @@ const KOTSUBO_NEW_MAX = KOTSUBO_FLOOR * Math.pow(10, KOTSUBO_SLACK_LOG10);
 const SEASONS = [
   { id: '2026-11-26', start: '2026-11-26T12:00:00+09:00', end: '2026-11-29T23:59:00+09:00' },
   { id: '2026-11-30', start: '2026-11-30T00:00:00+09:00', end: '2026-12-06T23:59:00+09:00' },
-  { id: '2026-12-15', start: '2026-12-15T12:00:00+09:00', end: '2026-12-21T23:59:00+09:00' },
+  { id: '2026-12-15', start: '2026-12-14T12:00:00+09:00', end: '2026-12-21T23:59:00+09:00' },  // 12/14 管理人：1日早めて 12/14 12:00 から。id はそのまま（連打の点の切り替えなどが id で決まっているため）
 ].map(x => ({ id: x.id, start: new Date(x.start).getTime(), end: new Date(x.end).getTime() }));
 const CUR_SEASON_ = SEASONS.filter(x => x.start <= Date.now()).pop() || SEASONS[0];
 // 連打王（期間限定）
@@ -105,8 +105,9 @@ const LOOP0_ZERO = SEASON_ID === '2026-11-30';
 const killsOf_ = v => String(v[10] ?? '') === '' ? Math.round((Number(v[8]) || 0) / 20) : Number(v[10]) || 0;  // v＝B列から。kills がまだない行（前の数え方の点）は、点から倒した数を見積もる
 const loopPts_ = (kills, loops, loop0, days) => 10 * Math.min(Math.max(0, kills), days * KILL_PER_DAY) + loopBonus_(loops) - loopBonus_(Math.min(Math.max(0, loop0), loops));
 // 日本の日付で数える（アプリの「1日10体」と同じ。シーズン3は 12:00 始まりなので、24時間ごとだと 0:00〜12:00 に上限が1日分少なくなるため）
+// 日数の上限は8日（シーズン3は 12/14 12:00〜12/21 で、日本の日付で8日にまたがるため。12/14 管理人：1日早めた）
 const jstDay_ = t => Math.floor((t + 9 * 3600e3) / 864e5);
-const seasonDays_ = () => Math.min(7, Math.max(1, jstDay_(Date.now()) - jstDay_(CUR_SEASON_.start) + 1));
+const seasonDays_ = () => Math.min(8, Math.max(1, jstDay_(Date.now()) - jstDay_(CUR_SEASON_.start) + 1));
 const digits_ = n => n >= 1 ? Math.floor(Math.log10(n)) + 1 : 0;
 const KOTSUBO_TOP = 10;  // 上位10人だけ返す。参加している人数は返さない（分母は見せない）
 const ridOf_ = clientId => Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, 'kotsubo:' + clientId).slice(0, 6).map(b => ((b + 256) % 256).toString(16).padStart(2, '0')).join('');
@@ -593,7 +594,7 @@ function boards_(id, bans, ss) {  // ss＝終わったシーズン（season_resu
   if (hit) return JSON.parse(hit);
   const tag = id.replace(/-/g, ''), ks = sheet_('kotsubo_' + tag, KOTSUBO_COLS), rs = sheet_('renda_' + tag, RENDA_COLS), ppl = {};
   // 列：B=rid, C=total, I=loops, J=pts, K=nb, L=kills, M=loop0, N=fix。周回王の点は、倒した数と★からここで数え直す（前の数え方の点の行も、新しい数え方で出す）
-  const days = ss && ss.end <= Date.now() ? Math.min(7, Math.max(1, Math.ceil((ss.end - ss.start) / 864e5))) : seasonDays_();
+  const days = ss && ss.end <= Date.now() ? Math.min(8, Math.max(1, Math.ceil((ss.end - ss.start) / 864e5))) : seasonDays_();
   (ks.getLastRow() > 1 ? ks.getRange(2, 2, ks.getLastRow() - 1, 13).getValues() : []).forEach(v => { if (!v[0] || bans[v[0]]) return;
     const a = adjRow_(v), l0 = String(v[11] ?? '') === '' ? (id === '2026-11-30' ? 0 : a.loops) : Number(v[11]) || 0;
     ppl[v[0]] = { rid: a.rid, mark: a.total, loops: a.loops, pts: loopPts_(killsOf_(v), a.loops, l0, days), lb: loopBonus_(a.loops) - loopBonus_(Math.min(Math.max(0, l0), a.loops)), nb: String(v[9]) === '1', taps: 0 }; });
