@@ -2183,3 +2183,8 @@ html.k-locked nav.tabs { display: none; }
 .scope-row .scope-share { flex: none; min-height: 44px; padding: 0 14px; }
 .scope-row .scope-seg button { white-space: nowrap; padding: 9px 4px; }
 @media (max-width: 340px) { .scope-row .scope-share { padding: 0 10px; } }
+
+/* ■統計：「Xで共有」の2段階目（コピーしたあとに「Xを開く」）（12/14） */
+.x-step-note { margin: 0 0 10px; font-size: 13px; color: var(--dim); line-height: 1.6; }
+a.primary.x-open { display: block; text-align: center; text-decoration: none; box-sizing: border-box; }
+.form-actions a.primary.x-open { width: 100%; }

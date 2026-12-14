@@ -2436,17 +2436,16 @@ function statsShareData() {
   return { d, fname: `夜渡り日記_${mine ? '戦績' : 'みんなの統計'}_${today()}.png`, text: `${head}\n${SHARE_TEXT}` };
 }
 // 統計の「共有」を押したあとの選択肢（12/14 管理人）
-const statsShareSheet = () => `<div class="scrim" data-act="sClose"></div><div class="sheet" role="dialog" aria-label="統計を共有">
+// Xの投稿画面（#夜渡り日記・URL入り）。日本語はリンクの中で長い記号の列になり、開く前の確認画面のURLがとても長くなるので、数字のまとめは入れない（数字は画像にある）
+const X_POST_URL = `https://x.com/intent/post?text=${encodeURIComponent(SHARE_TEXT)}`;
+// 「Xで共有」は2段階（12/14 管理人）：①画像をコピー ②「Xを開く」（本物のリンク）で X へ。X のリンクでは画像を渡せないので、投稿欄に貼り付けてもらう
+// コピーと X を開くのを同時にすると、iPhone では画面を離れたときにコピーが止まって、貼り付けられなかったため。コピーできない端末は「画像を保存」から付けてもらう
+const statsShareSheet = () => { const st = S.sheet?.xStep, xa = `<a class="primary x-open" href="${X_POST_URL}" target="_blank" rel="noopener">Xを開く</a>`;
+  return `<div class="scrim" data-act="sClose"></div><div class="sheet" role="dialog" aria-label="統計を共有">
     <div class="sheet-head"><h2>統計を共有</h2><button class="ghost" data-act="sClose">閉じる</button></div>
-    <div class="form-actions"><button class="ghost" data-act="statsSave">画像を保存</button><button class="primary" data-act="statsX">Xで共有</button></div></div>`;
-// Xの投稿画面を開く（#夜渡り日記・URL入り）。日本語はリンクの中で長い記号の列になり、開く前の確認画面のURLがとても長くなるので、数字のまとめは入れない（数字は画像にある）。画像は渡せないので、コピーしておいて投稿欄に貼り付けてもらう。コピーできなければ保存してもらう
-function xIntent(sh) {
-  let copied = null;
-  try { if (window.ClipboardItem && navigator.clipboard?.write) copied = navigator.clipboard.write([new ClipboardItem({ 'image/png': sh.ready || sh.blob })]); } catch { copied = null; }
-  const a = document.createElement('a'); a.href = `https://x.com/intent/post?text=${encodeURIComponent(SHARE_TEXT)}`; a.target = '_blank'; a.rel = 'noopener'; document.body.append(a); a.click(); a.remove();  // 新しい画面で開く。この画面は残す
-  (copied || Promise.reject()).then(() => toast('画像をコピーしました。Xの投稿欄に貼り付けてください'),
-    () => sh.blob.then(b => import('./shareimg.js').then(m => m.shareImage(b, sh.sd.fname))).then(res => { if (res === 'saved') toast('画像を保存しました。Xの投稿に付けてください'); }, () => {}));
-}
+    ${st === 'copied' ? `<p class="x-step-note">画像をコピーしました。Xの投稿欄を長押しして「ペースト」すると、画像が付きます。</p>${xa}`
+    : st === 'nocopy' ? `<p class="x-step-note">この端末では画像をコピーできませんでした。「画像を保存」で写真に入れてから、Xの投稿で画像を付けてください。</p><div class="form-actions"><button class="ghost" data-act="statsSave">画像を保存</button>${xa}</div>`
+    : `<div class="form-actions"><button class="ghost" data-act="statsSave">画像を保存</button><button class="primary" data-act="statsX">Xで共有</button></div>`}</div>`; };
 // データ管理：見出しなしで、よく使う順に1行ずつ。バックアップは1行にまとめ、押すと引き継ぎコードなどの画面を開く
 function menuSheet() {
   const n = liveRuns().length, item = menuItem, cl = cloud();
@@ -3163,10 +3162,11 @@ document.addEventListener('click', e => {
       return;
     }
     case 'statsX': {  // Xで共有：画像・数字のまとめ・#夜渡り日記・URLをまとめてXへ
-      const sh = S.sheet; if (sh?.type !== 'statsShare') return; S.sheet = null; render();
-      // スマホ・パソコンとも：Xの投稿画面を直接開き、画像はコピーしておいて投稿欄に貼り付けてもらう
-      // （12/14 管理人：共有シート経由だと、iPhone で X を選んでも X が開かなかったため。共有シートは「画像を保存」のほうで使う）
-      xIntent(sh);
+      // ①画像をコピーして、シートを「Xを開く」に切り替える（12/14 管理人：共有シート経由だと iPhone で X が開かず、同時に開くとコピーが止まったため）
+      const sh = S.sheet; if (sh?.type !== 'statsShare') return;
+      let copied;
+      try { copied = window.ClipboardItem && navigator.clipboard?.write ? navigator.clipboard.write([new ClipboardItem({ 'image/png': sh.ready || sh.blob })]) : Promise.reject(); } catch (e) { copied = Promise.reject(e); }
+      copied.then(() => 'copied', err => { console.warn(err); return 'nocopy'; }).then(st => { if (S.sheet === sh) { sh.xStep = st; render(); } });
       return;
     }
     case 'xOpen': window.open(X_URL, '_blank', 'noopener'); return;  // 12/14 管理人：X のお知らせ用アカウント
