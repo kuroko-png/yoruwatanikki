@@ -81,7 +81,7 @@ async function card(d) {
 // HTML を 1200×630 の PNG に（日本語の字は使う字だけ読む）
 async function render(html) {
   const flat = html.replace(/>\s+</g, '><').replace(/\s*\n\s*/g, ' ');  // タグの間の空白は、字として並べられてしまうので消す
-  const text = flat.replace(/<[^>]*>/g, '') + '0123456789%,./〜・人戦勝敗率出現ピック位回マーク周';
+  const text = flat.replace(/<[^>]*>/g, '') + '0123456789%,./〜・人戦勝敗率出現ピック位回マーク周私稼ぎましたつく数個';
   const [f5, f8] = await Promise.all([font(text, 500), font(text, 800)]);
   return new ImageResponse(flat, { width: 1200, height: 630, fonts: [{ name: 'NotoJP', data: f5, weight: 500, style: 'normal' }, { name: 'NotoJP', data: f8, weight: 800, style: 'normal' }] });
 }
@@ -108,18 +108,21 @@ function parseK(sp) {
   return { kind: 'r', sn: int('sn', 99), m: int('m', 1e6), a: int('a', 1e6), av: big('av'), b: int('b', 1e6), bv: int('bv', 1e12), c: int('c', 1e6), cv: int('cv', 999) };
 }
 const rk = r => r ? `${num(r)}位` : '-';
+const zeros = n => n >= 1 ? Math.floor(Math.log10(n)) : 0;  // 10の何乗か＝「1のあとに0が何個」
 const kTitle = d => d.kind === 'h' ? '夜渡り日記・壺渡りのこれまで' : `夜渡り日記・壺渡り${d.sn ? ` シーズン${d.sn}` : ''}の順位`;
-const kSummary = d => d.kind === 'h' ? `壺を${num(d.taps)}回叩いて、${fmtM(d.mark)}マーク稼いだ`
+const kSummary = d => d.kind === 'h' ? `私はこれまでに${fmtM(d.mark)}マーク稼ぎました${zeros(d.mark) >= 4 ? `（0が${num(zeros(d.mark))}個つく数）` : ''}`
   : `壺の主 ${rk(d.m)}・マーク王 ${rk(d.a)}・連打王 ${rk(d.b)}・周回王 ${rk(d.c)}`;
 async function kcard(d) {
   const box = (inner, extra = '') => `<div style="display:flex;flex-direction:column;flex:1;padding:22px 30px;background:${C.panel};border:2px solid ${C.line};border-radius:22px;${extra}">${inner}</div>`;
   const lab = t => `<div style="display:flex;font-size:26px;color:${C.dim};font-weight:500">${t}</div>`;
   if (d.kind === 'h') {
-    const big = (t, v, unit) => box(`${lab(t)}<div style="display:flex;align-items:baseline;margin-top:6px"><span style="font-size:${v.length > 8 ? 76 : 88}px;font-weight:800;color:${C.accent}">${esc(v)}</span><span style="font-size:34px;font-weight:800;margin-left:12px">${unit}</span></div>`, 'justify-content:center');
-    const jar = await asset('icons/kotsubo/jar.svg', 'image/svg+xml');
-    return render(frame('壺渡り・これまで', `<div style="display:flex;flex:1;gap:24px;margin-top:22px">
-      <div style="display:flex;width:300px;align-items:center;justify-content:center;background:${C.panel};border:2px solid ${C.line};border-radius:22px">${jar ? `<img src="${jar}" width="220" height="220" />` : ''}</div>
-      <div style="display:flex;flex-direction:column;flex:1;gap:20px">${big('これまでに壺を叩いた回数', num(d.taps), '回')}${big('これまでに稼いだマーク', fmtM(d.mark), 'マーク')}</div></div>`));
+    // 12/14 管理人：シンプルに「私はこれまでに○マーク稼ぎました」を大きく。桁の大きさは「0が何個つく数か」で添える
+    const v = fmtM(d.mark), z = zeros(d.mark);
+    return render(frame('壺渡り', `<div style="display:flex;flex-direction:column;flex:1;align-items:center;justify-content:center">
+      <div style="display:flex;font-size:44px;font-weight:800">私はこれまでに</div>
+      <div style="display:flex;align-items:baseline;margin:6px 0"><span style="font-size:${v.length > 7 ? 130 : 160}px;font-weight:800;color:${C.accent}">${esc(v)}</span><span style="font-size:56px;font-weight:800;margin-left:16px">マーク</span></div>
+      <div style="display:flex;font-size:44px;font-weight:800">稼ぎました</div>
+      ${z >= 4 ? `<div style="display:flex;margin-top:18px;font-size:30px;color:${C.dim};font-weight:500">（0が${num(z)}個つく数）</div>` : ''}</div>`));
   }
   const tile = (t, r, v) => box(`${lab(t)}<div style="display:flex;font-size:64px;font-weight:800;color:${r ? C.fg : C.dim};margin-top:auto">${rk(r)}</div><div style="display:flex;font-size:26px;color:${C.dim};font-weight:500;margin-top:4px">${v}</div>`);
   return render(frame(`壺渡り${d.sn ? `・シーズン${d.sn}` : ''}`, `
@@ -154,7 +157,7 @@ export default {
     if (url.pathname === '/k') { const d = parseK(url.searchParams); return new Response(page(url, '/kimg', kTitle(d), kSummary(d)), { headers: html }); }
     if (url.pathname === '/img' || url.pathname === '/kimg') {
       const make = url.pathname === '/img' ? () => card(parse(url.searchParams)) : () => kcard(parseK(url.searchParams));
-      const cache = caches.default, key = new Request(url.toString() + (url.search ? '&' : '?') + '_v=3');  // 見た目を変えたら v を上げる（前の画像が残らないように）
+      const cache = caches.default, key = new Request(url.toString() + (url.search ? '&' : '?') + '_v=4');  // 見た目を変えたら v を上げる（前の画像が残らないように）
       const hit = await cache.match(key); if (hit) return hit;
       try {
         // 画像を作る部品は、最初の1回だけ準備する作り。同時に2つ来ると準備が重なって失敗するので、1つずつ順に作る

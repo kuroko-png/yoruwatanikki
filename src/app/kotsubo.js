@@ -1027,7 +1027,8 @@ export function kotsuboAct(a, v) {
     let q, head;
     if (a === 'kShareHist') {
       q = { k: 'h', t: Math.floor(k.taps || 0), mk: Math.floor(k.total || 0).toExponential(3) };
-      head = `壺渡りで、これまでに${(k.taps || 0).toLocaleString('ja-JP')}回 壺を叩いて、${fmtM(k.total || 0)}マーク稼いだ`;
+      const z = (k.total || 0) >= 1 ? Math.floor(Math.log10(k.total)) : 0;  // 0が何個つく数か（12/14 管理人）
+      head = `私はこれまでに${fmtM(k.total || 0)}マーク稼ぎました${z >= 4 ? `（0が${z}個つく数）` : ''}`;
     } else {
       const b = myBoards(k); if (!b) { H.toast(rankJoined(k) ? 'ランキングを読み込んでいます。少し待ってから、もう一度押してください' : 'ランキングに参加すると、共有できます'); if (rankJoined(k)) rankSend(true); return false; }
       const sn = (SEASON.name.match(/\d+/) || [''])[0];
