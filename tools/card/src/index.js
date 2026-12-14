@@ -56,13 +56,16 @@ async function card(d) {
   const tileH = t => `<div style="display:flex;flex-direction:column;justify-content:space-between;flex:1;height:150px;padding:18px 24px;background:${C.panel};border:2px solid ${C.line};border-radius:20px">
       <div style="display:flex;justify-content:space-between;align-items:baseline;font-size:24px;color:${C.dim};font-weight:500"><span>${t[0]}</span>${t[2] ? `<span style="font-size:21px">${esc(t[2])}</span>` : ''}</div>
       <div style="display:flex;font-size:${t[1].length > 6 ? 54 : 62}px;font-weight:800;color:${t[3] ? C.accent : C.fg}">${esc(t[1])}</div></div>`;
+  const COLW = 96;
   const row = (x, im) => `<div style="display:flex;align-items:center;height:56px">
       <div style="display:flex;width:46px;height:46px;border-radius:23px;background:${C.panel2};align-items:center;justify-content:center">${im ? `<img src="${im}" width="34" height="34" />` : ''}</div>
       <div style="display:flex;flex:1;margin-left:14px;font-size:27px;font-weight:800;color:${C.fg}">${esc(x.name)}</div>
-      <div style="display:flex;width:${110}px;justify-content:flex-end;font-size:30px;font-weight:800;color:${C.accent}">${pct(x.w, x.n)}</div>
-      <div style="display:flex;width:${120}px;justify-content:flex-end;font-size:20px;color:${C.dim};font-weight:500">${num(x.n)}戦</div></div>`;
+      <div style="display:flex;width:${COLW}px;justify-content:flex-end;font-size:30px;font-weight:800;color:${C.accent}">${pct(x.w, x.n)}</div>
+      <div style="display:flex;width:${COLW}px;justify-content:flex-end;font-size:28px;font-weight:800;color:${C.fg}">${pct(x.n, d.n)}</div></div>`;
+  // 欄の見出し：左に「よく使う夜渡り」など、右に「勝率」「出現率」（12/14 管理人：数字が何かわかるように。試合数より出現率＝全体の何割で出てきたか）
   const col = (head, list, ims) => list.length ? `<div style="display:flex;flex-direction:column;flex:1;padding:14px 22px;background:${C.panel};border:2px solid ${C.line};border-radius:20px">
-      <div style="display:flex;font-size:22px;color:${C.dim};font-weight:500;margin-bottom:4px">${head}</div>${list.map((x, i) => row(x, ims[i])).join('')}</div>` : '';
+      <div style="display:flex;align-items:baseline;font-size:22px;color:${C.dim};font-weight:500;margin-bottom:4px"><span style="display:flex;flex:1">${head}</span>
+      <span style="display:flex;width:${COLW}px;justify-content:flex-end">勝率</span><span style="display:flex;width:${COLW}px;justify-content:flex-end">出現率</span></div>${list.map((x, i) => row(x, ims[i])).join('')}</div>` : '';
   const cols = [col(d.mine ? 'よく使う夜渡り' : 'よく使われる夜渡り', d.chars, icons), col('よく戦う夜の王', d.lords, icons.slice(d.chars.length))].filter(Boolean);
   const html = `<div style="display:flex;flex-direction:column;width:1200px;height:630px;padding:34px 48px 26px;background:linear-gradient(180deg, ${C.bg1}, ${C.bg0});font-family:'NotoJP';color:${C.fg}">
     <div style="display:flex;justify-content:space-between;align-items:center;height:56px">
@@ -73,7 +76,7 @@ async function card(d) {
     <div style="display:flex;justify-content:space-between;align-items:center;margin-top:16px;font-size:22px;color:${C.dim};font-weight:500">
       <span>ナイトレインの戦績記録アプリ（無料・登録なし）</span><span style="color:${C.fg};font-weight:800;font-size:26px">kuroko-png.github.io/yoruwatanikki</span></div></div>`;
   const flat = html.replace(/>\s+</g, '><').replace(/\s*\n\s*/g, ' ');  // タグの間の空白は、字として並べられてしまうので消す
-  const text = flat.replace(/<[^>]*>/g, '') + '0123456789%,/〜・人戦勝敗';
+  const text = flat.replace(/<[^>]*>/g, '') + '0123456789%,/〜・人戦勝敗率出現';
   const [f5, f8] = await Promise.all([font(text, 500), font(text, 800)]);
   return new ImageResponse(flat, { width: 1200, height: 630, fonts: [{ name: 'NotoJP', data: f5, weight: 500, style: 'normal' }, { name: 'NotoJP', data: f8, weight: 800, style: 'normal' }] });
 }
@@ -100,7 +103,7 @@ export default {
     if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('', { status: 405 });
     if (url.pathname === '/s') return new Response(page(url, parse(url.searchParams)), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=86400' } });
     if (url.pathname === '/img') {
-      const cache = caches.default, key = new Request(url.toString());
+      const cache = caches.default, key = new Request(url.toString() + (url.search ? '&' : '?') + '_v=2');  // 見た目を変えたら v を上げる（前の画像が残らないように）
       const hit = await cache.match(key); if (hit) return hit;
       try {
         // 画像を作る部品は、最初の1回だけ準備する作り。同時に2つ来ると準備が重なって失敗するので、1つずつ順に作る
