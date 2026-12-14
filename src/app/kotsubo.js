@@ -584,6 +584,7 @@ function lordsBody(k, past) {
     ${!past && now >= SEASON.end ? '<p class="hint">このシーズンは終わりました。おつかれさまでした！</p>' : ''}
     ${!loaded ? `<p class="hint">${rankFailed ? '読み込めませんでした。通信できる所で、もう一度開いてください。' : '読み込んでいます…'}</p>` : `<p class="k-rank-me">${nbOnly ? '🔰の中で、' : ''}あなたは <b>${idx >= 0 ? `${idx + 1}位` : nbOnly ? '（🔰ではありません）' : '-'}</b>${idx >= 0 ? `（${val(mineV)}）${past ? 'でした' : ''}` : past && !nbOnly ? '（参加していませんでした）' : ''}</p>
     ${list.length ? `<ol class="k-rank-list">${rows}</ol>${pager}` : `<p class="hint">${nbOnly ? '🔰の人は、まだいません。' : 'まだ誰も参加していません。'}</p>`}`}
+    ${loaded && (src.master || []).some(x => x.rid === me) ? `<div class="share-img-row"><button class="ghost" data-act="kShareImg" data-v="${P}">画像で共有</button></div>` : ''}
     ${id === 'renda' && !past ? '<p class="k-renda-note">連打ツールに縋るなかれ。<br>絡繰の指で玉座に就こうとも、誰も汝を王とは認めぬ。<br>鍛え上げし己が指で、壺を叩け。</p>' : ''}
     ${past ? '' : `<button class="link-btn dim-link k-rank-leave" data-act="kRankLeave">${ui.rankConfirm === 'leave' ? 'もう一度押すと、ランキングから抜けます' : 'ランキングから抜ける'}</button>`}`;
 }
@@ -1002,6 +1003,20 @@ export function kotsuboAct(a, v) {
       const all = src?.[boardId(u)] || [], list = u.nbOnly ? all.filter(x => x.nb) : all, idx = list.findIndex(x => x.rid === meId);
       const cur = u.page ?? (idx >= 0 ? Math.floor(idx / PAGE) : 0); u.page = w === 'me' ? null : Math.max(0, cur + (w === 'next' ? 1 : -1)); }
     paint(); return false; }
+  // 順位を1枚の画像にして共有（12/14 管理人）。data-v が「p:」なら終わったシーズンの結果
+  if (a === 'kShareImg') {
+    const past = v === 'p:', d = past ? seasonRes[ui.seasonOpen]?.data : null, src = past ? d?.boards : rankList?.boards, me = past ? d?.rid : k.rankMe?.rid;
+    const SS = past ? SEASONS.find(x => x.id === ui.seasonOpen) : SEASON; if (!src || !SS) return false;
+    const pos = bid => { const list = src[bid] || [], i = list.findIndex(x => x.rid === me); return { i, x: list[i], n: list.length }; };
+    const pt = v => `${(Math.round(v * 10) / 10).toLocaleString('ja-JP', { maximumFractionDigits: 1 })}点`;
+    const val = (bid, v) => bid === 'mark' ? `${fmtM(v)} マーク` : bid === 'renda' ? `${Math.floor(v).toLocaleString('ja-JP')}回` : pt(v);
+    const m = pos('master');
+    const data = { season: SS.name, label: SS.label, over: Date.now() >= SS.end, loops: m.x?.loops || 0, master: { rank: m.i + 1, total: m.n, v: m.x ? val('master', m.x.v) : null },
+      boards: BOARDS.filter(b => b[0] !== 'master').map(([bid, label]) => { const q = pos(bid); return [label, q.i >= 0 ? `${q.i + 1}位` : '-', q.x ? val(bid, q.x.v) : '']; }) };
+    H.toast('画像を作っています…');
+    import('./shareimg.js').then(async mod => { const res = await mod.shareImage(await mod.kotsuboCardBlob(data), `夜渡り日記_壺渡り_${SS.name}.png`, H.shareText); if (res === 'saved') H.toast('画像を保存しました'); })
+      .catch(err => { console.error(err); H.toast('画像を作れませんでした'); });
+    return false; }
   if (a === 'kUnitsClose') { closeUnits(); return false; }
   // 夜の王の欄の「!」：説明を出す
   if (a === 'kBossInfo') { H.toast(`${FIGHT_SEC}秒のうちに削り切れば討伐。討伐するたびに、すべての稼ぎが永久に1.25倍（今 ${fmtX(globalMult(k))}倍）`); return false; }

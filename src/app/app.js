@@ -373,9 +373,13 @@ const bossOf = (f, d) => nightFoes(f.lordId, d === 1 ? 'd1' : 'd2').includes(f['
 const bossesOf = r => [r.boss1 || null, r.boss2 || null];
 const bossRow = f => [1, 2].map(d => `<select class="lv-sel boss-sel ${bossOf(f, d) ? 'on' : ''}" data-field="boss${d}" aria-label="${d}日目の夜ボス（任意）"><option value="">${d}日目 任意</option>${nightFoes(f.lordId, d === 1 ? 'd1' : 'd2').map(n => `<option value="${esc(n)}" ${bossOf(f, d) === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`).join('');
 // 味方の型（12/10 おたより。任意・自分の統計だけ）。味方1・味方2の並びは、味方の夜渡りと同じ
-const MATE_STYLES = ['melee', 'sorc', 'inc', 'bow', 'hybrid', 'support'].flatMap(g => STYLES.filter(x => !x.old && x.group === g)), MATE_STYLE = Object.fromEntries(MATE_STYLES.map(x => [x.id, x]));
+// 12/14 おたより：細かい型が分からないときの「近接」「魔術」などの大まかな分け方（g_〜）と、特化の系統（s_spec:輝剣 のように : のあとに系統。名前は「輝剣（魔術特化）」と系統を先に＝欄が狭くて後ろが切れるため）も選べる。ビルドの型には出さない
+const MATE_GRP = [['melee', '近接'], ['sorc', '魔術'], ['inc', '祈祷'], ['bow', '遠距離'], ['hybrid', '複合'], ['support', 'サポート']];
+const MATE_OPTS = MATE_GRP.map(([g, label]) => { const list = STYLES.filter(x => !x.old && x.group === g);
+  return { label, list: [...(list.length > 1 ? [{ id: 'g_' + g, name: label, group: g }] : []), ...list.flatMap(x => [x, ...(x.needSpec ? (x.needSpec === 'sorc' ? SPEC_SORC : SPEC_INC).map(sp => ({ id: x.id + ':' + sp, name: `${sp}（${x.group === 'sorc' ? '魔術' : '祈祷'}特化）`, group: g })) : [])])] }; });
+const MATE_STYLES = MATE_OPTS.flatMap(o => o.list), MATE_STYLE = Object.fromEntries(MATE_STYLES.map(x => [x.id, x]));
 const mateStylesOf = f => f.party === 'solo' ? [] : [f.mateStyle0, f.mateStyle1].slice(0, f.party === 'trio' ? 2 : 1).map(id => MATE_STYLE[id] ? id : '');
-const mateStyleRow = f => Array.from({ length: f.party === 'trio' ? 2 : 1 }, (_, i) => `<select class="lv-sel mate-sel ${MATE_STYLE[f['mateStyle' + i]] ? 'on' : ''}" data-field="mateStyle${i}" aria-label="味方${f.party === 'trio' ? i + 1 : ''}の型（任意）"><option value="">味方${f.party === 'trio' ? i + 1 : ''}の型 任意</option>${MATE_STYLES.map(x => `<option value="${x.id}" ${f['mateStyle' + i] === x.id ? 'selected' : ''}>${x.name}</option>`).join('')}</select>`).join('');
+const mateStyleRow = f => Array.from({ length: f.party === 'trio' ? 2 : 1 }, (_, i) => `<select class="lv-sel mate-sel ${MATE_STYLE[f['mateStyle' + i]] ? 'on' : ''}" data-field="mateStyle${i}" aria-label="味方${f.party === 'trio' ? i + 1 : ''}の型（任意）"><option value="">味方${f.party === 'trio' ? i + 1 : ''}の型 任意</option>${MATE_OPTS.map(o => `<optgroup label="${o.label}">${o.list.map(x => `<option value="${esc(x.id)}" ${f['mateStyle' + i] === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</optgroup>`).join('')}</select>`).join('');
 // 型のいちばん上の分け方（近接 melee／スペル spell／遠距離 bow／サポート support）
 const styleTop = st => st.group === 'sorc' || st.group === 'inc' ? 'spell' : st.group;
 function saveRecord() {
@@ -730,6 +734,17 @@ function countEvent(name) {
   if (v.day !== d) { if (v.day && v.c && Object.keys(v.c).length) v.old = { day: v.day, c: v.c, first: !!v.first }; v.day = d; v.c = { _opens: 0 }; v.first = v.sentDay !== d; }
   v.c[name] = (v.c[name] || 0) + 1; viewsSave(v);
 }
+// 来た道（12/14 管理人：どこから来た人が多いかを知るため）。読み込んだときに1回だけ、行き先の種類だけを数える（URL そのものは送らない）
+function countFrom() {
+  const nav = performance.getEntriesByType?.('navigation')?.[0]?.type; if (nav === 'reload' || nav === 'back_forward') return;  // 更新・戻るは数えない
+  let kind = 'direct';
+  if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) kind = 'home';
+  else if (document.referrer) { let h = ''; try { h = new URL(document.referrer).hostname; } catch { /* 読めなければ「そのほか」 */ }
+    kind = h === location.hostname ? '' : /(^|\.)(t\.co|x\.com|twitter\.com)$/.test(h) ? 'x' : /(^|\.)(google|bing|yahoo|duckduckgo|ecosia|baidu|naver)\./.test(h) ? 'search'
+      : /(^|\.)line\.me$/.test(h) ? 'line' : /(^|\.)(youtube\.com|youtu\.be)$/.test(h) ? 'youtube' : /discord/.test(h) ? 'discord' : /kamikouryaku\.net$/.test(h) ? 'wiki' : 'other'; }
+  if (kind) countEvent('from:' + kind);
+}
+countFrom();
 function sendViews() {
   if (DEV_HOST || !navigator.onLine) return;
   const v = viewsLoad(), jobs = [];
@@ -1021,6 +1036,9 @@ function rankCard(g, K, msg) {
       return subRows(list.filter(x => x[1]).map(([name, n, dim, ever]) => [name, n, dim, ever ? ico('lord', it.id, true) : ico('lord', it.id)]), '回'); }
     if (kind === 'mate') { const ms = Object.entries((g.mateStyleW || {})[it.id] || {}).sort((a, b) => b[1] - a[1]).map(([k, n]) => [MATE_STYLE[k]?.name || k, n]);
       return subRows([['勝利', it.x.w], ['敗北', it.x.n - it.x.w]].filter(x => x[1]), '回') + (it.x.n ? subRows([['勝率', pct(it.x.w / it.x.n)]], '') : '') + (ms.length ? `<div class="label">味方の型</div>${subRows(ms, '回')}` : ''); }
+    if (kind === 'flag' && it.id === 'shift') { const sw = SHIFTS.filter(x => (g.shiftW || {})[x.id]?.n).map(x => [x.name, g.shiftW[x.id]]).sort((a, b) => b[1].n - a[1].n);
+      const wl = subRows([['勝利', it.x.w], ['敗北', it.x.n - it.x.w]].filter(x => x[1]), '回') + (it.x.n ? subRows([['勝率', pct(it.x.w / it.x.n)]], '') : '');
+      return wl + (sw.length ? `<div class="label">地変の種類</div>${subRows(sw.map(([name, x]) => [name, `${x.n}回<small> 勝率${pct(x.w / x.n)}</small>`]), '')}` : ''); }
     if (['level', 'friend', 'event', 'flag', 'nboss'].includes(kind)) return subRows([['勝利', it.x.w], ['敗北', it.x.n - it.x.w]].filter(x => x[1]), '回') + (kind !== 'level' && it.x.n ? subRows([['勝率', pct(it.x.w / it.x.n)]], '') : '');
     // 敗北した敵：負けたときの夜渡りと型（型はビルドを選んで記録した試合だけ）
     // 1日目・2日目それぞれの内訳（12/1）。日ごとの数え方がまだない受け取り口のときは、2日分を合わせた内訳
@@ -1275,7 +1293,7 @@ function myAgg(runs) {
   const add2 = (m, a, b, win) => add(m[a] || (m[a] = {}), b, win);
   const inc = (m, a, b) => { const x = m[a] || (m[a] = {}); x[b] = (x[b] || 0) + 1; };
   const out = { total: { n: 0, w: 0 }, lord: {}, char: {}, lordChar: {}, styleW: {}, weaponW: {}, depthW: {}, partyW: {}, loss: {}, lordLoss: {}, lordDepth: {},
-    charDepthW: {}, charWeaponW: {}, styleWeaponW: {}, charParty: {}, lordParty: {}, trend: {}, byDate: {}, lossBy: { d1: {}, d2: {} }, lordCharM: {}, charStyle: {}, matchW: {}, mateW: {}, friendW: {}, eventW: {}, flagW: {}, nbossW: {}, mateStyleW: {}, foeChar: {}, foeStyle: {}, foeCharD: { d1: {}, d2: {} }, foeStyleD: { d1: {}, d2: {} }, levelW: {} };
+    charDepthW: {}, charWeaponW: {}, styleWeaponW: {}, charParty: {}, lordParty: {}, trend: {}, byDate: {}, lossBy: { d1: {}, d2: {} }, lordCharM: {}, charStyle: {}, matchW: {}, mateW: {}, friendW: {}, eventW: {}, flagW: {}, shiftW: {}, nbossW: {}, mateStyleW: {}, foeChar: {}, foeStyle: {}, foeCharD: { d1: {}, d2: {} }, foeStyleD: { d1: {}, d2: {} }, levelW: {} };
   runs.forEach(r => {
     const win = r.result === 'win', lord = r.lordId + (r.everdark ? ':ever' : ''), b = runBuild(r);
     const dk = r.mode === 'deep' ? 'deep' + (r.depth || '') : 'normal';
@@ -1284,7 +1302,7 @@ function myAgg(runs) {
     if (levelOf(r)) add(out.levelW, levelOf(r), win);  // 終わったときのレベル（自分の統計だけ。みんなの統計には送らない）
     friendsOf(r).forEach(n => add(out.friendW, n, win));  // 一緒に遊んだ人（12/9。自分の統計だけ）
     if ((r.flags || []).includes('event') && EVENT[r.event]) add(out.eventW, r.event, win);
-    (r.flags || []).forEach(x => { if (RUN_FLAG[x]) add(out.flagW, x, win); });  // 地図欠損・ボス不明・地変・イベントの回数（12/10。自分の統計だけ）
+    (r.flags || []).forEach(x => { if (RUN_FLAG[x]) add(out.flagW, x, win); }); if ((r.flags || []).includes('shift') && SHIFT[r.shift]) add(out.shiftW, r.shift, win);  // 地変の種類ごと（12/14 おたより）  // 地図欠損・ボス不明・地変・イベントの回数（12/10。自分の統計だけ）
     bossesOf(r).forEach((n, i) => { if (n) add(out.nbossW, `${i + 1}|${n}`, win); });  // 1日目・2日目の夜ボス（12/9。自分の統計だけ）  // 襲撃・発生イベント（12/9。自分の統計だけ）
     const wt = effWeapon(b); if (wt) { add(out.weaponW, wt, win); add2(out.charWeaponW, r.charId, wt, win); if (b?.style) add2(out.styleWeaponW, b.style, wt, win); }
     add(out.depthW, dk, win); add2(out.lordDepth, lord, dk, win); add2(out.charDepthW, r.charId, dk, win);
@@ -1299,7 +1317,8 @@ function myAgg(runs) {
   return out;
 }
 function viewStats() {
-  const scopeSeg = `<div class="seg scope-seg">${[['mine', '自分の統計'], ['all', 'みんなの統計']].map(([v, l]) => `<button data-act="statsScope" data-v="${v}" ${pressed(S.stats.scope === v)}>${l}</button>`).join('')}</div>`;
+  // 右に「共有」：今見ている統計（自分・みんな）を1枚の画像にする（12/14 管理人：切り替えの横に置く）
+  const scopeSeg = `<div class="scope-row"><div class="seg scope-seg">${[['mine', '自分の統計'], ['all', 'みんなの統計']].map(([v, l]) => `<button data-act="statsScope" data-v="${v}" ${pressed(S.stats.scope === v)}>${l}</button>`).join('')}</div><button class="ghost scope-share" data-act="statsImage" aria-label="この統計を画像で共有">共有</button></div>`;
   if (S.stats.scope === 'all') return `<div class="stack-lg">${scopeSeg}${globalStats()}</div>`;
   const runs = myRuns(), all = rate(runs), p = S.stats.period;
   const chrono = [...runs].sort((a, b) => a.date.localeCompare(b.date) || a.updatedAt - b.updatedAt);
@@ -1323,8 +1342,17 @@ function viewStats() {
           return `<button class="tile streak-flip" data-act="streakFlip" aria-label="連勝（押すと浅き夜と深き夜を切り替え）"><div class="k">連勝<span class="streak-kind ${deep ? 'deep' : ''}">${deep ? '深き' : '浅き'}</span></div><div class="v">${x.now}</div><div class="s">最高 ${x.best}<span class="streak-sw">⇄</span></div></button>`; })()
         : `<div class="tile"><div class="k">連勝</div><div class="v">${one.now}</div><div class="s">最高 ${one.best}</div></div>`}
     </div>
-    ${matrixCard(myAgg(mxFilterRuns(runs, 'm')), 'm') + rankCard(myAgg(rkFilterRuns(runs, 'm')), 'm')}` : `<div class="empty-state">この期間の記録はありません</div>`}
+    ${matrixCard(myAgg(mxFilterRuns(runs, 'm')), 'm') + rankCard(myAgg(rkFilterRuns(runs, 'm')), 'm')}` : liveRuns().length ? `<div class="empty-state">この期間の記録はありません</div>` : statsSample()}
   </div>`;
+}
+// まだ1戦も記録していない人に、記録するとどう見えるかの見本を出す（12/14 管理人：初めて開いた人に、何のアプリかすぐ伝わるように）
+function statsSample() {
+  const rows = [['gladius', 7, 10], ['libra', 4, 6], ['caligo', 2, 5]].map(([id, w, n]) => barRow({ it: { id, name: LORD[id].name }, w, n, p: w / n }, false, null));
+  return `<div class="stats-sample"><div class="stats-sample-body" aria-hidden="true">
+      <div class="tiles"><div class="tile"><div class="k">戦数</div><div class="v">21</div><div class="s">13勝 8敗</div></div><div class="tile"><div class="k">勝率</div><div class="v">62%</div><div class="s">全期間</div></div><div class="tile"><div class="k">連勝</div><div class="v">3</div><div class="s">最高 5</div></div></div>
+      <section class="card-sec"><div class="sec-head"><h2>夜の王ごとの勝率</h2></div>${rows.join('')}</section></div>
+    <p class="stats-sample-note"><span class="badge">見本</span>記録すると、自分の戦績がこう見えます</p>
+    <button class="ghost" data-act="tab" data-v="record">記録する</button></div>`;
 }
 function spark(chrono) {
   const W = 320, H = 90, padX = 8, padY = 10, win = 10;
@@ -2377,6 +2405,9 @@ function cloudBox() {
       ${cl.confirmed ? '<span class="hint ok">✓ 控え済み</span>' : '<button class="link-btn" data-act="codeConfirm">控えた</button>'}
       <button class="link-btn ${S.confirmDel === 'cloudOff' ? 'danger-text' : 'dim-link'}" data-act="cloudOff">${S.confirmDel === 'cloudOff' ? 'もう一度押すとオフ' : 'オフにする'}</button></div></div>`;
 }
+const X_URL = 'https://x.com/nightarchive_nr';
+// 画像を共有するときに添える文（X などで、画像と一緒に出る）
+const SHARE_TEXT = '#夜渡り日記 #ナイトレイン\nhttps://kuroko-png.github.io/yoruwatanikki/';
 const menuItem = (act, title, sub, cls = '') => `<button class="pick ${cls}" data-act="${act}"><span><b>${title}</b><br><span class="hint">${sub}</span></span><span class="cat">›</span></button>`;
 // データ管理：見出しなしで、よく使う順に1行ずつ。バックアップは1行にまとめ、押すと引き継ぎコードなどの画面を開く
 function menuSheet() {
@@ -2389,6 +2420,7 @@ function menuSheet() {
       ${item('requestOpen', '機能の実装リクエスト', '「こんな機能がほしい」を開発者に送れます')}
       ${item('guide', '使い方・ホーム画面に追加', 'はじめに出た案内をもう一度見る')}
       ${item('shareApp', '夜渡り日記を共有する', 'アプリのURLをコピーして、友だちに送れます')}
+      ${item('xOpen', '夜渡り日記の X', '@nightarchive_nr　更新やシーズンのお知らせ')}
       ${item('backupOpen', `バックアップ${backupState().due || codeNoticeDue() ? '<span class="badge new">！</span>' : ''}`, backupSub)}
       ${item('privacyOpen', 'プライバシーについて', '何を保存・送信しているか、消し方など')}
       ${item('exportCsv', 'これまでの戦績をCSVで書き出す', `戦績 ${n}件を、Excelなどで開ける形にします`)}
@@ -3078,6 +3110,31 @@ document.addEventListener('click', e => {
     }
     case 'unsetGo': S.sheet = null; S.edit = null; S.tab = 'builds'; S.buildView = 'presets'; S.buildChar = null; scrollTop(); break;  // 記録の「登録が完了してないビルド」から自分のビルドへ（12/6）
     case 'newsOpen': countEvent('news'); S.sheet = { type: 'news' }; if (CHANGELOG[0]) prefs().seenNews = CHANGELOG[0].v; break;
+    case 'statsImage': {  // 今見ている統計（自分・みんな）を1枚の画像にして共有（12/14 管理人）。今の期間・人数で数える
+      const mine = S.stats.scope !== 'all', md = d => d ? `${+d.slice(5, 7)}/${+d.slice(8, 10)}` : '';
+      const runs = mine ? myRuns() : [], g = mine ? myAgg(runs) : loadGlobal().data;
+      if (!g?.total?.n) { toast(mine ? 'この期間の記録がありません' : 'みんなの統計を読み込んでから押してください'); return; }
+      const iconOf = (kind, id) => ICON_URL[`${kind}/${id}`] || `icons/${ICON_DIR[kind]}/${id}.png`;
+      const lordW = {}; Object.entries(g.lord || {}).forEach(([k, x]) => { const id = k.split(':')[0], o = lordW[id] || (lordW[id] = { n: 0, w: 0 }); o.n += x.n || 0; o.w += x.w || 0; });  // 常夜も合わせる
+      const chars = Object.entries(g.char || {}).filter(([id, x]) => CHAR[id] && x.n).sort((a, z) => z[1].n - a[1].n).map(([id, x]) => ({ n: x.n, w: x.w, name: CHAR[id].name, icon: iconOf('char', id) }));
+      const lords = Object.entries(lordW).filter(([id, x]) => LORD[id] && x.n).sort((a, z) => z[1].n - a[1].n).map(([id, x]) => ({ n: x.n, w: x.w, name: LORD[id].name, icon: iconOf('lord', id) }));
+      const n = g.total.n, w = g.total.w, party = (PARTY_CHIPS.find(x => x[0] === ((mine ? S.stats.party : S.stats.gParty) || 'all')) || [, '全人数'])[1];
+      let period, tiles;
+      if (mine) {
+        const best = deep => { let b = 0, c = 0; [...runs].filter(r => (r.mode === 'deep') === deep).sort((a, z) => a.date.localeCompare(z.date) || a.updatedAt - z.updatedAt).forEach(r => { c = r.result === 'win' ? c + 1 : 0; b = Math.max(b, c); }); return b; };
+        const p = S.stats.period; period = p === 'custom' ? `${md(S.stats.mFrom)}〜${md(S.stats.mTo || today())}` : { all: '全期間', 30: '直近30日', 7: '直近7日', today: '今日' }[p];
+        tiles = [['戦数', String(n), `${w}勝 ${n - w}敗`], ['勝率', pct(w / n), '', true], ['最高連勝', String(Math.max(best(false), best(true))), '']];
+      } else {
+        period = S.stats.gPeriod && S.stats.gPeriod !== 'all' ? gPeriodLabel() : '全期間';
+        tiles = [['出撃', n.toLocaleString('ja-JP'), `${w.toLocaleString('ja-JP')}勝 ${(n - w).toLocaleString('ja-JP')}敗`], ['勝率', pct(w / n), '', true], ['参加者', `${g.players}人`, '']];
+      }
+      const d = { scope: `${mine ? '' : 'みんなの統計・'}${period}・${party}`, tiles, charTitle: mine ? 'よく使う夜渡り' : 'よく使われる夜渡り', chars, lordTitle: '夜の王ごとの勝率', lords };
+      toast('画像を作っています…');
+      import('./shareimg.js').then(async m => { const res = await m.shareImage(await m.statsCardBlob(d), `夜渡り日記_${mine ? '戦績' : 'みんなの統計'}_${today()}.png`, SHARE_TEXT); if (res === 'saved') toast('画像を保存しました'); })
+        .catch(err => { console.error(err); toast('画像を作れませんでした'); });
+      return;
+    }
+    case 'xOpen': window.open(X_URL, '_blank', 'noopener'); return;  // 12/14 管理人：X のお知らせ用アカウント
     case 'shareApp': {
       // アプリのURL（開いているページのアドレスから # などを除いたもの）をコピーする
       const url = location.origin + location.pathname;
@@ -3172,7 +3229,7 @@ if (location.hash.startsWith('#build=')) {
   S.tab = 'builds'; S.sheet = d ? { type: 'import', data: d } : { type: 'import', err: true };
 }
 // ミニゲームに、使う道具を渡す（動き出すのは、タイトル横の小壺から開いたとき）
-initKotsubo({ prefs, save: () => save(db), toast, render: () => render(), liveRuns, ico, esc, CHAR, LORD, tab: () => S.tab, ui: () => (S.kui ||= {}),
+initKotsubo({ prefs, shareText: SHARE_TEXT, save: () => save(db), toast, render: () => render(), liveRuns, ico, esc, CHAR, LORD, tab: () => S.tab, ui: () => (S.kui ||= {}),
   // 壺渡りのランキング：送る（一覧は送った返事に付いてくる）・管理人の操作（合言葉は app.js の管理人モードのもの）
   postOnline, adminKey, devHost: DEV_HOST });
 // 知識タブ（敵の情報・ボス判別など）に、使う道具を渡す
