@@ -722,17 +722,19 @@ const VIEW_KEY = 'yowatari-views';
 let viewLast = '';
 const viewsLoad = () => { try { return JSON.parse(localStorage.getItem(VIEW_KEY) || 'null') || {}; } catch { return {}; } };
 const viewsSave = v => { try { localStorage.setItem(VIEW_KEY, JSON.stringify(v)); } catch { /* 数えられなくても動く */ } };
+// 1端末1日1回の数（12/14 管理人：同じ端末が何回も開いた分を除いた「何台が見たか」）。その日はじめての画面だけ「u:画面の名前」を1つ足す（送ったあとも、その日の印は残す）
+function viewUniq(v, d, name) { if (v.seenDay !== d) { v.seen = {}; v.seenDay = d; } if (!v.seen[name]) { v.seen[name] = 1; v.c['u:' + name] = (v.c['u:' + name] || 0) + 1; } }
 function countView(name) {
   if (!name || name === viewLast) return; const opened = !viewLast; viewLast = name;
   const v = viewsLoad(), d = today();
   if (v.day !== d) { if (v.day && v.c && Object.keys(v.c).length) v.old = { day: v.day, c: v.c, first: !!v.first }; v.day = d; v.c = { _opens: 0 }; v.first = v.sentDay !== d; }
-  v.c[name] = (v.c[name] || 0) + 1; if (opened) v.c._opens = (v.c._opens || 0) + 1; viewsSave(v);
+  v.c[name] = (v.c[name] || 0) + 1; if (opened) v.c._opens = (v.c._opens || 0) + 1; viewUniq(v, d, name); viewsSave(v);
 }
 // 画面の切り替えではない「開いた回数」（アップデート情報など）。今いる画面の数え方（viewLast）には触らない（12/6）
 function countEvent(name) {
   const v = viewsLoad(), d = today();
   if (v.day !== d) { if (v.day && v.c && Object.keys(v.c).length) v.old = { day: v.day, c: v.c, first: !!v.first }; v.day = d; v.c = { _opens: 0 }; v.first = v.sentDay !== d; }
-  v.c[name] = (v.c[name] || 0) + 1; viewsSave(v);
+  v.c[name] = (v.c[name] || 0) + 1; viewUniq(v, d, name); viewsSave(v);
 }
 // 来た道（12/14 管理人：どこから来た人が多いかを知るため）。読み込んだときに1回だけ、行き先の種類だけを数える（URL そのものは送らない）
 function countFrom() {
