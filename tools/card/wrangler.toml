@@ -1,0 +1,4 @@
+# 夜渡り日記のリンクカード（Cloudflare Workers）。npx wrangler deploy で送る
+name = "yoruwatanikki-card"
+main = "src/index.js"
+compatibility_date = "2026-12-01"

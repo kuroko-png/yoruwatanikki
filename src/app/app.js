@@ -2417,35 +2417,35 @@ function statsShareData() {
   if (!g?.total?.n) { toast(mine ? 'この期間の記録がありません' : 'みんなの統計を読み込んでから押してください'); return null; }
   const iconOf = (kind, id) => ICON_URL[`${kind}/${id}`] || `icons/${ICON_DIR[kind]}/${id}.png`;
   const lordW = {}; Object.entries(g.lord || {}).forEach(([k, x]) => { const id = k.split(':')[0], o = lordW[id] || (lordW[id] = { n: 0, w: 0 }); o.n += x.n || 0; o.w += x.w || 0; });  // 常夜も合わせる
-  const chars = Object.entries(g.char || {}).filter(([id, x]) => CHAR[id] && x.n).sort((a, z) => z[1].n - a[1].n).map(([id, x]) => ({ n: x.n, w: x.w, name: CHAR[id].name, icon: iconOf('char', id) }));
-  const lords = Object.entries(lordW).filter(([id, x]) => LORD[id] && x.n).sort((a, z) => z[1].n - a[1].n).map(([id, x]) => ({ n: x.n, w: x.w, name: LORD[id].name, icon: iconOf('lord', id) }));
+  const chars = Object.entries(g.char || {}).filter(([id, x]) => CHAR[id] && x.n).sort((a, z) => z[1].n - a[1].n).map(([id, x]) => ({ id, n: x.n, w: x.w, name: CHAR[id].name, icon: iconOf('char', id) }));
+  const lords = Object.entries(lordW).filter(([id, x]) => LORD[id] && x.n).sort((a, z) => z[1].n - a[1].n).map(([id, x]) => ({ id, n: x.n, w: x.w, name: LORD[id].name, icon: iconOf('lord', id) }));
   const n = g.total.n, w = g.total.w, party = (PARTY_CHIPS.find(x => x[0] === ((mine ? S.stats.party : S.stats.gParty) || 'all')) || [, '全人数'])[1];
-  let period, tiles;
+  let period, tiles, top;
   if (mine) {
     const best = deep => { let b = 0, c = 0; [...runs].filter(r => (r.mode === 'deep') === deep).sort((a, z) => a.date.localeCompare(z.date) || a.updatedAt - z.updatedAt).forEach(r => { c = r.result === 'win' ? c + 1 : 0; b = Math.max(b, c); }); return b; };
     const p = S.stats.period; period = p === 'custom' ? `${md(S.stats.mFrom)}〜${md(S.stats.mTo || today())}` : { all: '全期間', 30: '直近30日', 7: '直近7日', today: '今日' }[p];
-    tiles = [['戦数', String(n), `${w}勝 ${n - w}敗`], ['勝率', pct(w / n), '', true], ['最高連勝', String(Math.max(best(false), best(true))), '']];
+    top = Math.max(best(false), best(true));
+    tiles = [['戦数', String(n), `${w}勝 ${n - w}敗`], ['勝率', pct(w / n), '', true], ['最高連勝', String(top), '']];
   } else {
-    period = S.stats.gPeriod && S.stats.gPeriod !== 'all' ? gPeriodLabel() : '全期間';
+    period = S.stats.gPeriod && S.stats.gPeriod !== 'all' ? gPeriodLabel() : '全期間'; top = g.players || 0;
     tiles = [['出撃', n.toLocaleString('ja-JP'), `${w.toLocaleString('ja-JP')}勝 ${(n - w).toLocaleString('ja-JP')}敗`], ['勝率', pct(w / n), '', true], ['参加者', `${g.players}人`, '']];
   }
   const d = { scope: `${mine ? '' : 'みんなの統計・'}${period}・${party}`, tiles, charTitle: mine ? 'よく使う夜渡り' : 'よく使われる夜渡り', chars, lordTitle: '夜の王ごとの勝率', lords };
-  // Xに載せる文：数字のまとめ＋#夜渡り日記・アプリのURL（SHARE_TEXT）
+  // Xに載せる文：数字のまとめ＋#夜渡り日記＋リンクカードのURL（12/14 管理人：X ではリンクのカードとして統計の画像が大きく出る。tools/card）
   const head = mine ? `夜渡り日記の戦績（${period}・${party}）\n${n}戦 ${w}勝${n - w}敗・勝率${pct(w / n)}`
     : `夜渡り日記のみんなの統計（${period}・${party}）\n${n.toLocaleString('ja-JP')}戦・勝率${pct(w / n)}・${g.players}人`;
-  return { d, fname: `夜渡り日記_${mine ? '戦績' : 'みんなの統計'}_${today()}.png`, text: `${head}\n${SHARE_TEXT}` };
+  const pm = { '全期間': 'a', '直近30日': '30', '直近7日': '7', '今日': 't' }[period] || (period.match(/(\d+)\/(\d+)(?:〜(\d+)\/(\d+))?/) || []).slice(1).filter(Boolean).reduce((s, x, i) => s + (i === 2 ? '-' : i ? '.' : '') + x, '') || 'a';
+  const ls = a => a.slice(0, 3).map(x => `${x.id}.${x.n}.${x.w}`).join(',');
+  const q = new URLSearchParams({ m: mine ? '1' : '0', p: pm, y: (mine ? S.stats.party : S.stats.gParty) || 'all', n, w, s: top, c: ls(chars), l: ls(lords) });
+  const card = `${CARD_BASE}/s?${q}`;
+  return { d, fname: `夜渡り日記_${mine ? '戦績' : 'みんなの統計'}_${today()}.png`, card, text: `${head}\n#夜渡り日記 #ナイトレイン\n${card}` };
 }
+// リンクカードを作る所（tools/card。Cloudflare Workers）。開発サーバーでは手元の wrangler dev
+const CARD_BASE = location.hostname === 'localhost' ? 'http://localhost:8787' : 'https://yoruwatanikki-card.yoruwatari-card.workers.dev';
 // 統計の「共有」を押したあとの選択肢（12/14 管理人）
-// Xの投稿画面（#夜渡り日記・URL入り）。日本語はリンクの中で長い記号の列になり、開く前の確認画面のURLがとても長くなるので、数字のまとめは入れない（数字は画像にある）
-const X_POST_URL = `https://x.com/intent/post?text=${encodeURIComponent(SHARE_TEXT)}`;
-// 「Xで共有」は2段階（12/14 管理人）：①画像をコピー ②「Xを開く」（本物のリンク）で X へ。X のリンクでは画像を渡せないので、投稿欄に貼り付けてもらう
-// コピーと X を開くのを同時にすると、iPhone では画面を離れたときにコピーが止まって、貼り付けられなかったため。コピーできない端末は「画像を保存」から付けてもらう
-const statsShareSheet = () => { const st = S.sheet?.xStep, xa = `<a class="primary x-open" href="${X_POST_URL}" target="_blank" rel="noopener">Xを開く</a>`;
-  return `<div class="scrim" data-act="sClose"></div><div class="sheet" role="dialog" aria-label="統計を共有">
+const statsShareSheet = () => `<div class="scrim" data-act="sClose"></div><div class="sheet" role="dialog" aria-label="統計を共有">
     <div class="sheet-head"><h2>統計を共有</h2><button class="ghost" data-act="sClose">閉じる</button></div>
-    ${st === 'copied' ? `<p class="x-step-note">画像をコピーしました。Xの投稿欄を長押しして「ペースト」すると、画像が付きます。</p>${xa}`
-    : st === 'nocopy' ? `<p class="x-step-note">この端末では画像をコピーできませんでした。「画像を保存」で写真に入れてから、Xの投稿で画像を付けてください。</p><div class="form-actions"><button class="ghost" data-act="statsSave">画像を保存</button>${xa}</div>`
-    : `<div class="form-actions"><button class="ghost" data-act="statsSave">画像を保存</button><button class="primary" data-act="statsX">Xで共有</button></div>`}</div>`; };
+    <div class="form-actions"><button class="ghost" data-act="statsSave">画像を保存</button><button class="primary" data-act="statsX">Xで共有</button></div></div>`;
 // データ管理：見出しなしで、よく使う順に1行ずつ。バックアップは1行にまとめ、押すと引き継ぎコードなどの画面を開く
 function menuSheet() {
   const n = liveRuns().length, item = menuItem, cl = cloud();
@@ -3161,12 +3161,10 @@ document.addEventListener('click', e => {
         .catch(err => { console.error(err); toast('画像を作れませんでした'); });
       return;
     }
-    case 'statsX': {  // Xで共有：画像・数字のまとめ・#夜渡り日記・URLをまとめてXへ
-      // ①画像をコピーして、シートを「Xを開く」に切り替える（12/14 管理人：共有シート経由だと iPhone で X が開かず、同時に開くとコピーが止まったため）
-      const sh = S.sheet; if (sh?.type !== 'statsShare') return;
-      let copied;
-      try { copied = window.ClipboardItem && navigator.clipboard?.write ? navigator.clipboard.write([new ClipboardItem({ 'image/png': sh.ready || sh.blob })]) : Promise.reject(); } catch (e) { copied = Promise.reject(e); }
-      copied.then(() => 'copied', err => { console.warn(err); return 'nocopy'; }).then(st => { if (S.sheet === sh) { sh.xStep = st; render(); } });
+    case 'statsX': {  // Xで共有（12/14 管理人）：数字のまとめと、統計の画像が出るリンク（リンクカード）を入れて X の投稿画面を開く。画像の貼り付けはいらない
+      const sh = S.sheet; if (sh?.type !== 'statsShare') return; S.sheet = null; render();
+      const a = document.createElement('a'); a.href = `https://x.com/intent/post?text=${encodeURIComponent(sh.sd.text)}`; a.target = '_blank'; a.rel = 'noopener';
+      document.body.append(a); a.click(); a.remove();  // 新しい画面で開く（window.open の noopener は null を返すので使わない）。この画面は残す
       return;
     }
     case 'xOpen': window.open(X_URL, '_blank', 'noopener'); return;  // 12/14 管理人：X のお知らせ用アカウント

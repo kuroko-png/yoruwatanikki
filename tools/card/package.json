@@ -1,0 +1,15 @@
+{
+  "name": "yoruwatari-card",
+  "private": true,
+  "description": "夜渡り日記：統計を X で共有するときのリンクカード（Cloudflare Workers）",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.173.1"
+  },
+  "dependencies": {
+    "workers-og": "^0.0.27"
+  }
+}
