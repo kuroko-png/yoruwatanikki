@@ -3164,16 +3164,9 @@ document.addEventListener('click', e => {
     }
     case 'statsX': {  // Xで共有：画像・数字のまとめ・#夜渡り日記・URLをまとめてXへ
       const sh = S.sheet; if (sh?.type !== 'statsShare') return; S.sheet = null; render();
-      const { text, fname } = sh.sd;
-      // スマホ：共有シートで画像と文を一緒に渡す（Xを選ぶと、画像つきの投稿画面になる）。Xの投稿画面を直接開く方法では画像を渡せないため
-      // 押した直後でないと共有シートを出せないので、画像は共有の画面を開いたときに先に作ってある（sh.ready）
-      const file = sh.ready && new File([sh.ready], fname, { type: 'image/png' });
-      if (file && navigator.canShare?.({ files: [file], text })) {
-        navigator.share({ files: [file], text }).catch(e => { if (e.name !== 'AbortError') xIntent(sh); });
-        return;
-      }
-      if (!sh.ready && navigator.canShare) { toast('画像を作っています。もう一度「Xで共有」を押してください'); S.sheet = sh; break; }
-      xIntent(sh);  // パソコンなど：Xの投稿画面を開き、画像はコピーしておいて貼り付けてもらう
+      // スマホ・パソコンとも：Xの投稿画面を直接開き、画像はコピーしておいて投稿欄に貼り付けてもらう
+      // （12/14 管理人：共有シート経由だと、iPhone で X を選んでも X が開かなかったため。共有シートは「画像を保存」のほうで使う）
+      xIntent(sh);
       return;
     }
     case 'xOpen': window.open(X_URL, '_blank', 'noopener'); return;  // 12/14 管理人：X のお知らせ用アカウント
