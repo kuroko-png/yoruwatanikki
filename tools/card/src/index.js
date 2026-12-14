@@ -109,20 +109,30 @@ function parseK(sp) {
 }
 const rk = r => r ? `${num(r)}位` : '-';
 const zeros = n => n >= 1 ? Math.floor(Math.log10(n)) : 0;  // 10の何乗か＝「1のあとに0が何個」
+// 大きな数を、単位（万・億…）を使わず、0を全部並べた数字で（12/14 管理人）。上の3桁だけ本当の数字で、あとは0（とても大きい数は細かい桁が正確でないため）
+function fullDigits(n) {
+  n = Math.floor(n); if (n < 1e15) return n.toLocaleString('ja-JP');
+  const e = zeros(n), head = String(Math.floor(n / Math.pow(10, e - 2)));
+  return BigInt(head + '0'.repeat(e - 2)).toLocaleString('ja-JP');
+}
 const kTitle = d => d.kind === 'h' ? '夜渡り日記・壺渡りのこれまで' : `夜渡り日記・壺渡り${d.sn ? ` シーズン${d.sn}` : ''}の順位`;
-const kSummary = d => d.kind === 'h' ? `私はこれまでに${fmtM(d.mark)}マーク稼ぎました${zeros(d.mark) >= 4 ? `（0が${num(zeros(d.mark))}個つく数）` : ''}`
+const kSummary = d => d.kind === 'h' ? `私はこれまでに${fullDigits(d.mark)}マーク稼ぎました`
   : `壺の主 ${rk(d.m)}・マーク王 ${rk(d.a)}・連打王 ${rk(d.b)}・周回王 ${rk(d.c)}`;
 async function kcard(d) {
   const box = (inner, extra = '') => `<div style="display:flex;flex-direction:column;flex:1;padding:22px 30px;background:${C.panel};border:2px solid ${C.line};border-radius:22px;${extra}">${inner}</div>`;
   const lab = t => `<div style="display:flex;font-size:26px;color:${C.dim};font-weight:500">${t}</div>`;
   if (d.kind === 'h') {
     // 12/14 管理人：シンプルに「私はこれまでに○マーク稼ぎました」を大きく。桁の大きさは「0が何個つく数か」で添える
-    const v = fmtM(d.mark), z = zeros(d.mark);
+    const v = fullDigits(d.mark), z = zeros(d.mark);
+    // 長いほど行を増やして、なるべく大きく。折り返しは「,」の区切りで（3桁のまとまりを切らない）
+    const g = v.split(','), lines = v.length <= 12 ? 1 : v.length <= 30 ? 2 : v.length <= 66 ? 3 : 4, per = Math.ceil(g.length / lines);
+    const rows = []; for (let i = 0; i < g.length; i += per) rows.push(g.slice(i, i + per).join(',') + (i + per < g.length ? ',' : ''));
+    const fs = Math.min(150, Math.floor(1080 / (0.6 * Math.max(...rows.map(r => r.length)))));
     return render(frame('壺渡り', `<div style="display:flex;flex-direction:column;flex:1;align-items:center;justify-content:center">
       <div style="display:flex;font-size:44px;font-weight:800">私はこれまでに</div>
-      <div style="display:flex;align-items:baseline;margin:6px 0"><span style="font-size:${v.length > 7 ? 130 : 160}px;font-weight:800;color:${C.accent}">${esc(v)}</span><span style="font-size:56px;font-weight:800;margin-left:16px">マーク</span></div>
-      <div style="display:flex;font-size:44px;font-weight:800">稼ぎました</div>
-      ${z >= 4 ? `<div style="display:flex;margin-top:18px;font-size:30px;color:${C.dim};font-weight:500">（0が${num(z)}個つく数）</div>` : ''}</div>`));
+      <div style="display:flex;flex-direction:column;align-items:center;margin:10px 0;font-size:${fs}px;line-height:1.12;font-weight:800;color:${C.accent}">${rows.map(r => `<div style="display:flex">${esc(r)}</div>`).join('')}</div>
+      <div style="display:flex;font-size:44px;font-weight:800">マーク稼ぎました</div>
+      </div>`));
   }
   const tile = (t, r, v) => box(`${lab(t)}<div style="display:flex;font-size:64px;font-weight:800;color:${r ? C.fg : C.dim};margin-top:auto">${rk(r)}</div><div style="display:flex;font-size:26px;color:${C.dim};font-weight:500;margin-top:4px">${v}</div>`);
   return render(frame(`壺渡り${d.sn ? `・シーズン${d.sn}` : ''}`, `
@@ -157,7 +167,7 @@ export default {
     if (url.pathname === '/k') { const d = parseK(url.searchParams); return new Response(page(url, '/kimg', kTitle(d), kSummary(d)), { headers: html }); }
     if (url.pathname === '/img' || url.pathname === '/kimg') {
       const make = url.pathname === '/img' ? () => card(parse(url.searchParams)) : () => kcard(parseK(url.searchParams));
-      const cache = caches.default, key = new Request(url.toString() + (url.search ? '&' : '?') + '_v=4');  // 見た目を変えたら v を上げる（前の画像が残らないように）
+      const cache = caches.default, key = new Request(url.toString() + (url.search ? '&' : '?') + '_v=5');  // 見た目を変えたら v を上げる（前の画像が残らないように）
       const hit = await cache.match(key); if (hit) return hit;
       try {
         // 画像を作る部品は、最初の1回だけ準備する作り。同時に2つ来ると準備が重なって失敗するので、1つずつ順に作る

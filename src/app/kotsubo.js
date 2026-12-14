@@ -1027,8 +1027,10 @@ export function kotsuboAct(a, v) {
     let q, head;
     if (a === 'kShareHist') {
       q = { k: 'h', t: Math.floor(k.taps || 0), mk: Math.floor(k.total || 0).toExponential(3) };
-      const z = (k.total || 0) >= 1 ? Math.floor(Math.log10(k.total)) : 0;  // 0が何個つく数か（12/14 管理人）
-      head = `私はこれまでに${fmtM(k.total || 0)}マーク稼ぎました${z >= 4 ? `（0が${z}個つく数）` : ''}`;
+      // 12/14 管理人：単位（垓・載…）を使わず、0を全部並べた数字で（上の3桁だけ本当の数字。カードの fullDigits と同じ）
+      const t = Math.floor(k.total || 0), e = t >= 1 ? Math.floor(Math.log10(t)) : 0;
+      const full = t < 1e15 ? t.toLocaleString('ja-JP') : BigInt(String(Math.floor(t / Math.pow(10, e - 2))) + '0'.repeat(e - 2)).toLocaleString('ja-JP');
+      head = `私はこれまでに${full}マーク稼ぎました`;
     } else {
       const b = myBoards(k); if (!b) { H.toast(rankJoined(k) ? 'ランキングを読み込んでいます。少し待ってから、もう一度押してください' : 'ランキングに参加すると、共有できます'); if (rankJoined(k)) rankSend(true); return false; }
       const sn = (SEASON.name.match(/\d+/) || [''])[0];
