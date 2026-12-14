@@ -878,7 +878,7 @@ function openShare(k) {
   const rankOk = !!myBoards(k);
   box.innerHTML = `<div class="scrim" data-act="kShareClose"></div><div class="sheet k-prep k-share" role="dialog" aria-label="壺渡りを共有">
     <div class="sheet-head"><h2>壺渡りを共有</h2><button class="ghost" data-act="kShareClose">閉じる</button></div>
-    <div class="k-share-btns"><button class="primary" data-act="kShareHist">これまでの履歴を共有</button>
+    <div class="k-share-btns"><button class="ghost" data-act="kShareHist">これまでの履歴を共有</button>
       <button class="ghost" data-act="kShareRank">自分のランキングを共有</button>
       ${rankOk ? '' : `<p class="hint">${rankJoined(k) ? 'ランキングを読み込んでいます。読み込めたら選べます。' : 'ランキングに参加すると、自分の順位を共有できます。'}</p>`}</div></div>`;
 }
