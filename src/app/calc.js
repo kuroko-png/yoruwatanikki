@@ -460,11 +460,39 @@ export function calcInner() {
   </div>`}
   ${PK.open ? pickerHtml(c) : ''}`;
 }
+// 今の画面（old）を新しい HTML に合わせて、違う所だけ直す。同じ要素は残すので、絵・スクロール・フォーカスがそのまま
+function morph(old, html) {
+  const t = document.createElement('template'); t.innerHTML = html;
+  patchKids(old, t.content);
+}
+// 子どうしは「タグ＋class」で合わせる。途中に1つ増えた・減ったとき（パネルの開け閉め）も、うしろの要素を作り直さない
+const sig = n => n.nodeType === 1 ? n.nodeName + '.' + (n.getAttribute('class') || '') : '#' + n.nodeType;
+function patchKids(a, b) {
+  const A = [...a.childNodes], B = [...b.childNodes]; let j = 0;
+  for (const nb of B) {
+    const s = sig(nb), k = A.slice(j, j + 6).findIndex(x => sig(x) === s);
+    if (k < 0) { a.insertBefore(nb, A[j] || null); continue; }  // 新しく増えた要素
+    for (let d = 0; d < k; d++) A[j + d].remove();  // 間の、なくなった要素
+    patchNode(A[j + k], nb); j += k + 1;
+  }
+  for (; j < A.length; j++) A[j].remove();
+}
+function patchNode(a, b) {
+  if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName) { a.replaceWith(b); return; }
+  if (a.nodeType !== 1) { if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return; }
+  for (const { name } of [...a.attributes]) if (!b.hasAttribute(name)) a.removeAttribute(name);
+  for (const { name, value } of [...b.attributes]) if (a.getAttribute(name) !== value) a.setAttribute(name, value);
+  patchKids(a, b);
+  // 選んだ値・入力の値は属性だけでは戻らないので、そろえる
+  if (a.nodeName === 'SELECT') { const o = b.querySelector('option[selected]') || b.querySelector('option'); if (o && a.value !== o.value) a.value = o.value; }
+  if (a.nodeName === 'INPUT') { if (a.type === 'checkbox' || a.type === 'radio') a.checked = b.hasAttribute('checked'); else if (a !== document.activeElement && a.value !== (b.getAttribute('value') ?? '')) a.value = b.getAttribute('value') ?? ''; }
+  if (a.nodeName === 'TEXTAREA' && a !== document.activeElement) a.value = b.textContent;
+}
 function paint(keepList) {
   const root = document.getElementById('calc-root');
   if (!root) return;
   const top = keepList ? document.getElementById('pk-list')?.scrollTop || 0 : 0;
-  root.innerHTML = calcInner();
+  morph(root, calcInner());  // 丸ごと入れ替えると、押すたびに絵が読み直されてチカチカする（12/15 てちの指摘）。変わった所だけ書き換える
   if (keepList) { const l = document.getElementById('pk-list'); if (l) l.scrollTop = top; }
   save();
 }
