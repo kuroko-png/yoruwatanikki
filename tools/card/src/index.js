@@ -117,7 +117,8 @@ function fullDigits(n) {
   return BigInt(head + '0'.repeat(e - 2)).toLocaleString('ja-JP');
 }
 const kTitle = d => d.kind === 'h' ? '夜渡り日記・壺渡りのこれまで' : `夜渡り日記・壺渡り${d.sn ? ` シーズン${d.sn}` : ''}の順位`;
-const markDigits = d => d.md || fullDigits(d.mark);
+const comma = s => s.replace(/\B(?=(\d{3})+(?!\d))/g, ',');  // 3桁ごとに「,」（12/15 管理人）
+const markDigits = d => d.md ? comma(d.md) : fullDigits(d.mark);
 const kSummary = d => d.kind === 'h' ? `私はこれまでに${markDigits(d)}マーク稼ぎました`
   : `壺の主 ${rk(d.m)}・マーク王 ${rk(d.a)}・連打王 ${rk(d.b)}・周回王 ${rk(d.c)}`;
 async function kcard(d) {
@@ -125,9 +126,9 @@ async function kcard(d) {
   const lab = t => `<div style="display:flex;font-size:26px;color:${C.dim};font-weight:500">${t}</div>`;
   if (d.kind === 'h') {
     // 12/14 管理人：シンプルに「私はこれまでに○マーク稼ぎました」を大きく。桁の大きさは「0が何個つく数か」で添える
-    // 12/15 管理人：「,」なしで数字をずらっと。長いほど行を増やして、同じ長さずつに分ける
-    const v = markDigits(d), lines = v.length <= 12 ? 1 : v.length <= 30 ? 2 : v.length <= 66 ? 3 : 4, per = Math.ceil(v.length / lines);
-    const rows = []; for (let i = 0; i < v.length; i += per) rows.push(v.slice(i, i + per));
+    // 12/15 管理人：数字をずらっと（3桁ごとに「,」）。長いほど行を増やし、折り返しは「,」の所で（3桁のまとまりを切らない）
+    const v = markDigits(d), g = v.split(','), lines = v.length <= 12 ? 1 : v.length <= 30 ? 2 : v.length <= 66 ? 3 : 4, per = Math.ceil(g.length / lines);
+    const rows = []; for (let i = 0; i < g.length; i += per) rows.push(g.slice(i, i + per).join(',') + (i + per < g.length ? ',' : ''));
     const fs = Math.min(150, Math.floor(1080 / (0.6 * Math.max(...rows.map(r => r.length)))), Math.floor(300 / (1.12 * rows.length)));  // 横にも縦にも収まる大きさ
     return render(frame('壺渡り', `<div style="display:flex;flex-direction:column;flex:1;align-items:center;justify-content:center">
       <div style="display:flex;font-size:44px;font-weight:800">私はこれまでに</div>
@@ -168,7 +169,7 @@ export default {
     if (url.pathname === '/k') { const d = parseK(url.searchParams); return new Response(page(url, '/kimg', kTitle(d), kSummary(d), APP + '#kotsubo'), { headers: html }); }
     if (url.pathname === '/img' || url.pathname === '/kimg') {
       const make = url.pathname === '/img' ? () => card(parse(url.searchParams)) : () => kcard(parseK(url.searchParams));
-      const cache = caches.default, key = new Request(url.toString() + (url.search ? '&' : '?') + '_v=6');  // 見た目を変えたら v を上げる（前の画像が残らないように）
+      const cache = caches.default, key = new Request(url.toString() + (url.search ? '&' : '?') + '_v=7');  // 見た目を変えたら v を上げる（前の画像が残らないように）
       const hit = await cache.match(key); if (hit) return hit;
       try {
         // 画像を作る部品は、最初の1回だけ準備する作り。同時に2つ来ると準備が重なって失敗するので、1つずつ順に作る
