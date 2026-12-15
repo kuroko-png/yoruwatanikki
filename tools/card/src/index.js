@@ -143,7 +143,7 @@ async function kcard(d) {
     <div style="display:flex;flex:1;gap:20px;margin-top:20px">${tile('マーク王', d.a, d.a ? `${fmtM(d.av)} マーク` : '')}${tile('連打王', d.b, d.b ? `${num(d.bv)} 回` : '')}${tile('周回王', d.c, d.c ? `${num(d.cv)}周` : '')}</div>`));
 }
 
-function page(url, imgPath, title0, summary0) {
+function page(url, imgPath, title0, summary0, to = APP) {  // to：タップしたときの飛び先
   const img = `${url.origin}${imgPath}${url.search}`, t = esc(title0), s = esc(summary0);
   return `<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><title>${t}</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -153,9 +153,9 @@ function page(url, imgPath, title0, summary0) {
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:site" content="@nightarchive_nr">
 <meta name="twitter:title" content="${t}"><meta name="twitter:description" content="${s}"><meta name="twitter:image" content="${esc(img)}">
-<meta http-equiv="refresh" content="0;url=${APP}"></head>
-<body style="background:#0c1130;color:#ece7da;font-family:sans-serif"><p><a href="${APP}" style="color:#dcb86c">夜渡り日記を開く</a></p>
-<script>location.replace(${JSON.stringify(APP)})</script></body></html>`;
+<meta http-equiv="refresh" content="0;url=${esc(to)}"></head>
+<body style="background:#0c1130;color:#ece7da;font-family:sans-serif"><p><a href="${esc(to)}" style="color:#dcb86c">夜渡り日記を開く</a></p>
+<script>location.replace(${JSON.stringify(to)})</script></body></html>`;
 }
 
 let gate = Promise.resolve();
@@ -165,7 +165,7 @@ export default {
     if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('', { status: 405 });
     const html = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=86400' };
     if (url.pathname === '/s') { const d = parse(url.searchParams); return new Response(page(url, '/img', title(d), summary(d)), { headers: html }); }
-    if (url.pathname === '/k') { const d = parseK(url.searchParams); return new Response(page(url, '/kimg', kTitle(d), kSummary(d)), { headers: html }); }
+    if (url.pathname === '/k') { const d = parseK(url.searchParams); return new Response(page(url, '/kimg', kTitle(d), kSummary(d), APP + '#kotsubo'), { headers: html }); }
     if (url.pathname === '/img' || url.pathname === '/kimg') {
       const make = url.pathname === '/img' ? () => card(parse(url.searchParams)) : () => kcard(parseK(url.searchParams));
       const cache = caches.default, key = new Request(url.toString() + (url.search ? '&' : '?') + '_v=6');  // 見た目を変えたら v を上げる（前の画像が残らないように）

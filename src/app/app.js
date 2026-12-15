@@ -3302,6 +3302,11 @@ if (!S.sheet) try { const t = JSON.parse(sessionStorage.getItem('ptr-tab') || 'n
   if (t && TABS.some(x => x.id === t.tab)) S.tab = t.tab;
   else if (t && t.tab === 'kotsubo') { S.kotsuboFrom = TABS.some(x => x.id === t.from) ? t.from : 'record'; S.tab = 'kotsubo'; startKotsubo(); }
 } catch { /* 読めなければ、いつもどおり記録タブから */ }
+// 壺渡りの共有カード（X）から来たとき（…/#kotsubo）は、壺渡りを開く。アドレスの #kotsubo は消しておく（12/15 管理人）
+if (location.hash === '#kotsubo') {
+  history.replaceState(null, '', location.pathname + location.search);
+  if (S.tab !== 'kotsubo') { S.kotsuboFrom = 'record'; S.tab = 'kotsubo'; S.sheet = null; startKotsubo(); }
+}
 render();
 // アイコンを手元に置く：夜の王・夜渡りのアイコン（全部で約20枚・合わせて約0.3MB）を、起動の後に1回だけ読み込んで、
 // アプリの中に置いておく（blob の URL）。ふつうの URL の画像は、画面を作り直すたびに読み込み直されるため、
