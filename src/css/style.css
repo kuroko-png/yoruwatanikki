@@ -2189,3 +2189,121 @@ html.k-locked nav.tabs { display: none; }
 .k-share-btns { display: grid; gap: 10px; padding: 4px 0 8px; }
 .k-share-btns .ghost { min-height: 48px; font-size: 15px; }
 .k-share-btns .hint { margin: 0; font-size: 13px; text-align: center; }
+
+/* ■知識：クイズ（アプリの問題。4択・10問）（12/15） */
+.quiz-top, .quiz-play, .quiz-result { display: flex; flex-direction: column; gap: 12px; }
+.quiz-rec { margin: 0; font-size: 13px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.quiz-no { font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.quiz-play .sec-head .val { font-variant-numeric: tabular-nums; }
+.quiz-bar { height: 4px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.quiz-bar span { display: block; height: 100%; background: var(--accent); transform-origin: left; transition: transform .15s ease-out; }
+.quiz-q { margin: 4px 0 2px; font-size: 16px; font-weight: 700; line-height: 1.6; text-wrap: balance; }
+.quiz-choices { display: flex; flex-direction: column; gap: 8px; }
+.quiz-choice { min-height: 48px; padding: 10px 14px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--surface); color: var(--fg);
+  font: inherit; font-size: 15px; text-align: left; line-height: 1.4; cursor: pointer; transition: transform .12s; }
+.quiz-choice:active { transform: scale(.97); }
+.quiz-choice.ok { border-color: var(--win); background: color-mix(in srgb, var(--win) 18%, transparent); font-weight: 700; }
+.quiz-choice.ng { border-color: var(--loss); background: color-mix(in srgb, var(--loss) 18%, transparent); }
+.quiz-choice.off { opacity: .55; }
+.quiz-choice[aria-disabled="true"] { cursor: default; }
+.quiz-choice[aria-disabled="true"]:active { transform: none; }
+.quiz-note { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: var(--radius); background: var(--surface-2); font-size: 13px; line-height: 1.6; }
+.quiz-note b { font-size: 15px; }
+.quiz-note.ok b { color: var(--win); } .quiz-note.ng b { color: var(--loss); }
+.quiz-quit { align-self: center; min-height: 44px; font-size: 13px; color: var(--dim); }
+.quiz-score { display: flex; align-items: baseline; justify-content: center; gap: 8px; margin: 6px 0 0; font-variant-numeric: tabular-nums; }
+.quiz-score b { font-size: 56px; line-height: 1; color: var(--accent); }
+.quiz-score span { font-size: 20px; color: var(--dim); }
+.quiz-msg { margin: 0; text-align: center; font-size: 16px; font-weight: 700; }
+.quiz-miss { display: flex; flex-direction: column; gap: 8px; }
+.quiz-miss h3 { margin: 4px 0 0; font-size: 13px; color: var(--dim); font-weight: 700; }
+.quiz-miss-row { padding: 10px 12px; border-radius: var(--radius); background: var(--surface-2); font-size: 13px; line-height: 1.6; }
+.quiz-miss-row p { margin: 0 0 2px; }
+.quiz-miss-row b { color: var(--win); }
+.quiz-back { min-height: 44px; }
+
+/* ■記録：任意の項目をたたむ欄（必須と任意で分ける）（12/16） */
+.rec-opt-head { width: 100%; min-height: 44px; margin-top: 6px; padding: 8px 2px; border: 0; border-top: 1px solid var(--line); background: transparent; display: flex; align-items: center; gap: 10px; cursor: pointer; text-align: left; color: var(--fg); }
+.rec-opt-head:active { opacity: .7; }  /* 横いっぱいの行なので縮めない（縮むとプルプルして見える 12/16） */
+.rec-opt-head .k { flex: none; font-size: 13px; font-weight: 800; }
+.rec-opt-head .v { margin-left: auto; min-width: 0; font-size: 12px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rec-opt-head .v.set { color: var(--accent); font-weight: 700; }
+.rec-opt-head.open .chev { transform: rotate(-135deg); margin-top: 4px; }
+.rec-opt-body { padding-bottom: 4px; }
+.rec-opt-body { min-width: 0; }  /* 記録の条件カードは grid なので、中身の幅でカードからはみ出さないように */
+/* ■記録：味方の名前（味方1・味方2ごと。12/16） */
+.friend-row .chips { flex-wrap: nowrap; }
+.friend-row .friend-in { flex: 1 1 0; width: 0; }
+.friend-row .friend-in.on { border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.friend-row .friend-edit { flex: none; }
+/* ■記録：名前・くわしくの入力欄を、レベルなどの選ぶ欄と同じ高さ（32px）に。項目名は入力欄の中に薄く出す（12/16） */
+.rec-opt-body .friend-in, .rec-opt-body .more-num { height: 32px; padding: 0 12px; border-radius: 999px; font-size: 16px; }
+.rec-opt-body .more-row .chips { flex-wrap: nowrap; }
+.rec-opt-body .more-num { flex: 1 1 0; width: 0; min-width: 0; color: var(--fg); background: var(--surface); border: 1px solid var(--line-strong); }
+.rec-opt-body .more-num.on { border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.rec-opt-body .friend-in::placeholder, .rec-opt-body .more-num::placeholder { font-size: 13px; color: var(--dim); }
+/* ■記録：任意の項目の選ぶ欄・入力欄の横幅をそろえる（2つの行は半分ずつ、くわしくは3等分）（12/16） */
+.rec-opt-body .cond-row:has(> .chips > .lv-sel, > .chips > input) .chips { flex: 1; flex-wrap: nowrap; }
+.rec-opt-body .cond-row .chips > .lv-sel, .rec-opt-body .cond-row .chips > input { flex: 1 1 0; width: 0; min-width: 0; max-width: none; }
+/* ■記録：メモも最初から出す（ほかの行と同じ並び。書くと縦にのびる）（12/16） */
+.rec-opt-body .note-row { align-items: flex-start; }
+.rec-opt-body .note-row .k { padding-top: 6px; }
+.rec-opt-body .note-row .chips { flex: 1; min-width: 0; }
+.rec-opt-body .rec-note { flex: 1; width: 100%; box-sizing: border-box; min-height: 32px; height: auto; padding: 4px 12px; border-radius: 16px; font-size: 16px; line-height: 1.4; resize: none; field-sizing: content; max-height: 160px; }
+.rec-opt-body .rec-note::placeholder { font-size: 13px; color: var(--dim); }
+/* ■記録：「あれば」の4つ（地図欠損・ボス不明・地変・襲撃）を1行に（12/16） */
+.rec-opt-body .flag-row .chips { flex: 1; flex-wrap: nowrap; gap: 5px; min-width: 0; }
+.rec-opt-body .flag-row .chip.small { flex: 1 1 auto; justify-content: center; padding-left: 0; padding-right: 0; min-width: 0; white-space: nowrap; }
+/* ■知識：クイズ「みんなの問題」（2つ目のカード・問題を作る画面・おかしいボタン）（12/16） */
+.quiz-btns { display: flex; gap: 8px; }
+.quiz-btns .ghost { flex: 1; min-height: 44px; }
+.quiz-make { display: flex; flex-direction: column; gap: 12px; }
+.quiz-make .sec-head .val { font-size: 13px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.quiz-f { display: flex; flex-direction: column; gap: 6px; }
+.quiz-f > span { font-size: 13px; font-weight: 700; color: var(--dim); }
+.quiz-f > span.ok { color: var(--win); }
+.quiz-f > span.ng { color: var(--loss); }
+.quiz-in { width: 100%; box-sizing: border-box; min-height: 44px; padding: 10px 12px; font-size: 16px; color: var(--fg); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius); }
+textarea.quiz-in { resize: none; line-height: 1.5; }
+.quiz-in::placeholder { font-size: 13px; color: var(--dim); }
+.quiz-rep { align-self: flex-start; min-height: 44px; font-size: 13px; color: var(--dim); }
+.quiz-rep.ask { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; align-self: stretch; padding: 6px 10px; border-radius: var(--radius); background: var(--surface-2); color: var(--fg); }
+.quiz-rep.ask span { flex: 1; }
+.quiz-rep.done { margin: 0; min-height: 0; }
+#quiz-root.quiz { display: flex; flex-direction: column; gap: 14px; }
+/* ■統計：夜の王 分析（王を選ぶ → 質問のボタン → 答え）（12/16） */
+.la-card { display: flex; flex-direction: column; gap: 12px; }
+.la-card .sec-head { flex-wrap: wrap; gap: 8px; }
+.la-lords { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.la-lord { min-height: 44px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); cursor: pointer; }
+.la-lord .ico { width: 30px; height: 30px; margin: 0; top: 0; }
+.la-lord[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.la-lord.none { opacity: .4; }
+.la-lord:active { transform: scale(.97); }
+.la-sum { margin: 0; font-size: 13px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.la-sum b { color: var(--fg); }
+.la-qs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.la-qs .chip { justify-content: center; min-height: 40px; }
+.la-body { display: flex; flex-direction: column; gap: 10px; }
+.la-lead { margin: 0; font-size: 13px; }
+.la-lead b { color: var(--accent); }
+.la-sub { display: flex; flex-direction: column; gap: 8px; }
+.la-h { font-size: 13px; font-weight: 700; color: var(--dim); }
+.la-few { font-size: 12px; color: var(--dim); margin-top: 2px; }
+.la-qs .chip { padding-left: 6px; padding-right: 6px; white-space: nowrap; }  /* 320px でも「どこまで行ける？」を1行に */
+.la-card .mx-sw button { font-size: 12px; min-height: 44px; }  /* 夜の王 分析の「両方・通常・常夜」：字は段の12px・押せる高さ44px */
+.la-qs .chip { min-height: 44px; }
+.la-body .stack div { color: var(--accent-ink); }
+.la-card .mx-sw button { min-width: 44px; }
+.la-card .hint { font-size: 13px; }
+/* ■統計：夜の王 分析の「ボス不明」（王の並びの下に横いっぱい）（12/16） */
+.la-lord.unk { grid-column: 1 / -1; gap: 8px; font-size: 13px; font-weight: 700; color: var(--fg); }
+.la-unk { width: 20px; height: 20px; background: var(--accent); -webkit-mask: url('../../icons/know/unknown.png') center / contain no-repeat; mask: url('../../icons/know/unknown.png') center / contain no-repeat; }
+/* ■統計：夜の王 分析「誰で行く？」の夜渡りを押すと型の内訳（12/16） */
+.la-tap { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 4px 0; border: 0; background: transparent; color: var(--fg); text-align: left; font: inherit; cursor: pointer; }
+.la-tap .bar-row { flex: 1; min-width: 0; }
+.la-tap .go { flex: none; width: 14px; color: var(--dim); font-size: 18px; text-align: right; }
+.la-tap:active { opacity: .7; }
+.la-open { display: flex; flex-direction: column; gap: 6px; margin: 0 0 6px 28px; padding: 8px 10px; border-radius: var(--radius); background: var(--surface-2); }
+.la-open .rk-subrow.dim { opacity: .55; }
+.la-open .hint { margin: 0; }

@@ -156,12 +156,14 @@ const EVENT = Object.fromEntries(CLUE_EVENTS.map(e => [e.id, e]));
 const eventsFor = f => { const l = f.lordId, deep = f.mode === 'deep';
   const list = CLUE_EVENTS.filter(e => e.lords.includes(l) || (deep && e.deepAny) || (f.shift === 'greathollow' && (e.caveAny || (e.caveLords || []).includes(l))));
   return list.length ? list : CLUE_EVENTS; };
-// 倒した数・聖杯瓶・ルーン（12/9 おたより。任意。自分の記録だけで、みんなの統計には送らない）
+// 倒した数・聖杯瓶・ルーン（12/9 おたより。任意。12/16 からは「参加する」の人だけ、みんなの統計用に送って集める。統計の画面にはまだ使わない）
 const MORE = [['kills', '倒した数', 9999], ['flasks', '聖杯瓶', 99], ['runes', 'ルーン', 99999999]];
 const numOf = (r, k) => { const m = MORE.find(x => x[0] === k); if (r[k] === '' || r[k] == null) return null; const n = Math.round(+r[k]); return Number.isFinite(n) && n >= 0 && n <= m[2] ? n : null; };
 // 一緒に遊んだ人（12/9 おたより：フレンド別の戦績）。呼び名はこの端末の中だけ（みんなの統計には送らない）。デュオは1人・トリオは2人まで
 const FRIEND_MAX_LEN = 16, FRIEND_KEEP = 12;  // 呼び名はゲームの名前と同じ16文字まで（12/11 おたより）
-const friendsOf = r => r.party === 'solo' ? [] : (r.friends || []).filter(x => typeof x === 'string' && x).slice(0, r.party === 'trio' ? 2 : 1);
+// 一緒に遊んだ人の呼び名。12/16 管理人：味方1・味方2ごとの名前に（friends は味方の並び。空きは ''。friendPos のある戦績だけ並びが味方の夜渡りとそろう）
+const friendSlots = r => r.party === 'solo' ? [] : ('friend0' in r ? [r.friend0, r.friend1] : r.friends || []).slice(0, r.party === 'trio' ? 2 : 1).map(x => typeof x === 'string' ? x.trim().slice(0, FRIEND_MAX_LEN) : '');
+const friendsOf = r => friendSlots(r).filter(Boolean);
 const LORD = byId(LORDS), CHAR = byId(CHARS), LOSS = byId(LOSS_AT), MODE = byId(MODES), PARTYM = byId(PARTY), MATCHM = byId(MATCH);
 
 // ---------- helpers ----------
@@ -241,11 +243,11 @@ const DEFAULT_LORD = 'gladius';
 const blankForm = () => ({ dateMode: 'today', date: today(), lordId: DEFAULT_LORD, everdark: null, flags: [], shift: null, mode: prefs().mode || 'normal', depth: prefs().depth || null,
   party: prefs().party || 'trio', match: prefs().match || null, mate0: (prefs().mates || [])[0] || '', mate1: (prefs().mates || [])[1] || '', lossBy1: null,
   charId: null, result: null, lossAt: null, lossBy: null, presetId: null, note: '', level: '', deaths: '', style: '', spec: [],
-  event: null, kills: '', flasks: '', runes: '', friends: [...(prefs().friends || [])], friendNew: '', boss1: '', boss2: '', mateStyle0: (prefs().mateStyles || [])[0] || '', mateStyle1: (prefs().mateStyles || [])[1] || '' });
+  event: null, kills: '', flasks: '', runes: '', friend0: (prefs().friends || [])[0] || '', friend1: (prefs().friends || [])[1] || '', boss1: '', boss2: '', mateStyle0: (prefs().mateStyles || [])[0] || '', mateStyle1: (prefs().mateStyles || [])[1] || '' });
 // 試合を終えたときのレベル（任意。入れなくても記録できる）
 const LEVEL_MAX = 15;
 const levelOf = r => { const n = Math.round(+r.level); return n >= 1 && n <= LEVEL_MAX ? n : null; };
-// その試合のダウン数（倒れた回数）の合計（任意。0回もある）。自分の記録だけで、みんなの統計には送らない
+// その試合のダウン数（倒れた回数）の合計（任意。0回もある）。12/16 からは、みんなの統計用にも送って集める（画面にはまだ使わない）
 const DEATHS_MAX = 20;
 const deathsOf = r => { if (r.deaths === '' || r.deaths == null) return null; const n = Math.round(+r.deaths); return n >= 0 && n <= DEATHS_MAX ? n : null; };
 const lastPresetFor = charId => { const id = (prefs().presetByChar || {})[charId]; return id && db.presets.some(p => p.id === id && !p.deleted) ? id : null; };
@@ -339,18 +341,19 @@ function viewRecord() {
       ${condRow('モード', MODES.map(m => chip('mode', m.id, m.name, f.mode === m.id, 'chip small')).join('')
         + (f.mode === 'deep' ? `<span class="depth-pick" aria-label="深度">${DEPTHS.map(d => chip('depth', d, d, f.depth === d, 'chip small dchip')).join('')}</span>` : ''), f.mode === 'deep' && !depthOk)}
       ${condRow('人数', PARTY.map(m => chip('party', m.id, m.name, f.party === m.id, 'chip small')).join(''))}
-      ${f.party !== 'solo' ? condRow('味方', mateRow(f, chip), false, 'sub') : ''}
-      ${f.party !== 'solo' ? condRow('味方の型', mateStyleRow(f), false, 'sub') : ''}
-      ${f.party !== 'solo' ? condRow('一緒に', friendRow(f), false, 'sub') : ''}
-      ${condRow('レベル', `<select class="lv-sel ${levelOf(f) ? 'on' : ''}" data-field="level" aria-label="終わったときのレベル（任意）"><option value="">Lv 任意</option>${Array.from({ length: LEVEL_MAX }, (_, i) => i + 1).map(n => `<option value="${n}" ${levelOf(f) === n ? 'selected' : ''}>Lv ${n}</option>`).join('')}</select><select class="lv-sel ${deathsOf(f) != null ? 'on' : ''}" data-field="deaths" aria-label="その試合のダウン数の合計（任意）"><option value="">ダウン数 任意</option>${Array.from({ length: DEATHS_MAX + 1 }, (_, i) => i).map(n => `<option value="${n}" ${deathsOf(f) === n ? 'selected' : ''}>ダウン ${n}回</option>`).join('')}</select>`)}
+      ${recOptHead(f)}${recOptOpen() ? `<div class="rec-opt-body">
+      ${f.party !== 'solo' ? condRow('味方', mateRow(f, chip)) : ''}
+      ${f.party !== 'solo' ? condRow('夜渡り', mateCharRow(f)) : ''}
+      ${f.party !== 'solo' ? condRow('型', mateStyleRow(f)) : ''}
+      ${f.party !== 'solo' ? condRow('名前', friendRow(f), false, 'friend-row') : ''}
+      ${condRow('レベル', `<select class="lv-sel ${levelOf(f) ? 'on' : ''}" data-field="level" aria-label="終わったときのレベル（任意）"><option value="">Lv</option>${Array.from({ length: LEVEL_MAX }, (_, i) => i + 1).map(n => `<option value="${n}" ${levelOf(f) === n ? 'selected' : ''}>Lv ${n}</option>`).join('')}</select><select class="lv-sel ${deathsOf(f) != null ? 'on' : ''}" data-field="deaths" aria-label="その試合のダウン数の合計（任意）"><option value="">ダウン数</option>${Array.from({ length: DEATHS_MAX + 1 }, (_, i) => i).map(n => `<option value="${n}" ${deathsOf(f) === n ? 'selected' : ''}>ダウン ${n}回</option>`).join('')}</select>`)}
       ${condRow('夜ボス', bossRow(f))}
-      ${condRow('あれば', [RUN_FLAG.mapLoss, RUN_FLAG.bossUnknown, RUN_FLAG.shift, RUN_FLAG.event].map(x => chip('flag', x.id, x.name, f.flags.includes(x.id), 'chip small')).join(''))}
+      ${condRow('あれば', [RUN_FLAG.mapLoss, RUN_FLAG.bossUnknown, RUN_FLAG.shift, RUN_FLAG.event].map(x => chip('flag', x.id, x.name, f.flags.includes(x.id), 'chip small')).join(''), false, 'flag-row')}
       ${f.flags.includes('shift') ? condRow('地変', SHIFTS.map(x => chip('shift', x.id, x.name, f.shift === x.id, 'chip small')).join(''), false, 'sub') : ''}
-      ${f.flags.includes('event') ? condRow('イベント', eventsFor(f).map(x => chip('ev', x.id, x.name, f.event === x.id, 'chip small')).join(''), false, 'sub') : ''}
-      ${S.moreOpen || MORE.some(([k]) => numOf(f, k) != null) ? condRow('くわしく', MORE.map(([k, l, max]) => `<label class="more-in"><span>${l}</span><input type="number" inputmode="numeric" min="0" max="${max}" data-field="${k}" value="${esc(f[k] ?? '')}" aria-label="${l}（任意）"></label>`).join(''), false, 'more-row') : ''}
-      ${S.noteOpen || f.note ? `<div class="cond-note"><textarea id="f-note" data-field="note" placeholder="メモ（任意）例：最終戦で回復が足りなかった">${esc(f.note)}</textarea></div>`
-        : '<button class="link-btn cond-memo" data-act="noteOpen">＋ メモを書く</button>'}
-      ${S.moreOpen || MORE.some(([k]) => numOf(f, k) != null) ? '' : '<button class="link-btn cond-memo" data-act="moreOpen">＋ 倒した数・聖杯瓶・ルーン</button>'}
+      ${f.flags.includes('event') ? condRow('襲撃', eventsFor(f).map(x => chip('ev', x.id, x.name, f.event === x.id, 'chip small')).join(''), false, 'sub') : ''}
+      ${condRow('くわしく', MORE.map(([k, l, max]) => `<input type="number" class="more-num ${numOf(f, k) != null ? 'on' : ''}" inputmode="numeric" min="0" max="${max}" data-field="${k}" value="${esc(f[k] ?? '')}" placeholder="${l}" aria-label="${l}（任意）">`).join(''), false, 'more-row')}
+      ${condRow('メモ', `<textarea id="f-note" class="rec-note" data-field="note" rows="${Math.min(6, Math.max(1, Math.ceil(f.note.length / 16), f.note.split('\n').length))}" placeholder="例：最終戦で回復が足りなかった" aria-label="メモ（任意）">${esc(f.note)}</textarea>`, false, 'note-row')}
+      </div>` : ''}
     </section>
     ${S.editRun ? card('結果', `<div class="result-row">
         <button class="result-btn win" data-act="result" data-v="win" ${pressed(f.result === 'win')}>勝利</button>
@@ -371,7 +374,7 @@ const needFoe = f => f.result === 'loss' && (f.lossAt === 'd1' || f.lossAt === '
 // 1日目・2日目の夜ボス（12/9 おたより。任意・勝っても負けても選べる。自分の統計だけ）。夜の王を変えて候補にない名前になったら、記録しない
 const bossOf = (f, d) => nightFoes(f.lordId, d === 1 ? 'd1' : 'd2').includes(f['boss' + d]) ? f['boss' + d] : null;
 const bossesOf = r => [r.boss1 || null, r.boss2 || null];
-const bossRow = f => [1, 2].map(d => `<select class="lv-sel boss-sel ${bossOf(f, d) ? 'on' : ''}" data-field="boss${d}" aria-label="${d}日目の夜ボス（任意）"><option value="">${d}日目 任意</option>${nightFoes(f.lordId, d === 1 ? 'd1' : 'd2').map(n => `<option value="${esc(n)}" ${bossOf(f, d) === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`).join('');
+const bossRow = f => [1, 2].map(d => `<select class="lv-sel boss-sel ${bossOf(f, d) ? 'on' : ''}" data-field="boss${d}" aria-label="${d}日目の夜ボス（任意）"><option value="">${d}日目</option>${nightFoes(f.lordId, d === 1 ? 'd1' : 'd2').map(n => `<option value="${esc(n)}" ${bossOf(f, d) === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`).join('');
 // 味方の型（12/10 おたより。任意・自分の統計だけ）。味方1・味方2の並びは、味方の夜渡りと同じ
 // 12/14 おたより：細かい型が分からないときの「近接」「魔術」などの大まかな分け方（g_〜）と、特化の系統（s_spec:輝剣 のように : のあとに系統。名前は「輝剣（魔術特化）」と系統を先に＝欄が狭くて後ろが切れるため）も選べる。ビルドの型には出さない
 const MATE_GRP = [['melee', '近接'], ['sorc', '魔術'], ['inc', '祈祷'], ['bow', '遠距離'], ['hybrid', '複合'], ['support', 'サポート']];
@@ -379,7 +382,7 @@ const MATE_OPTS = MATE_GRP.map(([g, label]) => { const list = STYLES.filter(x =>
   return { label, list: [...(list.length > 1 ? [{ id: 'g_' + g, name: label, group: g }] : []), ...list.flatMap(x => [x, ...(x.needSpec ? (x.needSpec === 'sorc' ? SPEC_SORC : SPEC_INC).map(sp => ({ id: x.id + ':' + sp, name: `${sp}（${x.group === 'sorc' ? '魔術' : '祈祷'}特化）`, group: g })) : [])])] }; });
 const MATE_STYLES = MATE_OPTS.flatMap(o => o.list), MATE_STYLE = Object.fromEntries(MATE_STYLES.map(x => [x.id, x]));
 const mateStylesOf = f => f.party === 'solo' ? [] : [f.mateStyle0, f.mateStyle1].slice(0, f.party === 'trio' ? 2 : 1).map(id => MATE_STYLE[id] ? id : '');
-const mateStyleRow = f => Array.from({ length: f.party === 'trio' ? 2 : 1 }, (_, i) => `<select class="lv-sel mate-sel ${MATE_STYLE[f['mateStyle' + i]] ? 'on' : ''}" data-field="mateStyle${i}" aria-label="味方${f.party === 'trio' ? i + 1 : ''}の型（任意）"><option value="">味方${f.party === 'trio' ? i + 1 : ''}の型 任意</option>${MATE_OPTS.map(o => `<optgroup label="${o.label}">${o.list.map(x => `<option value="${esc(x.id)}" ${f['mateStyle' + i] === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</optgroup>`).join('')}</select>`).join('');
+const mateStyleRow = f => Array.from({ length: f.party === 'trio' ? 2 : 1 }, (_, i) => `<select class="lv-sel mate-sel ${MATE_STYLE[f['mateStyle' + i]] ? 'on' : ''}" data-field="mateStyle${i}" aria-label="味方${f.party === 'trio' ? i + 1 : ''}の型（任意）"><option value="">味方${f.party === 'trio' ? i + 1 : ''}の型</option>${MATE_OPTS.map(o => `<optgroup label="${o.label}">${o.list.map(x => `<option value="${esc(x.id)}" ${f['mateStyle' + i] === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</optgroup>`).join('')}</select>`).join('');
 // 型のいちばん上の分け方（近接 melee／スペル spell／遠距離 bow／サポート support）
 const styleTop = st => st.group === 'sorc' || st.group === 'inc' ? 'spell' : st.group;
 function saveRecord() {
@@ -389,7 +392,7 @@ function saveRecord() {
   const p = f.presetId && presetById(f.presetId);
   if (needFoe(f) && f.lossBy !== PRE_FOE) { const d = f.lossAt === 'd1' ? 1 : 2; if (!bossOf(f, d)) f['boss' + d] = f.lossBy; }  // その日の夜ボスに倒されたなら、夜ボスの欄にも入れる
   const fields = { date, lordId: f.lordId, everdark: f.everdark, flags: f.flags, shift: f.flags.includes('shift') ? f.shift : null, mode: f.mode, depth: f.mode === 'deep' ? f.depth : null, party: f.party,
-    charId: f.charId, result: f.result, lossAt: f.result === 'loss' ? f.lossAt : null, lossBy: needFoe(f) ? f.lossBy : null, presetId: f.presetId, note: f.note.trim(), level: levelOf(f), deaths: deathsOf(f), match: matchOf(f), mates: matesOf(f), event: f.flags.includes('event') && EVENT[f.event] ? f.event : null, kills: numOf(f, 'kills'), flasks: numOf(f, 'flasks'), runes: numOf(f, 'runes'), friends: friendsOf(f), boss1: bossOf(f, 1), boss2: bossOf(f, 2), mateStyles: mateStylesOf(f).some(Boolean) ? mateStylesOf(f) : [], lossBy1: needFoe(f) && f.lossBy1 ? f.lossBy1 : null, style: !f.presetId && STYLES.some(x => x.id === f.style && !x.old) ? f.style : null, spec: !f.presetId && STYLES.find(x => x.id === f.style)?.needSpec ? (f.spec || []).slice(0, 10) : [] };
+    charId: f.charId, result: f.result, lossAt: f.result === 'loss' ? f.lossAt : null, lossBy: needFoe(f) ? f.lossBy : null, presetId: f.presetId, note: f.note.trim(), level: levelOf(f), deaths: deathsOf(f), match: matchOf(f), mates: mateSlots(f).some(Boolean) ? mateSlots(f) : [], event: f.flags.includes('event') && EVENT[f.event] ? f.event : null, kills: numOf(f, 'kills'), flasks: numOf(f, 'flasks'), runes: numOf(f, 'runes'), friends: friendsOf(f).length ? friendSlots(f) : [], friendPos: true, boss1: bossOf(f, 1), boss2: bossOf(f, 2), mateStyles: mateStylesOf(f).some(Boolean) ? mateStylesOf(f) : [], lossBy1: needFoe(f) && f.lossBy1 ? f.lossBy1 : null, style: !f.presetId && STYLES.some(x => x.id === f.style && !x.old) ? f.style : null, spec: !f.presetId && STYLES.find(x => x.id === f.style)?.needSpec ? (f.spec || []).slice(0, 10) : [] };
   if (S.editRun) {
     const r = db.runs.find(x => x.id === S.editRun);
     const keepRev = r.presetId === f.presetId ? r.presetRev : (p ? presetRev(p) : null);
@@ -399,7 +402,7 @@ function saveRecord() {
   }
   const newId = uid();
   document.querySelectorAll('.wheel').forEach(w => { w._moving = false; clearTimeout(w._t); });  // 記録したら、動いている途中の欄も最初の形に戻す
-  if (f.party !== 'solo') { prefs().mates = [f.mate0 || '', f.mate1 || '']; prefs().mateStyles = [f.mateStyle0 || '', f.mateStyle1 || '']; prefs().friends = friendsOf(f); }
+  if (f.party !== 'solo') { prefs().mates = [f.mate0 || '', f.mate1 || '']; prefs().mateStyles = [f.mateStyle0 || '', f.mateStyle1 || '']; prefs().friends = friendSlots(f); }
   if (friendsOf(f).length) prefs().friendNames = [...new Set([...friendsOf(f), ...(prefs().friendNames || [])])].slice(0, FRIEND_KEEP);  // 呼び名の候補（新しく使った順）  // 味方の夜渡りは、次の記録でもそのまま（固定のときに入れ直さなくてよいように）
   db.runs.push({ id: newId, ...fields, presetRev: p ? presetRev(p) : null, createdAt: Date.now(), updatedAt: Date.now(), deleted: false });
   S.undo = { type: 'add', id: newId }; countEvent('act:record');  // 記録した（回数と、記録した端末の数）
@@ -407,13 +410,18 @@ function saveRecord() {
   // 日付は、過去の日を選んでいたら、続けて記録しやすいようにそのまま残す（「今日」のままなら次も今日）
   // 夜の王はグラディウス、夜渡りは「未選択」に戻す（前回のまま記録してしまわないように）。ビルドは夜渡りを選ぶと、その夜渡りで前回使ったものが入る
   S.noteOpen = false; S.moreOpen = false;
-  Object.assign(f, { lordId: DEFAULT_LORD, everdark: null, flags: [], shift: null, charId: null, presetId: null, result: null, lossAt: null, lossBy: null, lossBy1: null, note: '', level: '', deaths: '', style: '', spec: [], event: null, kills: '', flasks: '', runes: '', friendNew: '', boss1: '', boss2: '' });
+  Object.assign(f, { lordId: DEFAULT_LORD, everdark: null, flags: [], shift: null, charId: null, presetId: null, result: null, lossAt: null, lossBy: null, lossBy1: null, note: '', level: '', deaths: '', style: '', spec: [], event: null, kills: '', flasks: '', runes: '', boss1: '', boss2: '' });
 }
 // デュオ・トリオの組み方と、味方の夜渡り（おたより 11/30・12/1。どちらも任意）。味方は、デュオは1人・トリオは2人まで。同じ夜渡りどうしも選べる
 const matchOf = f => f.party !== 'solo' && MATCHM[f.match] && !(f.party === 'duo' && f.match === 'mixed') ? f.match : null;
-const matesOf = f => f.party === 'solo' ? [] : [f.mate0, f.mate1].slice(0, f.party === 'trio' ? 2 : 1).filter(id => CHAR[id]);
-const mateRow = (f, chip) => MATCH.filter(m => f.party === 'trio' || m.id !== 'mixed').map(m => chip('match', m.id, m.name, f.match === m.id, 'chip small')).join('')
-  + Array.from({ length: f.party === 'trio' ? 2 : 1 }, (_, i) => `<select class="lv-sel mate-sel ${CHAR[f['mate' + i]] ? 'on' : ''}" data-field="mate${i}" aria-label="味方${f.party === 'trio' ? i + 1 : ''}の夜渡り（任意）"><option value="">味方${f.party === 'trio' ? i + 1 : ''} 任意</option>${CHARS.map(c => `<option value="${c.id}" ${f['mate' + i] === c.id ? 'selected' : ''}>${c.name}</option>`).join('')}</select>`).join('');
+const mateSlots = f => f.party === 'solo' ? [] : [f.mate0, f.mate1].slice(0, f.party === 'trio' ? 2 : 1).map(id => CHAR[id] ? id : '');  // 味方1・味方2の並びのまま（空きは ''。名前・型とそろえるため 12/16）
+const matesOf = f => mateSlots(f).filter(Boolean);
+// 履歴の「味方：」。味方ごとに名前を入れた戦績（12/16〜）は「追跡者（Aさん）」の形
+const mateText = r => r.friendPos ? friendSlots(r).concat(['', '']).slice(0, r.party === 'trio' ? 2 : 1).map((n, i) => { const c = CHAR[(r.mates || [])[i]]?.name; return c && n ? `${c}（${n}）` : c || n; }).filter(Boolean).join('・')
+  : (r.mates || []).filter(id => CHAR[id]).map(id => CHAR[id].name).join('・');
+// 12/16 管理人：組み方（野良・固定・半野良・合言葉）の行と、味方の夜渡りの行を分ける
+const mateRow = (f, chip) => MATCH.filter(m => f.party === 'trio' || m.id !== 'mixed').map(m => chip('match', m.id, m.name, f.match === m.id, 'chip small')).join('');
+const mateCharRow = f => Array.from({ length: f.party === 'trio' ? 2 : 1 }, (_, i) => `<select class="lv-sel mate-sel ${CHAR[f['mate' + i]] ? 'on' : ''}" data-field="mate${i}" aria-label="味方${f.party === 'trio' ? i + 1 : ''}の夜渡り（任意）"><option value="">味方${f.party === 'trio' ? i + 1 : ''}</option>${CHARS.map(c => `<option value="${c.id}" ${f['mate' + i] === c.id ? 'selected' : ''}>${c.name}</option>`).join('')}</select>`).join('');
 // 記録の「条件」カードの1行（左に項目名、右にボタン）。need＝まだ選んでいない（項目名を目立たせる）
 // 記録：ビルドなしのときの「型」。プリセットの型と同じ選び方（近接／スペル／遠距離／サポート → 押すとその中の型。スペルは魔術／祈祷 → 型 → 特化なら何特化か）。メイン武器は選ばない（得意武器で数える）
 function recStyleBody(f) {
@@ -428,16 +436,22 @@ function recStyleBody(f) {
         ${st?.needSpec ? `<div class="label">何特化？（任意・複数選べます）</div><div class="chips">${(st.needSpec === 'sorc' ? SPEC_SORC : SPEC_INC).map(x => chip('qspec', x, x, (f.spec || []).includes(x))).join('')}</div>` : ''}</div>` : ''}
     </div></div>`;
 }
-// 一緒に：前に入れた呼び名を押して選ぶ。新しい人は入力して「足す」
+// 味方の名前（「一緒に」の呼び名。12/16 管理人：味方1・味方2ごとに入れる）。前に入れた呼び名は入力欄の候補に出る
+// 「整理」を押すと、呼び名を押して候補から消せる（12/10・12/11 おたより。前の戦績に残った名前は消さない）
 function friendRow(f) {
-  const max = f.party === 'trio' ? 2 : 1, on = f.friends || [], names = [...new Set([...on, ...(prefs().friendNames || [])])].slice(0, FRIEND_KEEP);
-  // 「整理」を押すと、呼び名を押して候補から消せる（12/10・12/11 おたより。前の戦績に残った名前は消さない）
-  if (S.friendEdit) return names.map(n => `<button class="chip small friend-del" data-act="friendDel" data-v="${esc(n)}" aria-label="${esc(n)}を候補から消す">${esc(n)} ×</button>`).join('')
+  const n = f.party === 'trio' ? 2 : 1, names = (prefs().friendNames || []).slice(0, FRIEND_KEEP);
+  if (S.friendEdit) return names.map(x => `<button class="chip small friend-del" data-act="friendDel" data-v="${esc(x)}" aria-label="${esc(x)}を候補から消す">${esc(x)} ×</button>`).join('')
     + `<button class="ghost small" data-act="friendEdit">終わる</button>`;
-  return names.map(n => `<button class="chip small" data-act="friend" data-v="${esc(n)}" ${pressed(on.includes(n))}>${esc(n)}</button>`).join('')
-    + (names.length ? `<button class="link-btn friend-edit" data-act="friendEdit">整理</button>` : '')
-    + (on.length < max ? `<span class="friend-add"><input type="text" class="friend-in" data-field="friendNew" maxlength="${FRIEND_MAX_LEN}" value="${esc(f.friendNew || '')}" placeholder="呼び名（任意）" aria-label="一緒に遊んだ人の呼び名（任意）"><button class="ghost small" data-act="friendAdd">足す</button></span>` : '');
+  return Array.from({ length: n }, (_, i) => `<input type="text" class="friend-in ${f['friend' + i] ? 'on' : ''}" data-field="friend${i}" list="friend-names" maxlength="${FRIEND_MAX_LEN}" value="${esc(f['friend' + i] || '')}" placeholder="${n > 1 ? `味方${i + 1}` : '呼び名'}" aria-label="味方${n > 1 ? i + 1 : ''}の名前（任意）" autocomplete="off">`).join('')
+    + `<datalist id="friend-names">${names.map(x => `<option value="${esc(x)}"></option>`).join('')}</datalist>`
+    + (names.length ? `<button class="link-btn friend-edit" data-act="friendEdit">整理</button>` : '');
 }
+// 記録の任意の項目（12/16 管理人：必須と任意で分ける）。たたむ欄の開閉は前回の状態を覚える。1つでも入れたら見出しにお礼を出す（12/16 管理人）
+const recOptOpen = () => !!prefs().recOptOpen;
+const recOptCount = f => [matchOf(f), matesOf(f).length, mateStylesOf(f).some(Boolean), friendsOf(f).length, levelOf(f), deathsOf(f) != null, bossOf(f, 1), bossOf(f, 2),
+  ...f.flags.map(() => 1), ...MORE.map(([k]) => numOf(f, k) != null), f.note.trim()].filter(Boolean).length;
+const recOptHead = f => { const n = recOptCount(f), open = recOptOpen();
+  return `<button class="rec-opt-head ${open ? 'open' : ''}" data-act="recOpt" aria-expanded="${open}"><span class="k">任意の項目</span><span class="v ${n ? 'set' : ''}">${n ? '任意まで入力ありがとう！' : '味方・レベル・夜ボス・メモなど'}</span><span class="chev"></span></button>`; };
 const condRow = (k, body, need = false, cls = '') => `<div class="cond-row ${cls} ${need ? 'need' : ''}"><span class="k">${k}</span><div class="chips">${body}</div></div>`;
 // 記録するのに足りないもの（勝敗は別）
 function recMissing(f) {
@@ -596,7 +610,7 @@ function runRow(r) {
     <span class="more-dots" aria-hidden="true">${open ? '×' : '⋯'}</span>
   </button>
   ${open ? `<div class="run-detail">
-    <div class="run-info">${[CHAR[r.charId]?.name, r.everdark ? '常夜' : '通常', r.mode === 'deep' ? `深き夜${r.depth ? ' 深度' + r.depth : ''}` : '浅き夜', PARTYM[r.party]?.name, r.party !== 'solo' && MATCHM[r.match]?.name, r.party !== 'solo' && (r.mates || []).some(id => CHAR[id]) && '味方：' + r.mates.filter(id => CHAR[id]).map(id => CHAR[id].name).join('・'), levelOf(r) && `レベル${levelOf(r)}`, deathsOf(r) != null && `ダウン${deathsOf(r)}回`, ...MORE.map(([k, l]) => numOf(r, k) != null && `${l}${numOf(r, k).toLocaleString('ja-JP')}`), (r.mateStyles || []).some(id => MATE_STYLE[id]) && '味方の型：' + r.mateStyles.map(id => MATE_STYLE[id]?.name || '－').join('／'), friendsOf(r).length && '一緒に：' + friendsOf(r).join('・'), bossesOf(r).some(Boolean) && '夜ボス：' + bossesOf(r).map((n, i) => n ? `${i + 1}日目 ${n}` : '').filter(Boolean).join('／'), ...(r.flags || []).map(x => flagName(x, r))].filter(Boolean).map(esc).join('・')}</div>
+    <div class="run-info">${[CHAR[r.charId]?.name, r.everdark ? '常夜' : '通常', r.mode === 'deep' ? `深き夜${r.depth ? ' 深度' + r.depth : ''}` : '浅き夜', PARTYM[r.party]?.name, r.party !== 'solo' && MATCHM[r.match]?.name, r.party !== 'solo' && mateText(r) && '味方：' + mateText(r), levelOf(r) && `レベル${levelOf(r)}`, deathsOf(r) != null && `ダウン${deathsOf(r)}回`, ...MORE.map(([k, l]) => numOf(r, k) != null && `${l}${numOf(r, k).toLocaleString('ja-JP')}`), (r.mateStyles || []).some(id => MATE_STYLE[id]) && '味方の型：' + r.mateStyles.map(id => MATE_STYLE[id]?.name || '－').join('／'), !r.friendPos && friendsOf(r).length && '一緒に：' + friendsOf(r).join('・'), bossesOf(r).some(Boolean) && '夜ボス：' + bossesOf(r).map((n, i) => n ? `${i + 1}日目 ${n}` : '').filter(Boolean).join('／'), ...(r.flags || []).map(x => flagName(x, r))].filter(Boolean).map(esc).join('・')}</div>
     ${r.note ? `<div>${esc(r.note)}</div>` : `<div style="color:var(--dim)">メモなし</div>`}
     <div class="row-actions">
       ${p ? `<button class="ghost" data-act="runBuild" data-v="${p.id}">ビルドを見る</button>` : ''}
@@ -819,7 +833,7 @@ function codeNotice() {
 const ONLINE_URL = 'https://script.google.com/macros/s/AKfycbwj1IcWjrrl-Jc12G3IPYp8TTYUJTMeYiZurQqs0eBfib_ltNz1nKZTZB3-FoUJ59ICog/exec';
 // join＝みんなの勝率に参加しているか、id＝端末ごとのランダムな番号（名前などは送らない）、sent＝送った戦績とその時点の版
 const onlinePrefs = () => (prefs().online ||= { join: false, id: uid(), sent: {} });
-const runSig = r => `2|${r.editedAt || r.updatedAt}|${r.deleted ? 1 : 0}`;  // 先頭の 2 は送る中身の版（型・メイン武器を足した）
+const runSig = r => `3|${r.editedAt || r.updatedAt}|${r.deleted ? 1 : 0}`;  // 先頭の数は送る中身の版（2：型・メイン武器を足した／3：12/16 分析用の項目を足した。上げると前の戦績も送り直す）
 // 受け取り口（本物のスプレッドシート）への通信。開発用の手元の画面（localhost）では、うっかり本物に書き込まないよう、
 // window.__devNet = true にしたときだけ通す（動作確認では、通信を仮のものに差し替えてから true にする）
 const net = (url, opt) => DEV_HOST && !window.__devNet ? Promise.reject(new TypeError('開発用の画面では、受け取り口に通信しません')) : fetch(url, opt);
@@ -831,7 +845,18 @@ async function postOnline(body) {
 // 型・メイン武器は「よく使われている武器」を数えるためだけに送る
 const runForOnline = r => { const b = runBuild(r);
   return { id: r.id, date: r.date, lordId: r.lordId, everdark: !!r.everdark, mode: r.mode, depth: r.depth, party: r.party, charId: r.charId,
-    result: r.result, lossAt: r.lossAt, lossBy: r.lossBy || '', lossBy1: r.lossBy1 || '', match: r.party !== 'solo' ? r.match || '' : '', mates: r.party !== 'solo' ? (r.mates || []).join(',') : '', deleted: !!r.deleted, updatedAt: r.editedAt || r.updatedAt, style: b?.style || '', weaponType: effWeapon(b) }; };  // メイン武器は、選んでいなければ得意武器。lossBy＝1日目・2日目に倒された夜の強敵（前の戦績にはないので、送り直しはしない）
+    result: r.result, lossAt: r.lossAt, lossBy: r.lossBy || '', lossBy1: r.lossBy1 || '', match: r.party !== 'solo' ? r.match || '' : '', mates: r.party !== 'solo' ? (r.mates || []).join(',') : '', deleted: !!r.deleted, updatedAt: r.editedAt || r.updatedAt, style: b?.style || '', weaponType: effWeapon(b),
+    deaths: deathsOf(r), kills: numOf(r, 'kills'), flasks: numOf(r, 'flasks'), runes: numOf(r, 'runes'), ...runExtraForOnline(r, b) }; };
+// 分析用の項目（12/16 てち：今後の分析の下地として、名前や文章でないものは集めておく）。メモ・味方の名前・引き継ぎコードは送らない
+// relics＝ビルドの遺物（表 n・深層 d の3枠ずつ。枠は [色, 大きさ, 効果id×3, デメリットid×3] か ['sp', 特別な遺物のid]。id はアプリのデータの id）
+const relicSlotsOut = a => (Array.isArray(a) ? a : []).map(x => !x ? null : x.special ? ['sp', x.special] : [x.color, x.size, ...(x.effects || []).map(e => e || ''), ...(x.demerits || []).map(e => e || '')]);
+const runExtraForOnline = (r, b) => {
+  const fl = (r.flags || []).filter(x => RUN_FLAG[x]), hasB = b && (b.normal || b.deep);
+  return { flags: fl.join(','), shift: fl.includes('shift') && SHIFT[r.shift] ? r.shift : '', event: fl.includes('event') && EVENT[r.event] ? r.event : '',
+    boss1: r.boss1 || '', boss2: r.boss2 || '', level: levelOf(r), mateStyles: r.party !== 'solo' ? (r.mateStyles || []).join(',') : '',
+    spec: (b?.spec || []).join(','), weaponTypes: weaponTypesOf(b).join(','), targets: targetsOf(b).join('／'),
+    vessel: b?.vesselId || '', relics: hasB ? JSON.stringify({ n: relicSlotsOut(b.normal), d: relicSlotsOut(b.deep) }) : '',
+    hour: r.createdAt ? new Date(r.createdAt).getHours() : null, appVer: CHANGELOG[0]?.v || '' }; };  // ダウン数・倒した数・聖杯瓶・ルーン（12/16 てち：みんなの統計用に集め始める。入れていなければ null）  // メイン武器は、選んでいなければ得意武器。lossBy＝1日目・2日目に倒された夜の強敵（前の戦績にはないので、送り直しはしない）
 let syncing = false, syncTimer = null;
 const scheduleSync = () => { clearTimeout(syncTimer); syncTimer = setTimeout(syncRuns, 1500); };
 async function syncRuns() {
@@ -913,7 +938,7 @@ function globalStats() {
     ? `<p class="hint caution">⚠ まだ集まった戦績が少ない（${g.players}人・${g.total.n}戦）ので、割合や勝率は参考程度に見てください。5戦未満の行は薄く表示しています。匿名で集計しているため、正確さは保証できません。</p>` : '';
   const join = o.join
     ? `<div class="online-join on"><span>参加中：あなたの戦績も集計に入っています</span><button class="ghost small-btn ${S.confirmDel === 'onlineLeave' ? 'danger' : ''}" data-act="onlineLeave">${S.confirmDel === 'onlineLeave' ? 'もう一度押すとやめる' : 'やめる'}</button></div>`
-    : `<div class="online-join"><p class="hint">参加すると、あなたの戦績（夜の王・夜渡り・勝敗など）を名前なしで送り、みんなの統計に加えます。メモや遺物は送りません。これまでの戦績も送ります。</p>
+    : `<div class="online-join"><p class="hint">参加すると、あなたの戦績（夜の王・夜渡り・勝敗など）を名前なしで送り、みんなの統計に加えます（ビルドの遺物効果なども、今後の分析のために送ります）。メモと味方の名前は送りません。これまでの戦績も送ります。</p>
        <button class="primary" data-act="onlineJoin">参加する</button></div>`;
   if (!g || !g.total.n) return gPeriodBar() + card('みんなの統計', `<p class="hint">${!gRangeOk(gRange()) ? '期間を選ぶと表示されます。'
       : G.unsupported ? 'この絞り込み（期間・人数）は、スプレッドシート側の更新後に使えます。今は「全期間・全人数」だけ見られます。'
@@ -933,7 +958,8 @@ function globalStats() {
     ${matrixCard(g, 'g')}
     ${fewNote}
     <div class="join-wrap">${join}</div>
-    ${rankCardG(g)}`;
+    ${rankCardG(g)}
+    ${lordCard(g, 'g')}`;
 }
 // 分析のカード（タブで切り替え）。みんなの統計と自分の統計で同じものを使う。g は集計（みんな：受け取り口から／自分：myAgg で端末の戦績から）、K は状態の頭文字（'g'＝みんな、'm'＝自分）
 const statsK = () => S.stats.scope === 'all' ? 'g' : 'm';
@@ -1005,7 +1031,7 @@ function rankCardG(g) {
 // 型の大まかな分け方（前の分け方の型も、近い所に入れる）
 const STYLE_GRP = { melee: '近接', spell: 'スペル', bow: '遠距離', hybrid: '複合', support: 'サポート' };
 const styleGrp = id => { const st = STYLES.find(x => x.id === id); if (!st) return null; if (st.old) return st.id === 'caster' ? 'spell' : 'melee'; return styleTop(st); };
-const RANK_KINDS = [['char', '夜渡り'], ['mate', '味方'], ['friend', '一緒に'], ['lord', '夜の王'], ['weapon', '武器'], ['style', '型'], ['depth', '深度'], ['event', 'イベント'], ['flag', 'あれば'], ['nboss', '夜ボス'], ['foe', '敗北した敵'], ['level', 'レベル']];
+const RANK_KINDS = [['char', '夜渡り'], ['mate', '味方'], ['friend', '名前'], ['lord', '夜の王'], ['weapon', '武器'], ['style', '型'], ['depth', '深度'], ['event', 'イベント'], ['flag', 'あれば'], ['nboss', '夜ボス'], ['foe', '敗北した敵'], ['level', 'レベル']];
 const MINE_ONLY = ['level', 'friend', 'event', 'flag', 'nboss'];  // 自分の統計だけ（みんなの統計には送らない項目）
 function rankCard(g, K, msg) {
   const kinds = RANK_KINDS.filter(([v]) => !MINE_ONLY.includes(v) || K === 'm');
@@ -1033,7 +1059,7 @@ function rankCard(g, K, msg) {
     if (!g.lossBy) note = 'みんなの統計では、まだ数えていません（準備中）';
     else { const c = {}; Object.entries(g.lossBy[foeAt] || {}).forEach(([name, n]) => { if (name) c[name] = (c[name] || 0) + n; });
       items = Object.entries(c).map(([name, n]) => ({ id: name, name, x: { n, w: 0 } })); note = `${foeAt === 'd2' ? '2日目' : '1日目'}に倒された夜の強敵。相手を選ぶ前の敗北は数えていません`; } }
-  if (kind === 'friend') { items = Object.entries(g.friendW || {}).map(([n, x]) => ({ id: n, name: n, x })); note = 'デュオ・トリオで「一緒に」を入れて記録した試合が対象です'; }
+  if (kind === 'friend') { items = Object.entries(g.friendW || {}).map(([n, x]) => ({ id: n, name: n, x })); note = 'デュオ・トリオで味方の名前を入れて記録した試合が対象です'; }
   if (kind === 'event') { items = Object.entries(g.eventW || {}).filter(([id]) => EVENT[id]).map(([id, x]) => ({ id, name: `${EVENT[id].kind === 'raid' ? '襲撃' : 'イベント'}：${EVENT[id].name}`, x })); note = '「あれば」のイベントを選んで記録した試合が対象です'; }
   if (kind === 'flag') { items = RUN_FLAGS.filter(x => (g.flagW || {})[x.id]).map(x => ({ id: x.id, name: x.name, x: g.flagW[x.id] })); note = '「あれば」を選んで記録した試合の回数です（12/10 おたより）'; }
   if (kind === 'nboss') { items = Object.entries(g.nbossW || {}).map(([k, x]) => { const [d, n] = k.split('|'); return { id: k, name: `${d}日目：${n}`, x }; }); note = '夜ボスを選んで記録した試合が対象です（1日目・2日目に倒された相手も入ります）'; }
@@ -1066,7 +1092,9 @@ function rankCard(g, K, msg) {
     if (kind === 'flag' && it.id === 'shift') { const sw = SHIFTS.filter(x => (g.shiftW || {})[x.id]?.n).map(x => [x.name, g.shiftW[x.id]]).sort((a, b) => b[1].n - a[1].n);
       const wl = subRows([['勝利', it.x.w], ['敗北', it.x.n - it.x.w]].filter(x => x[1]), '回') + (it.x.n ? subRows([['勝率', pct(it.x.w / it.x.n)]], '') : '');
       return wl + (sw.length ? `<div class="label">地変の種類</div>${subRows(sw.map(([name, x]) => [name, `${x.n}回<small> 勝率${pct(x.w / x.n)}</small>`]), '')}` : ''); }
-    if (['level', 'friend', 'event', 'flag', 'nboss'].includes(kind)) return subRows([['勝利', it.x.w], ['敗北', it.x.n - it.x.w]].filter(x => x[1]), '回') + (kind !== 'level' && it.x.n ? subRows([['勝率', pct(it.x.w / it.x.n)]], '') : '');
+    if (kind === 'friend') { const fc = Object.entries((g.friendChar || {})[it.id] || {}).filter(([id]) => CHAR[id]).sort((a, b) => b[1] - a[1]).map(([id, n]) => [CHAR[id].name, n, false, ico('char', id)]);
+      return subRows([['勝利', it.x.w], ['敗北', it.x.n - it.x.w]].filter(x => x[1]), '回') + (it.x.n ? subRows([['勝率', pct(it.x.w / it.x.n)]], '') : '') + (fc.length ? `<div class="label">使った夜渡り</div>${subRows(fc, '回')}` : ''); }
+    if (['level', 'event', 'flag', 'nboss'].includes(kind)) return subRows([['勝利', it.x.w], ['敗北', it.x.n - it.x.w]].filter(x => x[1]), '回') + (kind !== 'level' && it.x.n ? subRows([['勝率', pct(it.x.w / it.x.n)]], '') : '');
     // 敗北した敵：負けたときの夜渡りと型（型はビルドを選んで記録した試合だけ）
     // 1日目・2日目それぞれの内訳（12/1）。日ごとの数え方がまだない受け取り口のときは、2日分を合わせた内訳
     const byDay = g.foeCharD && (foeAt === 'd1' || foeAt === 'd2'), fc = (byDay ? g.foeCharD[foeAt] : g.foeChar || {})[it.id], fs = (byDay ? g.foeStyleD?.[foeAt] || {} : g.foeStyle || {})[it.id];
@@ -1103,6 +1131,72 @@ function rankCard(g, K, msg) {
     ${note ? `<p class="hint rk-note">${note}</p>` : ''}
     ${rows ? `<div class="rk-head"><span>${{ char: '押すと型ごとの出撃回数が見られます', lord: '押すと深き・浅き、通常・常夜の内訳が見られます', style: '押すと中の型、さらに押すと武器と公開ビルドが見られます', foe: foeAt === 'final' ? '' : '押すと負けた夜渡り・型が見られます', level: '押すと勝ち負けの数が見られます', mate: '押すと一緒に戦ったときの勝ち負けが見られます' }[kind] || ''}</span><small>${shareName}</small></div>` : ''}
     <div class="rk-list">${msg ? `<p class="hint">${msg}</p>` : rows || (kind === 'foe' && !g.lossBy ? '' : '<p class="hint">まだデータがありません。</p>')}</div>
+  </section>`;
+}
+// ---------- 夜の王 分析（12/16 管理人：ランキングの下に新設）。夜の王を1体選び、知りたいこと（質問のボタン）を押すと、その答えだけ出す ----------
+// 自分の統計（K='m'）は端末の記録から、みんなの統計（K='g'）は受け取り口で数えたもの。常夜は「両方・通常・常夜」で切り替え
+const LA_Q = [['loss', 'どこで負ける？'], ['who', '誰で行く？'], ['gear', '何で戦う？'], ['deep', 'どこまで行ける？']];
+const LA_LS = [['d1', '1日目', '#f0b46a'], ['d2', '2日目', '#e3835e'], ['final', '最終戦', '#cf5a55']];
+const LA_DK = [['normal', '浅き夜'], ['deep1', '深度1'], ['deep2', '深度2'], ['deep3', '深度3'], ['deep4', '深度4'], ['deep5', '深度5']];
+const LA_PT = [['solo', 'ソロ'], ['duo', 'デュオ'], ['trio', 'トリオ']];
+const LA_UNK = { id: 'unknown', name: 'ボス不明' };  // 夜の王 分析の11個目：ボス不明だった試合（g.unk に別に数えてある。12/16）
+function lordCard(g0, K) {
+  const st = k => S.stats[K + k], ev = ['normal', 'ever'].includes(st('LaEver')) ? st('LaEver') : 'all', q = LA_Q.some(([v]) => v === st('LaQ')) ? st('LaQ') : 'loss';
+  const keys = id => ev === 'all' ? [id, id + ':ever'] : [ev === 'ever' ? id + ':ever' : id];
+  const sumX = list => list.reduce((a, x) => ({ n: a.n + (x?.n || 0), w: a.w + (x?.w || 0) }), { n: 0, w: 0 });
+  const srcOf = id => id === LA_UNK.id ? g0.unk || {} : g0;
+  const xOf = id => sumX(keys(id).map(k => (srcOf(id).lord || {})[k]));
+  const plays = [...LORDS, LA_UNK].map(l => ({ l, x: xOf(l.id) }));
+  const lid = LORD[st('LaLord')] || st('LaLord') === LA_UNK.id ? st('LaLord') : [...plays].sort((a, b) => b.x.n - a.x.n)[0]?.l.id || LORDS[0].id;
+  const g = srcOf(lid), unk = lid === LA_UNK.id, lname = unk ? LA_UNK.name : LORD[lid].name;
+  const X = xOf(lid), min = K === 'g' ? 10 : 3, everIco = ev === 'ever';
+  // 夜の王ごとの「名前 → {n,w}」を、通常・常夜をまとめて足す
+  const merge = obj => { const out = {}; keys(lid).forEach(k => Object.entries((obj || {})[k] || {}).forEach(([n, x]) => { const o = out[n] || (out[n] = { n: 0, w: 0 }); o.n += typeof x === 'number' ? x : Array.isArray(x) ? x[0] : x.n; o.w += typeof x === 'number' ? 0 : Array.isArray(x) ? x[1] : x.w; })); return out; };  // みんなの統計の型・武器は [回数, 勝ち]
+  const row = (icon, name, x, dim) => `<div class="bar-row ${dim ? 'dim' : ''}"><span class="name">${icon}${esc(name)}</span><span class="num"><b>${x.n ? pct(x.w / x.n) : '—'}</b> ${x.w}/${x.n}</span>
+    <span class="bar-track"><span class="bar-fill" style="width:${x.n ? x.w / x.n * 100 : 0}%;background:${x.n && x.w / x.n >= .5 ? 'var(--grad-win)' : 'var(--grad-loss)'}"></span></span></div>`;
+  // 勝率の高い順（試合が少ないものは下に薄く）
+  const rateList = (items, title, rowFn = (it, dim) => row(it.icon || '', it.name, it.x, dim)) => { const ok = items.filter(it => it.x.n >= min).sort((a, b) => b.x.w / b.x.n - a.x.w / a.x.n || b.x.n - a.x.n), few = items.filter(it => it.x.n && it.x.n < min).sort((a, b) => b.x.n - a.x.n);
+    return `<div class="la-sub">${title ? `<div class="la-h">${title}</div>` : ''}${ok.length || few.length ? ok.map(it => rowFn(it)).join('') + (few.length ? `<div class="la-few">${min}戦未満</div>` + few.map(it => rowFn(it, true)).join('') : '') : '<p class="hint">まだデータがありません。</p>'}</div>`; };
+  const need = key => K === 'g' && !g[key] ? '<p class="hint">この項目は、受け取り口の更新後に見られます。</p>' : '';
+  let body = '';
+  if (!X.n) body = `<p class="hint">${unk ? K === 'g' ? 'ボス不明の試合はまだ集まっていません（「あれば」のボス不明を送るのは Ver.1.11.0 から）。' : '「あれば」でボス不明を選んで記録した試合はまだありません。' : 'この夜の王の戦績はまだありません。'}</p>`;
+  else if (q === 'loss') {
+    const lo = {}; keys(lid).forEach(k => Object.entries((g.lordLoss || {})[k] || {}).forEach(([a, n]) => { lo[a] = (lo[a] || 0) + n; }));
+    const sum = LA_LS.reduce((a, [k]) => a + (lo[k] || 0), 0), foes = {};
+    keys(lid).forEach(k => ['d1', 'd2'].forEach(d => Object.entries(((g.lordFoe || {})[k] || {})[d] || {}).forEach(([n, c]) => { (foes[d] ||= {})[n] = (foes[d][n] || 0) + c; })));
+    const foeList = d => { const L = Object.entries(foes[d] || {}).sort((a, b) => b[1] - a[1]).slice(0, 5); return L.length ? L.map(([n, c]) => `<div class="rk-subrow"><span>${esc(n)}</span><b>${c}回</b></div>`).join('') : '<p class="hint">まだ記録がありません。</p>'; };
+    body = sum ? `<p class="la-lead">敗北 ${sum}回のうち、いちばん多いのは<b>${LA_LS.reduce((a, b) => (lo[b[0]] || 0) > (lo[a[0]] || 0) ? b : a)[1]}</b></p>
+      <div class="stack">${LA_LS.filter(([k]) => lo[k]).map(([k, , c]) => `<div style="flex:${lo[k]};background:${c}">${lo[k] / sum >= .14 ? pct(lo[k] / sum) : ''}</div>`).join('')}</div>
+      <div class="legend">${LA_LS.map(([k, l, c]) => `<span><i style="background:${c}"></i>${l} ${lo[k] || 0}</span>`).join('')}</div>
+      ${need('lordFoe') || `<div class="la-sub"><div class="la-h">1日目に倒された相手</div>${foeList('d1')}</div><div class="la-sub"><div class="la-h">2日目に倒された相手</div>${foeList('d2')}</div>`}`
+      : '<p class="hint">この夜の王での敗北はまだありません。</p>';
+  } else if (q === 'who') {
+    const lc = {}; keys(lid).forEach(k => CHARS.forEach(c => { const x = (g.lordChar || {})[k + '/' + c.id]; if (x) { const o = lc[c.id] || (lc[c.id] = { n: 0, w: 0 }); o.n += x.n; o.w += x.w; } }));
+    // 夜渡りを押すと、その夜の王でのその夜渡りの型ごとの勝率（12/16 てち：ハルハル・特化・ナメレスなど）
+    const op = st('LaOpen'), sName = id => STYLES.find(x => x.id === id)?.name || id;
+    const styleSub = cid => { if (K === 'g' && !g.lordCharStyleW) return '<div class="la-open"><p class="hint">型の内訳は、受け取り口の更新後に見られます。</p></div>';
+      const m = {}; keys(lid).forEach(k => Object.entries((g.lordCharStyleW || {})[k + '/' + cid] || {}).forEach(([id, x]) => { const o = m[id] || (m[id] = { n: 0, w: 0 }); o.n += Array.isArray(x) ? x[0] : x.n; o.w += Array.isArray(x) ? x[1] : x.w; }));
+      const L = Object.entries(m).sort((a, b) => b[1].n - a[1].n), rest = lc[cid].n - L.reduce((a, [, x]) => a + x.n, 0);
+      return `<div class="la-open">${L.map(([id, x]) => `<div class="rk-subrow ${x.n < min ? 'dim' : ''}"><span>${esc(sName(id))}</span><b>${pct(x.w / x.n)}<small> ${x.w}/${x.n}</small></b></div>`).join('')}${rest > 0 ? `<div class="rk-subrow dim"><span>型なし（ビルドも型も選ばずに記録）</span><b>${rest}戦</b></div>` : ''}${L.length || rest > 0 ? '' : '<p class="hint">まだデータがありません。</p>'}</div>`; };
+    body = rateList(CHARS.filter(c => lc[c.id]).map(c => ({ id: c.id, icon: ico('char', c.id), name: c.name, x: lc[c.id] })), '', (it, dim) => { const on = op === it.id;
+      return `<button class="la-tap ${on ? 'open' : ''}" data-act="laOpen" data-v="${it.id}" aria-expanded="${on}">${row(it.icon, it.name, it.x, dim)}<span class="go" aria-hidden="true">${on ? '−' : '+'}</span></button>${on ? styleSub(it.id) : ''}`; });
+  } else if (q === 'gear') {
+    const stl = merge(g.lordStyleW), wp = merge(g.lordWeaponW), sName = id => STYLES.find(x => x.id === id)?.name || id;
+    body = need('lordStyleW') || rateList(Object.entries(stl).map(([id, x]) => ({ name: sName(id), x })), '型') + rateList(Object.entries(wp).map(([n, x]) => ({ name: n, x })), 'メイン武器');
+  } else {
+    const dp = merge(g.lordDepth), pt = merge(g.lordParty);
+    const fixed = (list, obj) => `${list.filter(([k]) => obj[k]?.n).map(([k, l]) => row('', l, obj[k], obj[k].n < min)).join('') || '<p class="hint">まだデータがありません。</p>'}`;
+    body = `<div class="la-sub"><div class="la-h">深度ごと</div>${fixed(LA_DK, dp)}</div><div class="la-sub"><div class="la-h">人数ごと</div>${fixed(LA_PT, pt)}</div>`;
+  }
+  const sw = (act, cur, opts) => `<span class="mx-sw">${opts.map(([v, l]) => `<button data-act="${act}" data-v="${v}" ${pressed(cur === v)}>${l}</button>`).join('')}</span>`;
+  return `<section class="card-sec la-card">
+    <div class="sec-head"><h2>夜の王 分析<button class="info-btn" data-act="laInfo" aria-label="夜の王 分析の説明" aria-expanded="${!!S.laInfo}">!</button></h2>${sw('laEver', ev, [['all', '両方'], ['normal', '通常'], ['ever', '常夜']])}</div>
+    ${S.laInfo ? `<p class="hint info-text">夜の王を1体選んで、知りたいことのボタンを押すと答えが出ます。勝率の並びは、${min}戦以上のものを高い順に、${min}戦未満のものは下に薄く出します。${K === 'g' ? 'みんなの統計は、上の期間で絞った戦績から数えています。' : '上の期間・人数で絞った戦績から数えています。'}</p>` : ''}
+    <div class="la-lords" role="group" aria-label="夜の王を選ぶ">${plays.map(({ l, x }) => `<button class="la-lord ${x.n ? '' : 'none'} ${l.id === LA_UNK.id ? 'unk' : ''}" data-act="laLord" data-v="${l.id}" ${pressed(lid === l.id)} aria-label="${esc(l.name)}">${l.id === LA_UNK.id ? '<span class="la-unk" aria-hidden="true"></span>ボス不明' : ico('lord', l.id, everIco)}</button>`).join('')}</div>
+    <p class="la-sum"><b>${esc(lname)}</b>${X.n ? `　${X.n}戦・勝率 <b>${pct(X.w / X.n)}</b>（${X.w}勝 ${X.n - X.w}敗）` : '　まだなし'}</p>
+    ${unk && X.n ? rateList(Object.entries(merge(g.real)).filter(([id]) => LORD[id]).map(([id, x]) => ({ icon: ico('lord', id, everIco), name: LORD[id].name, x })), '正体だった夜の王（勝率の高い順）') : ''}
+    <div class="la-qs">${LA_Q.map(([v, l]) => `<button class="chip small" data-act="laQ" data-v="${v}" ${pressed(q === v)}>${l}</button>`).join('')}</div>
+    <div class="la-body">${body}</div>
   </section>`;
 }
 function analysisCard(g, K, range) {
@@ -1320,7 +1414,8 @@ function myAgg(runs) {
   const add2 = (m, a, b, win) => add(m[a] || (m[a] = {}), b, win);
   const inc = (m, a, b) => { const x = m[a] || (m[a] = {}); x[b] = (x[b] || 0) + 1; };
   const out = { total: { n: 0, w: 0 }, lord: {}, char: {}, lordChar: {}, styleW: {}, weaponW: {}, depthW: {}, partyW: {}, loss: {}, lordLoss: {}, lordDepth: {},
-    charDepthW: {}, charWeaponW: {}, styleWeaponW: {}, charParty: {}, lordParty: {}, trend: {}, byDate: {}, lossBy: { d1: {}, d2: {} }, lordCharM: {}, charStyle: {}, matchW: {}, mateW: {}, friendW: {}, eventW: {}, flagW: {}, shiftW: {}, nbossW: {}, mateStyleW: {}, foeChar: {}, foeStyle: {}, foeCharD: { d1: {}, d2: {} }, foeStyleD: { d1: {}, d2: {} }, levelW: {} };
+    charDepthW: {}, charWeaponW: {}, styleWeaponW: {}, charParty: {}, lordParty: {}, trend: {}, byDate: {}, lossBy: { d1: {}, d2: {} }, lordCharM: {}, charStyle: {}, matchW: {}, mateW: {}, friendW: {}, friendChar: {}, lordStyleW: {}, lordWeaponW: {}, lordFoe: {}, lordCharStyleW: {},
+    unk: { lord: {}, lordChar: {}, lordDepth: {}, lordParty: {}, lordStyleW: {}, lordCharStyleW: {}, lordWeaponW: {}, lordLoss: {}, lordFoe: {}, real: {} }, eventW: {}, flagW: {}, shiftW: {}, nbossW: {}, mateStyleW: {}, foeChar: {}, foeStyle: {}, foeCharD: { d1: {}, d2: {} }, foeStyleD: { d1: {}, d2: {} }, levelW: {} };
   runs.forEach(r => {
     const win = r.result === 'win', lord = r.lordId + (r.everdark ? ':ever' : ''), b = runBuild(r);
     const dk = r.mode === 'deep' ? 'deep' + (r.depth || '') : 'normal';
@@ -1328,18 +1423,25 @@ function myAgg(runs) {
     if (b?.style) { add(out.styleW, b.style, win); inc(out.charStyle, r.charId, b.style); }
     if (levelOf(r)) add(out.levelW, levelOf(r), win);  // 終わったときのレベル（自分の統計だけ。みんなの統計には送らない）
     friendsOf(r).forEach(n => add(out.friendW, n, win));  // 一緒に遊んだ人（12/9。自分の統計だけ）
+    if (r.friendPos) friendSlots(r).forEach((n, i) => { const m = (r.mates || [])[i]; if (n && CHAR[m]) inc(out.friendChar, n, m); });  // その人が使った夜渡り（12/16。名前と夜渡りを味方ごとに入れた戦績だけ）
     if ((r.flags || []).includes('event') && EVENT[r.event]) add(out.eventW, r.event, win);
     (r.flags || []).forEach(x => { if (RUN_FLAG[x]) add(out.flagW, x, win); }); if ((r.flags || []).includes('shift') && SHIFT[r.shift]) add(out.shiftW, r.shift, win);  // 地変の種類ごと（12/14 おたより）  // 地図欠損・ボス不明・地変・イベントの回数（12/10。自分の統計だけ）
     bossesOf(r).forEach((n, i) => { if (n) add(out.nbossW, `${i + 1}|${n}`, win); });  // 1日目・2日目の夜ボス（12/9。自分の統計だけ）  // 襲撃・発生イベント（12/9。自分の統計だけ）
-    const wt = effWeapon(b); if (wt) { add(out.weaponW, wt, win); add2(out.charWeaponW, r.charId, wt, win); if (b?.style) add2(out.styleWeaponW, b.style, wt, win); }
+    const wt = effWeapon(b); if (wt) { add(out.weaponW, wt, win); add2(out.charWeaponW, r.charId, wt, win); if (b?.style) add2(out.styleWeaponW, b.style, wt, win); add2(out.lordWeaponW, lord, wt, win); }
+    if (b?.style) { add2(out.lordStyleW, lord, b.style, win); add2(out.lordCharStyleW, `${lord}/${r.charId}`, b.style, win); }  // 夜の王ごとの型・武器、夜の王×夜渡りごとの型（12/16 夜の王 分析）
     add(out.depthW, dk, win); add2(out.lordDepth, lord, dk, win); add2(out.charDepthW, r.charId, dk, win);
     if (r.party && r.party !== 'solo') { if (MATCHM[r.match]) add(out.matchW, r.match, win); (r.mates || []).forEach((m, i) => { if (CHAR[m]) { add(out.mateW, m, win); const st = (r.mateStyles || [])[i]; if (MATE_STYLE[st]) inc(out.mateStyleW, m, st); } }); }  // 組み方・味方の夜渡り（12/1）
     if (r.party) { add(out.partyW, r.party, win); add2(out.charParty, r.charId, r.party, win); add2(out.lordParty, lord, r.party, win); }
     if (!win) { const la = r.lossAt || 'unknown'; out.loss[la] = (out.loss[la] || 0) + 1; inc(out.lordLoss, lord, la);
       if (la === 'd1' || la === 'd2') { inc(out.lossBy, la, r.lossBy || '');
-        if (r.lossBy) { inc(out.foeChar, r.lossBy, r.charId); if (b?.style) inc(out.foeStyle, r.lossBy, b.style);
+        if (r.lossBy) { inc((out.lordFoe[lord] ||= {}), la, r.lossBy); inc(out.foeChar, r.lossBy, r.charId); if (b?.style) inc(out.foeStyle, r.lossBy, b.style);
           inc(out.foeCharD[la], r.lossBy, r.charId); if (b?.style) inc(out.foeStyleD[la], r.lossBy, b.style); } } }  // 倒された夜の強敵ごとの、負けた夜渡り・型（全体と、1日目・2日目それぞれ）
     add(out.trend, r.date, win); add(out.byDate, r.date, win);
+    // ボス不明だった試合（12/16 夜の王 分析の「ボス不明」）：夜の王の代わりに unknown として、別の入れ物（unk）に数える。real＝正体の夜の王
+    if ((r.flags || []).includes('bossUnknown')) { const U = out.unk, uk = 'unknown' + (r.everdark ? ':ever' : '');
+      add(U.lord, uk, win); add(U.lordChar, `${uk}/${r.charId}`, win); add2(U.lordDepth, uk, dk, win); if (r.party) add2(U.lordParty, uk, r.party, win);
+      if (b?.style) { add2(U.lordStyleW, uk, b.style, win); add2(U.lordCharStyleW, `${uk}/${r.charId}`, b.style, win); } if (wt) add2(U.lordWeaponW, uk, wt, win); add2(U.real, uk, r.lordId, win);
+      if (!win) { const la = r.lossAt || 'unknown'; inc(U.lordLoss, uk, la); if ((la === 'd1' || la === 'd2') && r.lossBy) inc((U.lordFoe[uk] ||= {}), la, r.lossBy); } }
   });
   return out;
 }
@@ -1369,7 +1471,7 @@ function viewStats() {
           return `<button class="tile streak-flip" data-act="streakFlip" aria-label="連勝（押すと浅き夜と深き夜を切り替え）"><div class="k">連勝<span class="streak-kind ${deep ? 'deep' : ''}">${deep ? '深き' : '浅き'}</span></div><div class="v">${x.now}</div><div class="s">最高 ${x.best}<span class="streak-sw">⇄</span></div></button>`; })()
         : `<div class="tile"><div class="k">連勝</div><div class="v">${one.now}</div><div class="s">最高 ${one.best}</div></div>`}
     </div>
-    ${matrixCard(myAgg(mxFilterRuns(runs, 'm')), 'm') + rankCard(myAgg(rkFilterRuns(runs, 'm')), 'm')}` : liveRuns().length ? `<div class="empty-state">この期間の記録はありません</div>` : statsSample()}
+    ${matrixCard(myAgg(mxFilterRuns(runs, 'm')), 'm') + rankCard(myAgg(rkFilterRuns(runs, 'm')), 'm') + lordCard(myAgg(runs), 'm')}` : liveRuns().length ? `<div class="empty-state">この期間の記録はありません</div>` : statsSample()}
   </div>`;
 }
 // まだ1戦も記録していない人に、記録するとどう見えるかの見本を出す（12/14 管理人：初めて開いた人に、何のアプリかすぐ伝わるように）
@@ -2690,15 +2792,10 @@ document.addEventListener('click', e => {
     case 'shift': f.shift = f.shift === v ? null : v; break;
     case 'ev': f.event = f.event === v ? null : v; break;
     case 'moreOpen': S.moreOpen = true; break;
-    case 'friend': { const a = f.friends || [], max = f.party === 'trio' ? 2 : 1;
-      if (a.includes(v)) f.friends = a.filter(x => x !== v); else if (a.length < max) f.friends = [...a, v]; else { toast(`${PARTYM[f.party].name}は${max}人まで選べます`); return; } break; }
+    case 'recOpt': prefs().recOptOpen = !recOptOpen(); break;
     case 'friendEdit': S.friendEdit = !S.friendEdit; break;
-    case 'friendDel': prefs().friendNames = (prefs().friendNames || []).filter(x => x !== v); prefs().friends = (prefs().friends || []).filter(x => x !== v); f.friends = (f.friends || []).filter(x => x !== v);
-      if (![...(f.friends || []), ...(prefs().friendNames || [])].length) S.friendEdit = false; save(db); toast(`「${v}」を候補から消しました`); break;
-    case 'friendAdd': { const n = String(f.friendNew || '').trim().slice(0, FRIEND_MAX_LEN), a = f.friends || [];
-      if (!n) { toast('呼び名を入れてください'); return; }
-      if (!a.includes(n) && a.length < (f.party === 'trio' ? 2 : 1)) f.friends = [...a, n];
-      f.friendNew = ''; break; }
+    case 'friendDel': prefs().friendNames = (prefs().friendNames || []).filter(x => x !== v); prefs().friends = (prefs().friends || []).map(x => x === v ? '' : x); [0, 1].forEach(i => { if (f['friend' + i] === v) f['friend' + i] = ''; });
+      if (!(prefs().friendNames || []).length) S.friendEdit = false; save(db); toast(`「${v}」を候補から消しました`); break;
     case 'result': f.result = v; if (v === 'win') f.lossAt = null; break;
     case 'lossAt': f.lossAt = f.lossAt === v ? null : v; f.lossBy = null; break;
     case 'lossBy': f.lossBy = v; break;
@@ -2731,7 +2828,7 @@ document.addEventListener('click', e => {
       S.editRun = r.id;
       S.form = { dateMode: 'pick', date: r.date || today(), lordId: r.lordId, everdark: !!r.everdark, flags: [...(r.flags || [])], shift: r.shift ?? null, mode: r.mode || 'normal', depth: r.depth ?? null,
         party: r.party || 'trio', match: r.match ?? null, mate0: (r.mates || [])[0] || '', mate1: (r.mates || [])[1] || '', lossBy1: r.lossBy1 ?? null, charId: r.charId, result: r.result, lossAt: r.lossAt ?? null, lossBy: r.lossBy ?? null, presetId: r.presetId ?? null, origPresetId: r.presetId ?? null, note: r.note || '', level: r.level || '', deaths: r.deaths ?? '', style: r.style || '', spec: [...(r.spec || [])],
-        event: r.event ?? null, kills: r.kills ?? '', flasks: r.flasks ?? '', runes: r.runes ?? '', friends: [...(r.friends || [])], friendNew: '', boss1: r.boss1 || '', boss2: r.boss2 || '', mateStyle0: (r.mateStyles || [])[0] || '', mateStyle1: (r.mateStyles || [])[1] || '' };
+        event: r.event ?? null, kills: r.kills ?? '', flasks: r.flasks ?? '', runes: r.runes ?? '', friend0: (r.friends || [])[0] || '', friend1: (r.friends || [])[1] || '', boss1: r.boss1 || '', boss2: r.boss2 || '', mateStyle0: (r.mateStyles || [])[0] || '', mateStyle1: (r.mateStyles || [])[1] || '' };
       S.tab = 'record'; S.openRun = null; S.dayStripX = null; scrollTop(); break;
     }
     case 'cancelEdit': S.editRun = null; S.form = blankForm(); S.tab = 'history'; break;
@@ -2753,6 +2850,11 @@ document.addEventListener('click', e => {
     case 'gEver': { const K = statsK(); S.stats[K + 'Ever'] = !S.stats[K + 'Ever']; S.stats[K + 'Open'] = null; S.stats[K + 'Cell'] = null; break; }
     case 'gTab': { const K = statsK(); S.stats[K + 'Tab'] = v; S.stats[K + 'Open'] = null; break; }
     case 'gSort': S.stats[statsK() + 'Sort'] = v; break;
+    case 'laLord': S.stats[statsK() + 'LaLord'] = v; break;  // 夜の王 分析（12/16）
+    case 'laEver': S.stats[statsK() + 'LaEver'] = v; break;
+    case 'laQ': S.stats[statsK() + 'LaQ'] = v; break;
+    case 'laOpen': { const k = statsK() + 'LaOpen'; S.stats[k] = S.stats[k] === v ? null : v; break; }  // 誰で行く？の夜渡りを押すと型の内訳
+    case 'laInfo': S.laInfo = !S.laInfo; break;
     case 'rankKind': S.stats[statsK() + 'Rank'] = v; S.stats[statsK() + 'RankOpen'] = null; break;
     case 'rankOpen': { const k = statsK() + 'RankOpen'; S.stats[k] = S.stats[k] === v ? null : v; S.stats[k + '2'] = null; break; }
     case 'rankOpen2': { const k = statsK() + 'RankOpen2'; S.stats[k] = S.stats[k] === v ? null : v; break; }
@@ -3253,7 +3355,9 @@ document.addEventListener('click', e => {
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.dataset.field) S.form[t.dataset.field] = t.value;
-  if (t.classList.contains('lv-sel')) t.classList.toggle('on', !!t.value);
+  if (t.dataset.field && t.closest('.rec-opt-body')) { const h = document.querySelector('.rec-opt-head'); if (h) h.outerHTML = recOptHead(S.form); }  // 任意の項目の「○つ入力済み」を入力のたびに直す（入力欄は入れ替えない）
+  if (t.classList.contains('rec-note')) { t.style.height = 'auto'; t.style.height = Math.min(160, t.scrollHeight + 2) + 'px'; }  // メモは書くと縦にのびる（field-sizing がない Safari 用）
+  if (t.classList.contains('lv-sel') || t.classList.contains('friend-in') || t.classList.contains('more-num')) t.classList.toggle('on', !!t.value.trim());
   // 日付を直したら、記録ボタンを押せるかどうかをすぐ反映する
   if (t.dataset.edit) { S.edit.data[t.dataset.edit] = t.value; if (t.dataset.edit === 'name') S.edit.data.nameAuto = !t.value.trim(); syncDraft(); save(db); }
   if (t.hasAttribute('data-enemyq')) {
@@ -3296,7 +3400,8 @@ initKotsubo({ prefs, shareText: SHARE_TEXT, cardBase: CARD_BASE, countEvent, sav
   // 壺渡りのランキング：送る（一覧は送った返事に付いてくる）・管理人の操作（合言葉は app.js の管理人モードのもの）
   postOnline, adminKey, devHost: DEV_HOST });
 // 知識タブ（敵の情報・ボス判別など）に、使う道具を渡す
-initKnowledge({ ico, esc, pressed, wheel, viewEnemies, ui: () => (S.know ||= {}), render: () => render(), toKata, pickBtns, pickModeSwitch, pickGrid, scrollAfter });
+initKnowledge({ ico, esc, pressed, wheel, viewEnemies, ui: () => (S.know ||= {}), render: () => render(), toKata, pickBtns, pickModeSwitch, pickGrid, scrollAfter,
+  post: postOnline, getJSON: prm => net(ONLINE_URL + '?' + new URLSearchParams(prm)).then(r => r.json()), toast });  // post・getJSON・toast：クイズの「みんなの問題」（12/16）
 // 読み込み直したとき（下に引いて更新・ブラウザの更新）は、そのとき開いていたタブに戻す（sessionStorage なので、アプリを閉じて開き直したときは記録タブから）
 if (!S.sheet) try { const t = JSON.parse(sessionStorage.getItem('ptr-tab') || 'null');  // 共有リンクで開いたとき（取り込み画面）は戻さない
   if (t && TABS.some(x => x.id === t.tab)) S.tab = t.tab;

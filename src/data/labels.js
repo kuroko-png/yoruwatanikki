@@ -50,10 +50,10 @@ export const DEPTHS = [1, 2, 3, 4, 5];
 
 // 夜の王を選んだあとに付けられる印（あれば）
 // 「地図欠損」と「ボス不明」はどちらか一方だけ。「地変」はどちらとも一緒に選べる
-export const RUN_FLAGS = [{ id: 'mapLoss', name: '地図欠損' }, { id: 'bossUnknown', name: 'ボス不明' }, { id: 'shift', name: '地変' }, { id: 'event', name: 'イベント' }];  // event＝襲撃イベント・発生イベント（12/9 おたより。種類は boss_clues.js の CLUE_EVENTS）
+export const RUN_FLAGS = [{ id: 'mapLoss', name: '地図欠損' }, { id: 'bossUnknown', name: 'ボス不明' }, { id: 'shift', name: '地変' }, { id: 'event', name: '襲撃' }];  // 12/16 管理人：「イベント」→「襲撃」（記録で4つが1行に入るように）  // event＝襲撃イベント・発生イベント（12/9 おたより。種類は boss_clues.js の CLUE_EVENTS）
 
 // 地変の種類（地変を選んだときだけ選べる）
 export const SHIFTS = [{ id: 'crater', name: '火口' }, { id: 'mountaintop', name: '山嶺' }, { id: 'rotwood', name: '腐れ森' }, { id: 'noklateo', name: 'ノクラテオ' }, { id: 'greathollow', name: '大空洞' }];  // 大空洞はDLC（追加は末尾に）
 
 // デュオ・トリオの組み方（おたより 11/30・12/1）。「半野良」（固定2人＋野良1人）はトリオだけ
-export const MATCH = [{ id: 'random', name: '野良' }, { id: 'fixed', name: '固定' }, { id: 'mixed', name: '半野良' }];
+export const MATCH = [{ id: 'random', name: '野良' }, { id: 'fixed', name: '固定' }, { id: 'mixed', name: '半野良' }, { id: 'pass', name: '合言葉' }];  // 合言葉は 12/16 管理人

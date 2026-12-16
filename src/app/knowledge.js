@@ -9,14 +9,16 @@ export function initKnowledge(helpers) { H = helpers; initDex(helpers); }
 export { dexInput };
 
 // icon：白い型の絵（色はアプリ側で付ける）
+// 並び（12/16 管理人）：ボス不明チェッカー・クイズ・ダメージ計算を上に
 export const KNOW_TOPICS = [
-  { id: 'enemies', name: '敵詳細データ', icon: 'icons/tabs/enemies.png', sub: '敵のデータを調べる' },
   { id: 'boss', name: 'ボス不明チェッカー', icon: 'icons/know/unknown.png', sub: 'ボス不明の夜の王を絞り込む' },
+  { id: 'quiz', name: 'クイズ', icon: 'icons/know/quiz.svg', sub: '知識をクイズで確かめる' },
+  { id: 'calc', name: 'ダメージ計算', icon: 'icons/know/calc.svg', sub: '武器・魔術・祈祷のダメージを計算する' },
+  { id: 'enemies', name: '敵詳細データ', icon: 'icons/tabs/enemies.png', sub: '敵のデータを調べる' },
   { id: 'events', name: '地変・襲撃', icon: 'icons/know/event.svg', sub: '襲撃イベントの報酬・地変の恩寵を調べる' },
-  { id: 'bases', name: '拠点', icon: 'icons/know/event.svg', sub: '拠点の属性・ルーン・出るボスを調べる' },
+  { id: 'bases', name: '拠点', icon: 'icons/know/base.svg', sub: '拠点の属性・ルーン・出るボスを調べる' },
   { id: 'zukan', name: '図鑑', icon: 'icons/know/weapon.svg', sub: '武器・戦技・魔術・祈祷・アイテムを調べる' },
   { id: 'effects', name: '効果辞典', icon: 'icons/know/relic.svg', sub: '遺物効果・付帯効果と重ね掛けを調べる' },
-  { id: 'calc', name: 'ダメージ計算（試験版）', icon: 'icons/know/relic.svg', sub: '武器・魔術・祈祷のダメージを計算する' },
 ];
 const topicOf = () => KNOW_TOPICS.find(t => t.id === H.ui().topic);
 export const knowledgeSub = () => topicOf()?.sub || 'ゲームの知識を調べる';
@@ -24,7 +26,7 @@ export const knowledgeSub = () => topicOf()?.sub || 'ゲームの知識を調べ
 export function viewKnowledge() {
   const t = topicOf();
   if (!t) return viewMenu();
-  const topics = { enemies: H.viewEnemies, boss: viewBossChecker, calc: viewCalc };
+  const topics = { enemies: H.viewEnemies, boss: viewBossChecker, calc: viewCalc, quiz: viewQuiz };
   return `<div class="stack-lg"><button class="know-back" data-act="knowTopic" data-v="">知識</button>${DEX_SETS[t.id] ? viewDexSet(t.id) : DEX[t.id] ? viewDex(t.id) : topics[t.id]()}</div>`;
 }
 const mask = src => `<span class="know-ico" style="-webkit-mask-image:url('${src}');mask-image:url('${src}')" aria-hidden="true"></span>`;
@@ -63,7 +65,18 @@ export function knowledgeWheel(kind, v) {
   return true;
 }
 
-// ---------- ダメージ計算（試験版）：中身は calc.js。開いたときに初めて読み込む（データが大きいので、起動を重くしない） ----------
+// ---------- クイズ（12/15）：中身は quiz.js。開いたときに初めて読み込む（問題のもとになる図鑑のデータが大きいため） ----------
+let QUIZ = null, quizLoading = false;
+function viewQuiz() {
+  if (!QUIZ && !quizLoading) {
+    quizLoading = true;
+    import('./quiz.js').then(m => { QUIZ = m; m.initQuiz({ esc: H.esc, post: H.post, getJSON: H.getJSON, toast: H.toast }); m.loadQuiz(); const r = document.getElementById('quiz-root'); if (r) r.innerHTML = m.quizInner(); },
+      err => { console.error(err); quizLoading = false; const r = document.getElementById('quiz-root'); if (r) r.innerHTML = '<p class="hint">読み込めませんでした。通信のよい所で開き直してください。</p>'; });
+  }
+  return `<div id="quiz-root" class="quiz">${QUIZ ? QUIZ.quizInner() : '<p class="hint">読み込み中…</p>'}</div>`;
+}
+
+// ---------- ダメージ計算（12/16 まで「試験版」）：中身は calc.js。開いたときに初めて読み込む（データが大きいので、起動を重くしない） ----------
 let CALC = null, calcLoading = false;
 function viewCalc() {
   if (!CALC && !calcLoading) {

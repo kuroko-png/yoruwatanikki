@@ -10,7 +10,9 @@ import { WPN } from '../data/calc_weapons.js';
 // 見た目（この画面を初めて開いたときだけ読み込む）
 if (!document.querySelector('link[data-calc-css]')) document.head.insertAdjacentHTML('beforeend', '<link rel="stylesheet" href="src/css/calc.css" data-calc-css>');
 
-const KINDS = ['武器', '戦技', '祈祷', '魔術'];  // 武器は 12/12 から（基礎攻撃力・補正の強さ・伸びの曲線・MV から計算）
+const KINDS = ['武器', '戦技', '祈祷', '魔術'];
+const STAT = 'ステ';  // 相対表の条件だけにある「ステ」（12/16）：夜渡りごとのステータスの表。S.kind は変えず S.relStat で覚える
+const statMode = () => S.view === 'table' && !!S.relStat;  // 武器は 12/12 から（基礎攻撃力・補正の強さ・伸びの曲線・MV から計算）
 const DEF = { cid: 'revenant', lv: 15, swaps: [], kind: '祈祷', spell: '獣爪', charge: false,
   cat: { '祈祷': '指の聖印', '魔術': '隠者の杖' }, rar: 'コモン', hits: {}, dot: true, enemyHp: 360, effs: [], killMode: 'add', wtype: '刀', wname: '打刀', wrar: 0, two: false, atk: null, art: null, view: 'one', relSw: {} };
 const LS = 'yowatari-nikki-calc';
@@ -166,7 +168,12 @@ function syncArt() {
   if (ts.length) { if (!ts.includes(S.wtype)) { S.wtype = ts[0]; S.wname = wList()[0]?.[0]; S.wrar = 0; } }
   else if (ws.length && !ws.some(w => w[1] === S.wtype && w[0] === S.wname)) { S.wtype = ws[0][1]; S.wname = ws[0][0]; S.wrar = 0; }
 }
-const atkOf = w => { const L = atkList(w).filter(m => S.kind !== '戦技' || (m.kind === '戦技' && m.b === S.art)); return L.find(x => x.key === S.atk) || L[0]; };
+// 攻撃の「種類と段」（弱攻撃の1段目など）。番号（key）は武器ごとに違うので、武器を変えたときはこれで同じ攻撃を探す（12/15 おたより：弱攻撃が勝手に強攻撃になる）
+const atkSig = m => m && (m.kind === '戦技' ? 'a:' + m.name : `${m.code}:${m.step}`);
+const atkOf = w => { const L = atkList(w).filter(m => S.kind !== '戦技' || (m.kind === '戦技' && m.b === S.art)); return L.find(x => x.key === S.atk) || (S.atkWant && L.find(x => atkSig(x) === S.atkWant)) || L[0]; };
+// 武器・武器種・両手持ちを変える前に、自分で選んだ攻撃を覚えておく（その武器にもあれば同じ攻撃のまま。なければいちばん上。
+// 一度その攻撃がない武器（クロスボウなど）を通っても、戻ったときは自分で選んだ攻撃に戻る）
+const keepAtk = () => { if (S.atk) S.atkWant = atkSig(atkOf(wOf())) || S.atkWant || null; S.atk = null; };
 const isW = () => S.kind === '武器' || S.kind === '戦技';
 const atkName = m => !m ? '' : m.kind === '射撃' ? '射撃（表示攻撃力のまま）' : m.kind === '戦技' ? `戦技「${m.name}」${m.many ? ` ${m.step}段目` : ''}` : `${m.kind}${m.step === 0 ? '（合計）' : m.multi ? ` ${m.step}段目` : ''}${m.last ? '（最後）' : ''}`;
 const EL_OF = { '物理攻撃力': [0], '魔力攻撃力': [1], '炎攻撃力': [2], '雷攻撃力': [3], '聖攻撃力': [4], '属性攻撃力': [1, 2, 3, 4] };
@@ -363,7 +370,9 @@ function relTable() {
   const keep = { cid: S.cid, swaps: S.swaps, spell: S.spell, charge: S.charge, atk: S.atk, wname: S.wname, wrar: S.wrar }, chars = D.chars.map(([id]) => id);
   const runAs = (cid, f) => { S.cid = cid; S.swaps = (S.relSw || {})[cid] || []; try { return f(); } finally { Object.assign(S, keep); } };
   let rows = [];
-  if (!isW()) {  // 祈祷・魔術：その系統の全部（ためは別の行）
+  if (statMode()) {  // ステ（12/16 てちの希望）：行＝HP・FP・スタミナ・生命力〜神秘。遺物・付帯効果は足さない（列の絵で選んだ能力値の入れ替えだけ）
+    rows = D.stats.map((label, i) => ({ label, vals: chars.map(cid => runAs(cid, () => { const e = S.effs; S.effs = []; try { return stats().v[i] ?? null; } finally { S.effs = e; } })) }));
+  } else if (!isW()) {  // 祈祷・魔術：その系統の全部（ためは別の行）
     const sys = (spellOf() || {}).sys, list = spellList().filter(x => x.sys === sys);
     rows = list.map(x => ({ label: x.name + (x.charge ? '（ため）' : ''), vals: chars.map(cid => runAs(cid, () => { S.spell = x.name; S.charge = !!x.charge; return calc().total; })) }));
   } else if (S.kind === '武器') {  // 武器：その武器の攻撃（モーション）を全部。戦技は「戦技」のほうで見る
@@ -419,7 +428,7 @@ export function calcInner() {
       ${r.why ? `<small class="eff-why">${esc(r.why)}</small>` : ''}</div>`;
   }).join('') + S.effs.map((e, i) => { const m = EFF[e.id]; return m?.what === '能力値' ? `<div class="eff"><div class="eff-line"><b class="eff-n">${esc(m.name)}</b><span class="eff-c">${tierSel(m, i)}${cntBox(i, '×' + e.n)}<span class="eff-v">${m.stat}＋${m.v * e.n}</span><button type="button" class="x" data-ca="del" data-i="${i}" aria-label="外す">✕</button></span></div></div>` : ''; }).join('');
   const gain = c.base ? (c.total / c.base - 1) * 100 : 0;
-  const T = S.view === 'table';
+  const T = S.view === 'table', ST = statMode();
   return `
   <div class="calc-view">${seg('view', [['one', '夜渡りごと'], ['table', '相対表']], S.view || 'one')}</div>
   ${T ? '' : `<section class="card-sec"><h2 class="calc-h"><i>1</i>夜渡り</h2>
@@ -427,8 +436,8 @@ export function calcInner() {
     <div class="lv-row"><select data-ca="lv" aria-label="レベル">${opt(Array.from({ length: 15 }, (_, i) => [i + 1, 'Lv' + (i + 1)]), S.lv)}</select>${sw.map(([fid, s]) => `<button type="button" class="tg swap" data-ca="swap" data-v="${esc(fid)}" aria-pressed="${S.swaps.includes(fid)}" title="${esc(s.name)}">${esc(short(s.name))}</button>`).join('')}</div>
     <div class="stats">${statBox}</div>
   </section>`}
-  <section class="card-sec"><div class="calc-h2"><h2 class="calc-h"><i>${T ? 1 : 2}</i>${T ? '条件' : '技'}</h2>${seg('kind', KINDS.map(k => [k, k]), S.kind)}</div>
-    ${W_ ? wSection(c) : T ? `<div class="fld wide"><span>系統</span><select data-ca="sys">${opt(syss.map(n => [n, `${n}の${S.kind}`]), sp.sys)}</select></div>
+  <section class="card-sec"><div class="calc-h2"><h2 class="calc-h"><i>${T ? 1 : 2}</i>${T ? '条件' : '技'}</h2>${seg('kind', (T ? [...KINDS, STAT] : KINDS).map(k => [k, k]), ST ? STAT : S.kind)}</div>
+    ${ST ? '' : W_ ? wSection(c) : T ? `<div class="fld wide"><span>系統</span><select data-ca="sys">${opt(syss.map(n => [n, `${n}の${S.kind}`]), sp.sys)}</select></div>
     <div class="grid2">${field(S.kind === '祈祷' ? '聖印' : '杖', `<select data-ca="cat">${opt(Object.keys(all).map(n => [n, n]), cat.name)}</select>`)}${field('レアリティ', `<select data-ca="rar">${opt(Object.entries(cat.x.r).map(([r, y]) => [r, r + (y.src === '推測' ? '（推測）' : '')]), S.rar)}</select>`)}</div>` : `<div class="grid2">${field('系統', `<select data-ca="sys">${opt(syss.map(n => [n, `${n}の${S.kind}`]), sp.sys)}</select>`)}${field(S.kind, `<select data-ca="spell">${opt(names.map(n => [n, n]), sp.name)}</select>`)}</div>
     <div class="grid2">${field(S.kind === '祈祷' ? '聖印' : '杖', `<select data-ca="cat">${opt(Object.keys(all).map(n => [n, n]), cat.name)}</select>`)}${field('レアリティ', `<select data-ca="rar">${opt(Object.entries(cat.x.r).map(([r, y]) => [r, r + (y.src === '推測' ? '（推測）' : '')]), S.rar)}</select>`)}</div>
     ${hasCharge || sp.hits > 1 || sp.dot ? `<div class="toggles">
@@ -438,14 +447,14 @@ export function calcInner() {
     </div>` : ''}
     <p class="meta">${sp.el ? esc(sp.el) + '属性・' : ''}${sp.cls?.length ? '分類 ' + esc(sp.cls.join('・')) + '・' : ''}FP ${sp.fp ?? '?'}・MV ${sp.mv}${sp.checked ? '（実測で確認）' : ''}</p>`}
   </section>
-  <section class="card-sec"><h2 class="calc-h"><i>${T ? 2 : 3}</i>遺物・付帯効果${T ? `<button type="button" class="calc-fold" data-ca="rel-eff" aria-expanded="${!!S.relEffOpen}">${S.effs.length ? `${S.effs.length}個` : 'なし'}<i class="chev"></i></button>` : S.effs.length ? '<button type="button" class="calc-link" data-ca="clear">全部外す</button>' : ''}</h2>
+  ${ST ? '' : `<section class="card-sec"><h2 class="calc-h"><i>${T ? 2 : 3}</i>遺物・付帯効果${T ? `<button type="button" class="calc-fold" data-ca="rel-eff" aria-expanded="${!!S.relEffOpen}">${S.effs.length ? `${S.effs.length}個` : 'なし'}<i class="chev"></i></button>` : S.effs.length ? '<button type="button" class="calc-link" data-ca="clear">全部外す</button>' : ''}</h2>
     ${T && !S.relEffOpen ? '' : `${T && S.effs.length ? '<button type="button" class="calc-link calc-clear2" data-ca="clear">全部外す</button>' : ''}
     ${effRows || '<p class="calc-empty">まだありません</p>'}
     <div class="sug"><span>よく使う</span>${quickList().map(([l, v]) => `<button type="button" class="chip-add" data-ca="quick" data-v="${esc(v)}" aria-pressed="${QP.name === v || quickOn(v)}">${esc(l)}</button>`).join('')}</div>${qpHtml()}
     <button type="button" class="add-open" data-ca="pk-open">＋ 効果を探して足す</button>
    `}
-  </section>
-  ${T ? `<section class="card-sec"><h2 class="calc-h"><i>3</i>相対表<button type="button" class="info-btn" data-ca="rel-info" aria-expanded="${!!RS.info}" aria-label="相対表の説明">!</button>${S.kind === '戦技' ? `<select class="rel-rar" data-ca="relRar" aria-label="レア度">${opt(RORD.map(r => [r, RARN[r]]), S.relRar || 'C')}</select>` : ''}</h2>${RS.info ? `<div class="calc-info rel-info">
+  </section>`}
+  ${T ? `<section class="card-sec"><h2 class="calc-h"><i>${ST ? 2 : 3}</i>相対表<button type="button" class="info-btn" data-ca="rel-info" aria-expanded="${!!RS.info}" aria-label="相対表の説明">!</button>${!ST && S.kind === '戦技' ? `<select class="rel-rar" data-ca="relRar" aria-label="レア度">${opt(RORD.map(r => [r, RARN[r]]), S.relRar || 'C')}</select>` : ''}</h2>${RS.info && ST ? '<div class="calc-info rel-info"><p>夜渡りごとの HP・FP・スタミナと能力値です（神攻略wiki のステータス表。遺物なし）。左上でレベルを選べます。</p><p>列の夜渡りの絵を押すと、その夜渡りの能力値の入れ替え（遺物）を反映できます。</p></div>' : ''}${RS.info && !ST ? `<div class="calc-info rel-info">
       <p>訓練所でご自身で確かめた場合、数値が若干ずれることがあります。理由は次のとおりです。</p>
       <p>・ゲームの中では、攻撃力やダメージの端数が切り捨てられ、誤差によって、1%前後の差が出ることがあります。（この表は四捨五入）</p>
       <p>・敵の防御やカット率は考慮されていません。（そのうち追加する予定です。お楽しみに。）</p></div>` : ''}${relTable()}</section>` : `<section class="card-sec" id="calc-detail"><h2 class="calc-h"><i>4</i>計算の内訳</h2>
@@ -482,9 +491,11 @@ function patchNode(a, b) {
   if (a.nodeType !== 1) { if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return; }
   for (const { name } of [...a.attributes]) if (!b.hasAttribute(name)) a.removeAttribute(name);
   for (const { name, value } of [...b.attributes]) if (a.getAttribute(name) !== value) a.setAttribute(name, value);
+  // 選ぶ欄の値は、子をそろえる前に読んでおく（新しく増えた option は b から a へ移るので、あとからは b で見つからない）
+  const selV = a.nodeName === 'SELECT' ? (b.querySelector('option[selected]') || b.querySelector('option'))?.value : null;
   patchKids(a, b);
   // 選んだ値・入力の値は属性だけでは戻らないので、そろえる
-  if (a.nodeName === 'SELECT') { const o = b.querySelector('option[selected]') || b.querySelector('option'); if (o && a.value !== o.value) a.value = o.value; }
+  if (a.nodeName === 'SELECT' && selV != null && a.value !== selV) a.value = selV;
   if (a.nodeName === 'INPUT') { if (a.type === 'checkbox' || a.type === 'radio') a.checked = b.hasAttribute('checked'); else if (a !== document.activeElement && a.value !== (b.getAttribute('value') ?? '')) a.value = b.getAttribute('value') ?? ''; }
   if (a.nodeName === 'TEXTAREA' && a !== document.activeElement) a.value = b.textContent;
 }
@@ -513,12 +524,14 @@ function on(a, el) {
   if (a === 'cid') { S.cid = v; S.swaps = []; if (v !== 'executor' && S.wtype === YOTO) { S.wtype = '刀'; S.wname = null; S.atk = null; } }
   if (a === 'lv') S.lv = +v;
   if (a === 'swap') S.swaps = S.swaps.includes(v) ? S.swaps.filter(x => x !== v) : [...S.swaps, v];
-  if (a === 'kind') { const by = S.effsBy || (S.effsBy = {}); by[S.kind] = S.effs; S.effs = by[v] || []; QP.name = null; S.kind = v; S.atk = null; /* 遺物・付帯効果は技の種類ごとに覚える（12/12 てちの判断） */ if (v !== '武器' && v !== '戦技') { S.spell = spellList()[0]?.name; S.charge = false; S.rar = cats()[S.cat[v]]?.native || 'コモン'; } }
-  if (a === 'wtype') { S.wtype = v; S.wname = wList()[0]?.[0]; S.wrar = 0; S.atk = null; }
-  if (a === 'wname') { S.wname = v; S.wrar = 0; S.atk = null; }
+  if (a === 'kind' && v === STAT) { S.relStat = true; RS.open = null; }
+  else if (a === 'kind' && S.relStat && v === S.kind) S.relStat = false;
+  else if (a === 'kind') { S.relStat = false; const by = S.effsBy || (S.effsBy = {}); by[S.kind] = S.effs; S.effs = by[v] || []; QP.name = null; S.kind = v; S.atk = null; S.atkWant = null; /* 遺物・付帯効果は技の種類ごとに覚える（12/12 てちの判断） */ if (v !== '武器' && v !== '戦技') { S.spell = spellList()[0]?.name; S.charge = false; S.rar = cats()[S.cat[v]]?.native || 'コモン'; } }
+  if (a === 'wtype') { keepAtk(); S.wtype = v; S.wname = wList()[0]?.[0]; S.wrar = 0; }
+  if (a === 'wname') { keepAtk(); S.wname = v; S.wrar = 0; }
   if (a === 'wrar') S.wrar = +v;
-  if (a === 'two') { S.two = !S.two; S.atk = null; }
-  if (a === 'atk') S.atk = v;
+  if (a === 'two') { keepAtk(); S.two = !S.two; }
+  if (a === 'atk') { S.atk = v; S.atkWant = null; }
   if (a === 'art') { S.art = v; S.atk = null; S.artVar = 0; }
   if (a === 'artVar') S.artVar = +v;
   if (a === 'relRar') S.relRar = v;
