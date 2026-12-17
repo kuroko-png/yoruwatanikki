@@ -1143,10 +1143,10 @@ const LA_UNK = { id: 'unknown', name: 'ボス不明' };
 const LA_SG = { melee: '近接', sorc: '魔術', inc: '祈祷', bow: '遠距離', hybrid: '複合', support: 'サポート' };  // 型の内訳の大きなまとまり  // 夜の王 分析の11個目：ボス不明だった試合（g.unk に別に数えてある。12/16）
 // 夜の王 分析の、型ごとの武器種・狙い・系統（12/17）。自分＝myAgg の lordStyleX、みんな＝受け取り口の lordstyle を開いたときに読む（期間・人数の絞りも同じ）
 const LS_NET = {};
-function laStyleX(K, g, lid, cid) {
+function laStyleX(K, g, lid, cid, sameAs = id => id) {
   if (!WPN && !wpnLoading) { wpnLoading = true; import('../data/dex_weapons.js').then(m => { WPN = m.ROWS; render(); }, () => { wpnLoading = false; }); }
   const ks = ev => { const e = S.stats[K + 'LaEver']; return e === 'normal' ? [ev] : e === 'ever' ? [ev + ':ever'] : [ev, ev + ':ever']; };
-  const merge = list => { const out = {}; list.forEach(by => Object.entries(by || {}).forEach(([sid, x]) => { const o = out[sid] || (out[sid] = { wt: {}, tg: {}, sp: {} });
+  const merge = list => { const out = {}; list.forEach(by => Object.entries(by || {}).forEach(([sid0, x]) => { const sid = sameAs(sid0), o = out[sid] || (out[sid] = { wt: {}, tg: {}, sp: {} });
     ['wt', 'tg', 'sp'].forEach(f => Object.entries(x[f] || {}).forEach(([k, a]) => { const t = o[f][k] || (o[f][k] = [0, 0]); t[0] += a[0]; t[1] += a[1]; })); })); return out; };
   if (K !== 'g') return { data: merge(ks(lid).map(k => (g.lordStyleX || {})[`${k}/${cid}`])) };
   const r = gRange(), party = PARTY_IDS.includes(S.stats.gParty) ? S.stats.gParty : '', key = `${lid}/${cid}|${r.from}:${r.to}#${party}`, st = LS_NET[key] || (LS_NET[key] = { x: null, loading: false, failed: false, at: 0 });
@@ -1196,7 +1196,9 @@ function lordCard(g0, K) {
     // 夜渡りを押すと、その夜の王でのその夜渡りの型ごとの勝率（12/16 てち：ハルハル・特化・ナメレスなど）
     const op = st('LaOpen'), sName = id => STYLES.find(x => x.id === id)?.name || id;
     const styleSub = cid => { if (K === 'g' && !g.lordCharStyleW) return '<div class="la-open"><p class="hint">型の内訳は、受け取り口の更新後に見られます。</p></div>';
-      const m = {}; keys(lid).forEach(k => Object.entries((g.lordCharStyleW || {})[k + '/' + cid] || {}).forEach(([id, x]) => { const o = m[id] || (m[id] = { n: 0, w: 0 }); o.n += Array.isArray(x) ? x[0] : x.n; o.w += Array.isArray(x) ? x[1] : x.w; }));
+      // 前の型「スペル特化」（caster）は、復讐者なら祈祷・特化、隠者なら魔術・特化と同じ1行に数える（12/17 てち：過去の集計で分かれて見えるため）
+      const sameAs = id => id === 'caster' ? { revenant: 'i_spec', recluse: 's_spec' }[cid] || id : id;
+      const m = {}; keys(lid).forEach(k => Object.entries((g.lordCharStyleW || {})[k + '/' + cid] || {}).forEach(([id0, x]) => { const id = sameAs(id0), o = m[id] || (m[id] = { n: 0, w: 0 }); o.n += Array.isArray(x) ? x[0] : x.n; o.w += Array.isArray(x) ? x[1] : x.w; }));
       const L = Object.entries(m), rest = lc[cid].n - L.reduce((a, [, x]) => a + x.n, 0);
       // 大きな型（近接・魔術・祈祷・遠距離…）でまとめ、その下に細かい型（ハルハル・片ハル…）を並べる。大きな型は押すと開閉（12/17 てち）
       // 前の型：近接 →近接の「細かい型なし」、戦技 →近接、スペル特化 →復讐者は祈祷・隠者は魔術（ほかの夜渡りはそれだけの1行）
@@ -1205,7 +1207,7 @@ function lordCard(g0, K) {
         const G = grp[gid] || (grp[gid] = { id: gid, name: LA_SG[gid] || (st ? st.name : id), n: 0, w: 0, kids: [] }); G.n += x.n; G.w += x.w; G.kids.push({ id, name: st?.old ? (id === 'melee' ? '細かい型なし' : st.name) : st?.short || sName(id), x }); });
       const nums = x => `<b><i>勝率</i>${pct(x.w / x.n)}<small> ${x.n}戦</small></b>`, openSg = S.stats[K + 'LaSg'] || [];
       // 細かい型を押すと武器種（特化の型は系統）、武器種を押すと狙いの武器（12/17 てち）。自分の統計は手元から、みんなの統計は開いたときに受け取り口から
-      const X = laStyleX(K, g, lid, cid), wpnType = name => (WPN || []).find(r => r[0] === name)?.[1] || '';
+      const X = laStyleX(K, g, lid, cid, sameAs), wpnType = name => (WPN || []).find(r => r[0] === name)?.[1] || '';
       const pair = a => ({ n: a[0], w: a[1] }), sorted = m => Object.entries(m || {}).map(([k, a]) => [k, pair(a)]).sort((a, b) => (a[0] === '' ? 1 : 0) - (b[0] === '' ? 1 : 0) || b[1].n - a[1].n);
       const useSp = id => !!STYLES.find(y => y.id === id)?.needSpec || id === 'caster';
       const deep = sid => { const x = X.data?.[sid]; if (!x) return null; const L3 = sorted(useSp(sid) ? x.sp : x.wt); return L3.some(([k]) => k) ? L3 : null; };
