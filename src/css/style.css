@@ -2348,3 +2348,18 @@ textarea.quiz-in { resize: none; line-height: 1.5; }
 .la-open .rk-subrow > span { min-width: 0; overflow-wrap: anywhere; }
 .la-open .hint.la-s3, .la-open .hint.la-sk { padding-left: 28px; font-size: 13px; }
 .la-open .rk-subrow.la-sk.tap, .la-open .rk-subrow.la-s3.tap { padding-top: 0; padding-bottom: 0; padding-right: 0; }
+
+/* ■ 知識タブ「クイズ」：チャレンジ（50問・100問）とランキング（12/17） */
+.quiz-rank { display: flex; flex-direction: column; gap: 12px; }
+.quiz-rank-btn { align-self: center; min-height: 44px; font-size: 13px; }
+.quiz-time { margin: 0; text-align: center; font-size: 15px; font-weight: 700; color: var(--dim); font-variant-numeric: tabular-nums; }
+.qr-place { text-align: center; }
+.qr-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.qr-row { display: grid; grid-template-columns: 28px 1fr auto auto; align-items: center; column-gap: 10px; min-height: 40px; padding: 0 12px; border-radius: var(--radius); background: var(--surface-2); font-variant-numeric: tabular-nums; }
+.qr-row.me { box-shadow: inset 0 0 0 1px var(--accent); }
+.qr-no { font-weight: 800; font-size: 14px; color: var(--dim); text-align: center; }
+.qr-row:nth-child(-n+3) .qr-no { color: var(--accent); }
+.qr-who { font-size: 13px; font-weight: 700; color: var(--accent); }
+.qr-row b { font-size: 15px; }
+.qr-t { font-size: 13px; color: var(--dim); min-width: 3.5em; text-align: right; }
+.qr-me { margin: 0; font-size: 13px; text-align: center; font-variant-numeric: tabular-nums; }

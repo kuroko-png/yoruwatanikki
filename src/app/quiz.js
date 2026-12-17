@@ -10,7 +10,7 @@ let H;  // knowledge.js から受け取る道具（esc・post・getJSON・toast�
 export function initQuiz(helpers) { H = helpers; }
 
 let D = null, loading = null, failed = false;  // 読み込んだデータ
-const Q = { stage: 'top', mode: 'app', list: [], i: 0, picked: null, right: 0, info: false, info2: false, info3: false, draft: { q: '', ok: '', ng: ['', '', ''], note: '' }, sending: false, rep: null, reported: {} };
+const Q = { stage: 'top', mode: 'app', chal: 0, t0: 0, ms: 0, info4: false, list: [], i: 0, picked: null, right: 0, info: false, info2: false, info3: false, draft: { q: '', ok: '', ng: ['', '', ''], note: '' }, sending: false, rep: null, reported: {} };
 // みんなの問題（12/16）：だれかが作って、管理人が OK したものだけ。受け取り口から読む（開いたときに1回）
 const KEY2 = 'yowatari-nikki-quiz-m';  // みんなの問題の成績と、今日送った数（この端末だけ）
 const LIM = { q: 80, c: 30, note: 100, day: 10 };  // 1日10問まで（12/16 てち）  // 受け取り口（apps_script.gs）と同じ上限
@@ -223,11 +223,11 @@ const ST = ['毒', '腐敗', '出血', '冷気', '睡眠', '発狂'];  // 敵デ
 Object.assign(MAKERS, PRACTICAL);
 const PER = k => k in PRACTICAL ? 3 : PER_KIND;  // 実践の問題は1回に3問まで
 
-function newList() {
-  // 実践の問題を多めに出す（くじの数を6倍。10問のうち7問くらい）
-  const kinds = Object.keys(MAKERS).flatMap(k => k in PRACTICAL ? Array(6).fill(k) : [k]), cnt = {}, seen = new Set(), list = [];
-  for (let t = 0; list.length < N && t < 300; t++) {
-    const k = pick(kinds); if ((cnt[k] || 0) >= PER(k)) continue;
+function newList(n = N) {
+  // 実践の問題を多めに出す（くじの数を6倍。10問のうち7問くらい）。チャレンジ（50問・100問）は同じ種類の上限も問題数に合わせて増やす
+  const kinds = Object.keys(MAKERS).flatMap(k => k in PRACTICAL ? Array(6).fill(k) : [k]), cnt = {}, seen = new Set(), list = [], x = Math.ceil(n / N);
+  for (let t = 0; list.length < n && t < n * 60; t++) {
+    const k = pick(kinds); if ((cnt[k] || 0) >= PER(k) * x) continue;
     let q = null; try { q = MAKERS[k](); } catch (e) { console.error(e); }
     if (!q || seen.has(q.q)) continue;
     seen.add(q.q); cnt[k] = (cnt[k] || 0) + 1; list.push(q);
@@ -252,6 +252,49 @@ function mineList() {
   return shuffle(M.list).slice(0, N).map(x => { const choices = shuffle([x.ok, ...x.ng]);
     return { kind: 'mine', id: x.id, q: x.q, choices, ans: choices.indexOf(x.ok), note: x.note || `正解は「${x.ok}」` }; });
 }
+// ---------- チャレンジ（50問・100問。12/17 てち）：アプリの問題に、みんなの問題を2割まで混ぜる。正解数→速さで、名前なしのランキング ----------
+const CHAL = [50, 100];
+const KEY3 = 'yowatari-nikki-quiz-c';  // チャレンジの自己ベスト（この端末だけ）
+function chalList(n) {
+  const mine = M.list?.length ? shuffle(M.list).slice(0, Math.round(n * 0.2)) : [];
+  const ms = mine.map(x => { const choices = shuffle([x.ok, ...x.ng]); return { kind: 'mine', id: x.id, q: x.q, choices, ans: choices.indexOf(x.ok), note: x.note || `正解は「${x.ok}」` }; });
+  return shuffle([...newList(n - ms.length), ...ms]);
+}
+// 称号（12/17 てち）：正解率で決まる。リンクカード（tools/card の TITLES）と同じ並び・同じ名前にする
+const TITLES = [[1, '夜を統べる者'], [0.95, '夜渡りの賢者'], [0.9, '歴戦の夜渡り'], [0.8, '熟練の夜渡り'], [0.7, '一人前の夜渡り'], [0.5, '駆け出しの夜渡り'], [0.3, '迷える夜渡り'], [0, '円卓で修行中']];
+// 称号は100問チャレンジを終えた人だけ（12/17 てち）。それ以外は null（出さない）
+const titleOf = (right, n, chal) => chal === 100 ? TITLES[Math.max(0, TITLES.findIndex(([r]) => right / n >= r))][1] : null;
+const CARD = location.hostname === 'localhost' ? 'http://localhost:8787' : 'https://yoruwatanikki-card.yoruwatari-card.workers.dev';
+// X で共有：文と、結果のカード画像が出るリンク（/q）を入れて投稿画面を開く。送るのは数字だけ（称号はカードの側で正解数から決める）
+function shareX() {
+  const n = Q.list.length, kind = Q.chal ? 'c' : Q.mode === 'mine' ? 'm' : 'a', t = Math.round((Q.ms || 0) / 1000), b = Q.chal ? R.data[Q.chal]?.boards : null;
+  const q = { k: kind, n, r: Q.right }; if (Q.chal) { q.t = t; if (b?.week?.me) q.w = b.week.me.rank; if (b?.all?.me) q.a = b.all.me.rank; }
+  const head = Q.chal ? `${n}問チャレンジ` : Q.mode === 'mine' ? 'みんなの問題' : 'アプリの問題';
+  const rank = q.w || q.a ? `\n今週 ${q.w ? q.w + '位' : '-'}・全期間 ${q.a ? q.a + '位' : '-'}` : '';
+  const ttl = titleOf(Q.right, n, Q.chal);
+  const text = `夜渡り日記のクイズ（${head}）\n${Q.right}/${n}問正解${Q.chal ? `・${mmss(Q.ms)}` : ''}${ttl ? `\n称号「${ttl}」` : ''}${rank}\n#夜渡り日記 #ナイトレイン\n${CARD}/q?${new URLSearchParams(q)}`;
+  const a = document.createElement('a'); a.href = `https://x.com/intent/post?text=${encodeURIComponent(text)}`; a.target = '_blank'; a.rel = 'noopener';
+  document.body.append(a); a.click(); a.remove();  // 新しい画面で X を開く（この画面は残す）
+}
+const mmss = ms => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const better = (a, b) => !b || a.right > b.right || (a.right === b.right && a.ms < b.ms);
+const chalBest = n => stats(KEY3)[n] || null;
+function saveChal(n, rec) { const s = stats(KEY3); if (better(rec, s[n])) s[n] = rec; s.plays = (s.plays || 0) + 1; try { localStorage.setItem(KEY3, JSON.stringify(s)); } catch { /* 保存できなくても遊べる */ } }
+// ランキング：受け取り口に記録を送る（quiz_score）か、見るだけ（quiz_rank）。どちらも返事に順位が付いてくる
+const R = { mode: 50, period: 'week', data: {}, loading: false, err: false, sent: null };
+function rankLoad(body) {
+  R.loading = true; R.err = false; paint();
+  return H.post(body).then(d => { if (!d?.ok) throw new Error(d?.error || 'ng'); R.data[d.mode] = d; return d; })
+    .catch(() => { R.err = true; }).finally(() => { R.loading = false; paint(); });
+}
+const rankRow = (x, i) => `<li class="qr-row${x.me ? ' me' : ''}"><span class="qr-no">${i + 1}</span><span class="qr-who">${x.me ? 'あなた' : ''}</span><b>${x.right}問</b><span class="qr-t">${mmss(x.ms)}</span></li>`;
+function rankHtml(n, period) {
+  const d = R.data[n], b = d?.boards?.[period];
+  if (!b) return R.loading ? '<p class="quiz-rec">読み込み中…</p>' : R.err ? '<p class="quiz-rec">順位を受け取れませんでした（通信できる所で）。<button class="link-btn" data-qa="rankReload">もう一度</button></p>' : '';
+  if (!b.top.length) return '<p class="quiz-rec">まだ記録がありません。最初の1人になろう</p>';
+  const meOut = b.me && b.me.rank > b.top.length ? `<p class="qr-me">あなたは ${b.me.rank}位（${b.me.right}問・${mmss(b.me.ms)}）</p>` : '';
+  return `<ol class="qr-list">${b.top.map(rankRow).join('')}</ol>${meOut}`;
+}
 
 // ---------- 画面 ----------
 const esc = s => H.esc(String(s));
@@ -261,6 +304,7 @@ export function quizInner() {
   if (Q.stage === 'play') return viewPlay();
   if (Q.stage === 'result') return viewResult();
   if (Q.stage === 'make') return viewMake();
+  if (Q.stage === 'rank') return viewRank();
   return viewTop();
 }
 function viewTop() {
@@ -272,6 +316,13 @@ function viewTop() {
     ${Q.info ? `<p class="hint info-text">アプリに入っているデータ（神攻略wiki の武器・戦技・魔術・祈祷・遺物効果・付帯効果・道具・拠点・夜の王・襲撃イベント・夜渡りのステータス、敵のカット率・状態異常の耐性は PvE Stats）から、4択の問題を自動で作ります。1回${N}問。毎回ちがう問題が出ます。</p>` : ''}
     ${recLine(stats(), N)}
     <button class="primary" data-qa="start">はじめる（${N}問）</button>
+  </section>
+  <section class="card-sec quiz-top">
+    <div class="sec-head"><h2>チャレンジ<button class="info-btn" data-qa="info4" aria-label="チャレンジの説明" aria-expanded="${Q.info4}">!</button></h2></div>
+    ${Q.info4 ? `<p class="hint info-text">${CHAL.join('問・')}問を続けて解きます。アプリの問題に、みんなの問題も混ざります。正解数が多い順、同じなら速い順に、自己ベストでランキングへ載ります（週ごとは月曜0時に新しくなります）。名前は出ません。途中でやめたときは記録されません。100問をやりきると、正解数に応じた称号がもらえます。</p>` : ''}
+    ${CHAL.map(n => chalBest(n)).some(Boolean) ? `<p class="quiz-rec">自己ベスト：${CHAL.map(n => { const b = chalBest(n); return b ? `${n}問 ${b.right}正解・${mmss(b.ms)}` : ''; }).filter(Boolean).join('／')}</p>` : ''}
+    <div class="quiz-btns">${CHAL.map(n => `<button class="ghost" data-qa="chal" data-v="${n}">${n}問</button>`).join('')}</div>
+    <button class="link-btn quiz-rank-btn" data-qa="rank">ランキングを見る</button>
   </section>
   <section class="card-sec quiz-top">
     <div class="sec-head"><h2>みんなの問題<button class="info-btn" data-qa="info2" aria-label="みんなの問題の説明" aria-expanded="${Q.info2}">!</button></h2></div>
@@ -315,24 +366,48 @@ const repRow = q => Q.reported[q.id] ? '<p class="quiz-rep done">管理人に知
   : '<button class="link-btn quiz-rep" data-qa="rep">この問題おかしい？</button>';
 function viewResult() {
   const miss = Q.list.filter(q => q.picked !== q.ans), n = Q.list.length;
-  const msg = Q.right === n ? '全問正解！' : Q.right >= n * 0.7 ? 'よく知っている！' : Q.right >= n * 0.4 ? 'まずまず' : 'これから覚えよう';
   return `<section class="card-sec quiz-result">
     <p class="quiz-score"><b>${Q.right}</b><span>/ ${n}</span></p>
-    <p class="quiz-msg">${msg}</p>
+    ${titleOf(Q.right, n, Q.chal) ? `<p class="quiz-msg">称号「${titleOf(Q.right, n, Q.chal)}」</p>` : ''}
+    ${Q.chal ? chalResult() : ''}
+    <div class="quiz-btns">${Q.chal ? `<button class="ghost" data-qa="rank" data-v="${Q.chal}">ランキング</button>` : ''}<button class="ghost" data-qa="shareX">Xで共有</button></div>
     ${miss.length ? `<div class="quiz-miss"><h3>まちがえた問題</h3>${miss.map(q => `<div class="quiz-miss-row"><p>${esc(q.q)}</p><b>${esc(q.choices[q.ans])}</b></div>`).join('')}</div>` : ''}
-    <button class="primary" data-qa="${Q.mode === 'mine' ? 'startMine' : 'start'}">もう一度</button>
+    <button class="primary" data-qa="${Q.chal ? 'chal' : Q.mode === 'mine' ? 'startMine' : 'start'}"${Q.chal ? ` data-v="${Q.chal}"` : ''}>もう一度</button>
     <button class="ghost quiz-back" data-qa="quit">はじめの画面へ</button>
   </section>`;
 }
 
+// チャレンジの結果：かかった時間と、今週・全期間の順位
+function chalResult() {
+  const d = R.data[Q.chal], b = d?.boards, place = k => b?.[k]?.me ? `${b[k].me.rank}位` : '-';
+  const st = R.loading ? '順位を確かめています…' : R.err ? '順位を受け取れませんでした（記録はこの端末に残っています）' : b ? `今週 ${place('week')}・全期間 ${place('all')}` : '';
+  return `<p class="quiz-time">${Q.chal}問・${mmss(Q.ms)}</p>
+    ${st ? `<p class="quiz-rec qr-place">${st}</p>` : ''}`;
+}
+function viewRank() {
+  const seg = (qa, list, cur) => `<div class="seg">${list.map(([v, t]) => `<button data-qa="${qa}" data-v="${v}" aria-pressed="${String(cur) === String(v)}">${t}</button>`).join('')}</div>`;
+  return `<section class="card-sec quiz-rank">
+    <div class="sec-head"><h2>チャレンジのランキング</h2></div>
+    ${seg('rankMode', CHAL.map(n => [n, `${n}問`]), R.mode)}
+    ${seg('rankPeriod', [['week', '今週'], ['all', '全期間']], R.period)}
+    ${rankHtml(R.mode, R.period)}
+    <button class="ghost quiz-back" data-qa="quit">はじめの画面へ</button>
+  </section>`;
+}
 function paint() {
   const root = document.getElementById('quiz-root');
   if (root) root.innerHTML = quizInner();
 }
 function act(a, v) {
-  if (a === 'info' || a === 'info2' || a === 'info3') Q[a] = !Q[a];
-  if (a === 'start') { Object.assign(Q, { stage: 'play', mode: 'app', list: newList(), i: 0, picked: null, right: 0 }); }
-  if (a === 'startMine') { if (!M.list?.length) return; Object.assign(Q, { stage: 'play', mode: 'mine', list: mineList(), i: 0, picked: null, right: 0, rep: null }); }
+  if (a === 'info' || a === 'info2' || a === 'info3' || a === 'info4') Q[a] = !Q[a];
+  if (a === 'start') { Object.assign(Q, { stage: 'play', mode: 'app', chal: 0, list: newList(), i: 0, picked: null, right: 0 }); }
+  if (a === 'startMine') { if (!M.list?.length) return; Object.assign(Q, { stage: 'play', mode: 'mine', chal: 0, list: mineList(), i: 0, picked: null, right: 0, rep: null }); }
+  if (a === 'chal' && CHAL.includes(+v)) { Object.assign(Q, { stage: 'play', mode: 'chal', chal: +v, list: chalList(+v), i: 0, picked: null, right: 0, rep: null, t0: Date.now(), ms: 0 }); }
+  if (a === 'rank') { Q.stage = 'rank'; if (CHAL.includes(+v)) R.mode = +v; if (!R.data[R.mode]) rankLoad({ type: 'quiz_rank', mode: R.mode }); }
+  if (a === 'rankMode' && CHAL.includes(+v)) { R.mode = +v; R.err = false; if (!R.data[R.mode]) rankLoad({ type: 'quiz_rank', mode: R.mode }); }
+  if (a === 'rankPeriod' && (v === 'week' || v === 'all')) R.period = v;
+  if (a === 'shareX') return shareX();
+  if (a === 'rankReload') rankLoad({ type: 'quiz_rank', mode: R.mode });
   if (a === 'reload') loadMine(true);
   if (a === 'make') Q.stage = 'make';
   if (a === 'send') return send();
@@ -340,16 +415,19 @@ function act(a, v) {
   if (a === 'repNo') Q.rep = null;
   if (a === 'repSend') { const id = Q.list[Q.i].id; Q.rep = null;
     H.post({ type: 'quiz_report', id, reason: 'odd' }).then(r => { if (!r?.ok) throw new Error(); Q.reported[id] = true; paint(); }, () => H.toast('送れませんでした。通信できる所でもう一度お試しください')); }
-  if (a === 'ans' && Q.picked == null) { const q = Q.list[Q.i]; Q.picked = +v; q.picked = +v; if (+v === q.ans) Q.right++; }
+  if (a === 'ans' && Q.picked == null) { const q = Q.list[Q.i]; Q.picked = +v; q.picked = +v; if (+v === q.ans) Q.right++;
+    if (Q.chal && Q.i === Q.list.length - 1) Q.ms = Date.now() - Q.t0; }  // チャレンジの時間は、最後の問題に答えたところまで
   if (a === 'next') {
     if (Q.i < Q.list.length - 1) { Q.i++; Q.picked = null; }
+    else if (Q.chal) { Q.stage = 'result'; const rec = { right: Q.right, ms: Q.ms }; saveChal(Q.chal, rec); R.mode = Q.chal; R.data[Q.chal] = null;
+      rankLoad({ type: 'quiz_score', mode: Q.chal, right: Q.right, ms: Q.ms }); }
     else { Q.stage = 'result'; addStats(Q.right, Q.list.length); }
   }
   if (a === 'quit') { Q.stage = 'top'; loadMine(); }
   if (a === 'next') Q.rep = null;
   paint();
   // 答えたときも含めて、画面はページのいちばん上に（12/17 てち）。クイズの枠に合わせると、解説で縦に伸びたときに「‹ 知識」が隠れる所まで少し下がっていた
-  if (['start', 'startMine', 'next', 'quit', 'make', 'ans'].includes(a)) window.scrollTo({ top: 0, behavior: 'auto' });
+  if (['start', 'startMine', 'chal', 'rank', 'next', 'quit', 'make', 'ans'].includes(a)) window.scrollTo({ top: 0, behavior: 'auto' });
 }
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-qa]');
