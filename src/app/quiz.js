@@ -30,9 +30,10 @@ export function loadQuiz() {
     import('../data/dex_weapons.js'), import('../data/dex_skills.js'), import('../data/dex_sorceries.js'), import('../data/dex_incantations.js'),
     import('../data/dex_buffs.js'), import('../data/dex_relics.js'), import('../data/dex_bases.js'), import('../data/night_bosses.js'),
     import('../data/characters.js'), import('../data/lords.js'), import('../data/calc.js'),
-    import('../data/dex_items.js'), import('../data/enemies.js'),
-  ]).then(([w, s, so, inc, bu, re, ba, nb, ch, lo, ca, it, en]) => {
-    D = { W: w.ROWS, S: s.ROWS, SO: so.ROWS, INC: inc.ROWS, BU: bu.ROWS, RE: re.ROWS, BA: ba.ROWS, NB: nb.NIGHT_BOSSES, CH: ch, LO: lo.LORDS, CA: ca.CALC, IL: it.LV, EN: en.ENEMIES };
+    import('../data/dex_items.js'), import('../data/enemies.js'), import('../data/boss_clues.js'), import('../data/dex_events.js'),
+  ]).then(([w, s, so, inc, bu, re, ba, nb, ch, lo, ca, it, en, bc, ev]) => {
+    D = { W: w.ROWS, S: s.ROWS, SO: so.ROWS, INC: inc.ROWS, BU: bu.ROWS, RE: re.ROWS, BA: ba.ROWS, NB: nb.NIGHT_BOSSES, CH: ch, LO: lo.LORDS, CA: ca.CALC, IL: it.LV, EN: en.ENEMIES,
+      BC: bc, EV: ev.ROWS };
     paint();
   }, err => { console.error(err); failed = true; loading = null; paint(); });
   return loading;
@@ -138,7 +139,7 @@ Object.assign(MAKERS, {
   },
 });
 
-// 実践の問題（12/17 てち「もっと実践的な問題が多く欲しい」）：学者のアイテムLv3・重ね掛け・敵のカット率・遺物効果の倍率
+// 実践の問題（12/17 てち「もっと実践的な問題が多く欲しい」）：学者のアイテムLv3・重ね掛け・敵のカット率・遺物効果の倍率・効く状態異常・ボス不明の推理・襲撃イベント
 const firstSeg = t => String(t || '').split('／')[0].trim();
 const CUT = ['物理（標準）', '斬撃', '打撃', '刺突', '魔力', '炎', '雷', '聖'];
 // 夜の王と夜の強敵（本体だけ。取り巻き・前哨戦は外す）。同じ名前は1つに
@@ -187,13 +188,44 @@ const PRACTICAL = {
     const F = E.filter(x => x.name === e.name && effLabel(x) === lab), fam = F.length > 1 ? F.map(x => `${x.tier && x.tier !== '+0' ? x.tier : '+0'} ${mult(x.v)}`).join('・') : ans;
     return make('effMult', `${lab}「${effName(e)}」の倍率は？`, ans, near, `${lab}「${e.name}」：${fam}${e.cond && e.cond !== '常時' ? `（${e.cond}）` : ''}`);
   },
+  // 効く状態異常（夜の王・夜の強敵）。耐性の数字が小さいほど早くたまる。null は効かない
+  statusEff() {
+    const L = bossesCut().filter(r => r[7] && ST.filter((_, i) => r[7][i] != null).length >= 2), r = pick(L), v = r[7], name = r[1];
+    const on = ST.map((_, i) => i).filter(i => v[i] != null), off = ST.map((_, i) => i).filter(i => v[i] == null);
+    const line = `${name}の状態異常の耐性：${ST.map((n, i) => `${n}${v[i] ?? '効かない'}`).join('・')}（小さいほど効きやすい）`;
+    if (off.length && rnd(3) === 0) return make('statusEff', `${name}に、効かない状態異常は？`, ST[pick(off)], on.map(i => ST[i]), line, off.map(i => ST[i]));
+    const s = [...on].sort((a, b) => v[a] - v[b]);
+    if (s.length < 4 || v[s[0]] === v[s[1]]) return null;  // いちばんが2つ以上・選択肢が足りないときは作らない
+    return make('statusEff', `${name}に、いちばん効きやすい状態異常は？`, ST[s[0]], s.slice(1).map(i => ST[i]), line);
+  },
+  // ボス不明の推理：1日目と2日目の夜ボスから夜の王を当てる（答えが1人に決まる組み合わせだけ）
+  bossGuess() {
+    const lordName = id => D.LO.find(l => l.id === id)?.name, combos = new Map();
+    const add = (lid, d1, d2) => { const k = d1 + '→' + d2; if (!combos.has(k)) combos.set(k, { d1, d2, lords: new Set() }); combos.get(k).lords.add(lid); };
+    for (const [lid, a, b, c] of D.BC.NIGHT_PAIRS) for (const d1 of a) for (const d2 of [...b, ...(c || [])]) add(lid, d1, d2);
+    for (const [d1, b] of D.BC.NAMELESS_PAIRS) for (const d2 of b) add('final', d1, d2);
+    const one = [...combos.values()].filter(x => x.lords.size === 1), x = pick(one), lid = [...x.lords][0];
+    return make('bossGuess', `ボス不明。1日目の夜ボスが「${x.d1}」、2日目が「${x.d2}」。夜の王は？`, lordName(lid), D.LO.map(l => l.name),
+      `この組み合わせは${lordName(lid)}だけ（ボス不明チェッカーの表から）`);
+  },
+  // 襲撃イベント：起きる夜の王（DLCの深き夜ではどの王でも起きるものは外す）／撃退したときの恩寵
+  raid() {
+    const R = D.EV.filter(r => r[0] === 'raid'), eff = r => String(r[4]).split('。')[0];
+    if (rnd(2) === 0) {
+      const L = R.filter(r => !r[2] && r[5].length), r = pick(L);
+      return make('raid', `襲撃イベント「${r[1]}」が起きることがある夜の王は？`, pick(r[5]), D.LO.map(l => l.name), `${r[1]}が起きる夜の王：${r[5].join('・')}`, [...r[5], ...r[6]]);
+    }
+    const r = pick(R);
+    return make('raid', `襲撃イベント「${r[1]}」を撃退して得られる恩寵の効果は？`, eff(r), R.map(eff), `${r[1]}の恩寵「${r[3]}」：${r[4]}`);
+  },
 };
+const ST = ['毒', '腐敗', '出血', '冷気', '睡眠', '発狂'];  // 敵データの並び（死は外す）
 Object.assign(MAKERS, PRACTICAL);
 const PER = k => k in PRACTICAL ? 3 : PER_KIND;  // 実践の問題は1回に3問まで
 
 function newList() {
-  // 実践の問題を多めに出す（くじの数を8倍。10問のうち6〜7問くらい）
-  const kinds = Object.keys(MAKERS).flatMap(k => k in PRACTICAL ? Array(8).fill(k) : [k]), cnt = {}, seen = new Set(), list = [];
+  // 実践の問題を多めに出す（くじの数を6倍。10問のうち7問くらい）
+  const kinds = Object.keys(MAKERS).flatMap(k => k in PRACTICAL ? Array(6).fill(k) : [k]), cnt = {}, seen = new Set(), list = [];
   for (let t = 0; list.length < N && t < 300; t++) {
     const k = pick(kinds); if ((cnt[k] || 0) >= PER(k)) continue;
     let q = null; try { q = MAKERS[k](); } catch (e) { console.error(e); }
@@ -237,7 +269,7 @@ function viewTop() {
     : M.err ? '<p class="quiz-rec">問題を受け取れませんでした（通信できる所で）。<button class="link-btn" data-qa="reload">もう一度</button></p>' : '<p class="quiz-rec">読み込み中…</p>';
   return `<section class="card-sec quiz-top">
     <div class="sec-head"><h2>アプリの問題<button class="info-btn" data-qa="info" aria-label="アプリの問題の説明" aria-expanded="${Q.info}">!</button></h2></div>
-    ${Q.info ? `<p class="hint info-text">アプリに入っているデータ（神攻略wiki の武器・戦技・魔術・祈祷・遺物効果・付帯効果・拠点・夜の王・夜渡りのステータス）から、4択の問題を自動で作ります。1回${N}問。毎回ちがう問題が出ます。</p>` : ''}
+    ${Q.info ? `<p class="hint info-text">アプリに入っているデータ（神攻略wiki の武器・戦技・魔術・祈祷・遺物効果・付帯効果・道具・拠点・夜の王・襲撃イベント・夜渡りのステータス、敵のカット率・状態異常の耐性は PvE Stats）から、4択の問題を自動で作ります。1回${N}問。毎回ちがう問題が出ます。</p>` : ''}
     ${recLine(stats(), N)}
     <button class="primary" data-qa="start">はじめる（${N}問）</button>
   </section>
@@ -316,8 +348,8 @@ function act(a, v) {
   if (a === 'quit') { Q.stage = 'top'; loadMine(); }
   if (a === 'next') Q.rep = null;
   paint();
-  // 答えたときも含めて、画面はクイズのいちばん上に（答えたあとに解説へ下がっていたのをやめた。12/17 てち）。.card-sec は上の見出しに隠れない余白つき
-  if (['start', 'startMine', 'next', 'quit', 'make', 'ans'].includes(a)) document.querySelector('#quiz-root .card-sec')?.scrollIntoView({ block: 'start', behavior: 'auto' });
+  // 答えたときも含めて、画面はページのいちばん上に（12/17 てち）。クイズの枠に合わせると、解説で縦に伸びたときに「‹ 知識」が隠れる所まで少し下がっていた
+  if (['start', 'startMine', 'next', 'quit', 'make', 'ans'].includes(a)) window.scrollTo({ top: 0, behavior: 'auto' });
 }
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-qa]');
