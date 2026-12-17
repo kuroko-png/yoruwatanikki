@@ -261,8 +261,8 @@ function act(a, v) {
   if (a === 'quit') { Q.stage = 'top'; loadMine(); }
   if (a === 'next') Q.rep = null;
   paint();
-  if (['start', 'startMine', 'next', 'quit', 'make'].includes(a)) document.querySelector('#quiz-root .card-sec')?.scrollIntoView({ block: 'start', behavior: 'auto' });  // .card-sec は上の見出しに隠れない余白つき
-  if (a === 'ans') document.querySelector('#quiz-root .quiz-note')?.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+  // 答えたときも含めて、画面はクイズのいちばん上に（答えたあとに解説へ下がっていたのをやめた。12/17 てち）。.card-sec は上の見出しに隠れない余白つき
+  if (['start', 'startMine', 'next', 'quit', 'make', 'ans'].includes(a)) document.querySelector('#quiz-root .card-sec')?.scrollIntoView({ block: 'start', behavior: 'auto' });
 }
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-qa]');

@@ -2338,3 +2338,13 @@ textarea.quiz-in { resize: none; line-height: 1.5; }
 .la-open .rk-subrow.la-sg.tap { min-height: 40px; align-items: center; margin: 0 -6px; padding: 0 6px; width: calc(100% + 12px); border-radius: 8px; }
 .la-open .rk-subrow.la-sg.tap:active { transform: scale(.97); }
 .la-sgn { font-style: normal; font-weight: 500; color: var(--dim); margin-left: 8px; }
+
+/* ■統計：夜の王 分析の型の内訳の3段目・4段目（武器種・系統 → 狙いの武器。12/17） */
+.la-open .rk-subrow.la-s3 { padding-left: 28px; }
+.la-open .rk-subrow.la-s4 { padding-left: 42px; }
+.la-open .rk-subrow.la-s3 > span::before, .la-open .rk-subrow.la-s4 > span::before { content: "└"; color: var(--dim); margin-right: 4px; }
+.la-open .rk-subrow.la-sk.tap, .la-open .rk-subrow.la-s3.tap { min-height: 40px; align-items: center; width: 100%; border-radius: 8px; }
+.la-open .rk-subrow.la-sk.tap:active, .la-open .rk-subrow.la-s3.tap:active { transform: scale(.97); }
+.la-open .rk-subrow > span { min-width: 0; overflow-wrap: anywhere; }
+.la-open .hint.la-s3, .la-open .hint.la-sk { padding-left: 28px; font-size: 13px; }
+.la-open .rk-subrow.la-sk.tap, .la-open .rk-subrow.la-s3.tap { padding-top: 0; padding-bottom: 0; padding-right: 0; }

@@ -496,6 +496,7 @@ function doGet(e) {
   if (type === 'views') return viewsGet_(prm);
   if (type === 'rendalog') return rendaLogGet_(prm);
   if (type === 'runsaudit') return runsAudit_(prm);
+  if (type === 'lordstyle') return lordStyle_(prm);
   if (type !== 'stats') return json_({ ok: true, app: 'yoru-no-konseki' });
   const ymd = x => (/^\d{4}-\d{2}-\d{2}$/.test(String(x || '')) ? String(x) : '');
   const from = ymd(prm.from), to = ymd(prm.to);
@@ -587,6 +588,40 @@ function statsOut_(latest, from, to, fMode, fDepth, fParty) {
   // 夜の王ごとの型・武器は [回数, 勝ち] の短い形にする（前もって数えた結果は1つ100KBまでしか置けないため。12/16）
   [out, out.unk].forEach(o => ['lordStyleW', 'lordWeaponW', 'lordCharStyleW'].forEach(key => Object.keys(o[key]).forEach(l => Object.keys(o[key][l]).forEach(k => { const x = o[key][l][k]; o[key][l][k] = [x.n, x.w]; }))));
   return out;
+}
+
+// 夜の王 分析の「誰で行く？」で夜渡りを開いたときの、型ごとの武器種・狙い・系統（12/17 てち）。みんなの統計に足すと大きすぎるので、開いたときにその夜の王×夜渡りの分だけ返す
+// lord＝夜の王の id か unknown（ボス不明）。通常と常夜の両方（:ever）を返す。期間（from・to）と人数（party）は stats と同じ絞り方。答え：{ x: { '夜の王[:ever]': { 型: { wt: {武器種: [回数,勝ち]}, tg: {狙い: […]}, sp: {系統: […]} } } } }（入れていないものは '' に数える）
+function lordStyle_(prm) {
+  const lordId = /^[a-z0-9_]{1,30}$/.test(String(prm.lord || '')) ? String(prm.lord) : '', cid = /^[a-z0-9_]{1,30}$/.test(String(prm.char || '')) ? String(prm.char) : '';
+  if (!lordId || !cid) return json_({ ok: false, error: 'bad' });
+  const ymd = x => (/^\d{4}-\d{2}-\d{2}$/.test(String(x || '')) ? String(x) : ''), from = ymd(prm.from), to = ymd(prm.to);
+  const fParty = ['solo', 'duo', 'trio', 'multi'].indexOf(prm.party) >= 0 ? prm.party : '';
+  const cacheKey = 'ls:' + lordId + '/' + cid + ':' + from + ':' + to + '#' + fParty, cache = CacheService.getScriptCache(), hit = cache.get(cacheKey);
+  if (hit) return ContentService.createTextOutput(hit).setMimeType(ContentService.MimeType.JSON);
+  const latest = statsBase_(), x = {}, perDay = {};
+  const dayKey = v => v[1] + '/' + String(v[3]).slice(0, 10);
+  Object.keys(latest).forEach(k => { const v = latest[k]; if (!(v[12] === true || v[12] === 'TRUE')) perDay[dayKey(v)] = (perDay[dayKey(v)] || 0) + 1; });
+  const add = (m, k, win) => { const a = m[k] || (m[k] = [0, 0]); a[0]++; if (win) a[1]++; };
+  Object.keys(latest).forEach(k => {
+    const v = latest[k];
+    if (v[12] === true || v[12] === 'TRUE' || perDay[dayKey(v)] > MAX_RUNS_PER_DAY || String(v[9]) !== cid || !v[14]) return;
+    const day = String(v[3]).slice(0, 10);
+    if ((from && day < from) || (to && day > to)) return;
+    if (fParty === 'multi' ? (!v[8] || v[8] === 'solo') : fParty ? v[8] !== fParty : false) return;
+    const ever = v[5] === true || v[5] === 'TRUE' ? ':ever' : '';
+    const key = lordId === 'unknown' ? (String(v[24] || '').split(',').indexOf('bossUnknown') >= 0 ? 'unknown' + ever : '') : (String(v[4]) === lordId ? lordId + ever : '');
+    if (!key) return;
+    const win = v[10] === 'win', L = x[key] || (x[key] = {}), S = L[v[14]] || (L[v[14]] = { wt: {}, tg: {}, sp: {} });
+    const list = (s, sep) => String(s || '').split(sep).map(t => t.trim()).filter(Boolean);
+    const wts = list(v[32], ','), tgs = list(v[33], '／'), sps = list(v[31], ',');
+    (wts.length ? wts : v[15] && String(v[15]).indexOf('・') < 0 ? [String(v[15])] : ['']).forEach(t => add(S.wt, t, win));  // 武器種（前の記録はメイン武器。得意武器をつないだ名前は「入れていない」）
+    (tgs.length ? tgs : ['']).forEach(t => add(S.tg, t, win));
+    (sps.length ? sps : ['']).forEach(t => add(S.sp, t, win));
+  });
+  const text = JSON.stringify({ ok: true, x: x });
+  if (text.length < 95000) cache.put(cacheKey, text, 600);
+  return ContentService.createTextOutput(text).setMimeType(ContentService.MimeType.JSON);
 }
 
 // 前もって数えておく（12/5 ユーザーが決めた：期間を変えるたびに全部を数え直すと10秒かかるため）
