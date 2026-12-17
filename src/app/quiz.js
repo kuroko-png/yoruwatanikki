@@ -30,8 +30,9 @@ export function loadQuiz() {
     import('../data/dex_weapons.js'), import('../data/dex_skills.js'), import('../data/dex_sorceries.js'), import('../data/dex_incantations.js'),
     import('../data/dex_buffs.js'), import('../data/dex_relics.js'), import('../data/dex_bases.js'), import('../data/night_bosses.js'),
     import('../data/characters.js'), import('../data/lords.js'), import('../data/calc.js'),
-  ]).then(([w, s, so, inc, bu, re, ba, nb, ch, lo, ca]) => {
-    D = { W: w.ROWS, S: s.ROWS, SO: so.ROWS, INC: inc.ROWS, BU: bu.ROWS, RE: re.ROWS, BA: ba.ROWS, NB: nb.NIGHT_BOSSES, CH: ch, LO: lo.LORDS, CA: ca.CALC };
+    import('../data/dex_items.js'), import('../data/enemies.js'),
+  ]).then(([w, s, so, inc, bu, re, ba, nb, ch, lo, ca, it, en]) => {
+    D = { W: w.ROWS, S: s.ROWS, SO: so.ROWS, INC: inc.ROWS, BU: bu.ROWS, RE: re.ROWS, BA: ba.ROWS, NB: nb.NIGHT_BOSSES, CH: ch, LO: lo.LORDS, CA: ca.CALC, IL: it.LV, EN: en.ENEMIES };
     paint();
   }, err => { console.error(err); failed = true; loading = null; paint(); });
   return loading;
@@ -137,10 +138,64 @@ Object.assign(MAKERS, {
   },
 });
 
+// 実践の問題（12/17 てち「もっと実践的な問題が多く欲しい」）：学者のアイテムLv3・重ね掛け・敵のカット率・遺物効果の倍率
+const firstSeg = t => String(t || '').split('／')[0].trim();
+const CUT = ['物理（標準）', '斬撃', '打撃', '刺突', '魔力', '炎', '雷', '聖'];
+// 夜の王と夜の強敵（本体だけ。取り巻き・前哨戦は外す）。同じ名前は1つに
+const bossesCut = () => uniq(D.EN.filter(r => (r[0] === 0 || (r[0] === 1 && !r[2])) && /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー、・（）()＆&\w]+$/u.test(r[1])).map(r => r[1]))
+  .map(n => D.EN.find(r => r[1] === n));
+const cutLine = c => CUT.map((n, i) => `${n.replace('物理（標準）', '標準')}${c[i]}`).join('・');
+const EFF_LABEL = { '通常': '遺物', '深層': '深層の遺物', '付帯': '付帯効果', '付帯（深き夜）': '深き夜の付帯効果' };
+const effLabel = e => EFF_LABEL[e.kind] || (e.kind.startsWith('通常（') ? '遺物' : null);
+const effName = e => `${e.name}${e.tier && e.tier !== '+0' ? ' ' + e.tier : ''}`;
+const mult = v => '×' + String(Math.round((v < 2 ? v : 1 + v / 100) * 1000) / 1000);
+const PRACTICAL = {
+  // 学者のアイテムLv3で増える効果
+  itemLv3() {
+    const ok = r => r[4] && !['-', '効果量上昇', '2分間全能力値+5上昇'].includes(r[4]) && !/要検証|？/.test(r[4]);
+    const L = D.IL.filter(ok), r = pick(L), ans = firstSeg(r[4]);
+    const same = L.filter(x => firstSeg(x[4]) === ans).map(x => firstSeg(x[4]));
+    return make('itemLv3', `学者のアイテムLv3で、「${r[1]}」に付く効果は？`, ans, L.map(x => firstSeg(x[4])), `${r[1]}（${r[0]}）　Lv2：${r[3] || '-'}／Lv3：${r[4]}`, same);
+  },
+  // 重ね掛けできる・できない（遺物効果・付帯効果）
+  stackable() {
+    const relic = rnd(2) === 0;
+    const rows = relic ? D.RE.filter(r => r[0] !== 'demerit').map(r => [r[3], r[4], r[6]]) : D.BU.filter(r => r[0] === 'normal' || r[0] === 'deep').map(r => [r[1], r[4], r[5]]);
+    const L = rows.filter(r => (r[1] === '◯' || r[1] === '✕') && String(r[0]).length >= 4);
+    const yes = uniq(L.filter(r => r[1] === '◯').map(r => r[0])), no = uniq(L.filter(r => r[1] === '✕').map(r => r[0]));
+    const both = yes.filter(n => no.includes(n)), Y = yes.filter(n => !both.includes(n)), Nn = no.filter(n => !both.includes(n));
+    const want = rnd(2) === 0, ans = pick(want ? Y : Nn), what = relic ? '遺物効果' : '付帯効果', row = L.find(r => r[0] === ans);
+    return make('stackable', `次のうち、重ね掛け${want ? 'できる' : 'できない'}${what}は？`, ans, want ? Nn : Y,
+      `${ans}：重ね掛け${want ? 'できる' : 'できない'}${row?.[2] ? '／' + firstSeg(row[2]) : ''}`, [ans]);
+  },
+  // 敵のカット率：いちばん効く・効きにくい属性（6割）／その属性のカット率（4割）
+  enemyCut() {
+    const r = pick(bossesCut()), c = r[6], name = r[1];
+    if (rnd(5) < 3) {
+      const low = rnd(3) > 0, s = [...c.keys()].sort((a, b) => low ? c[a] - c[b] : c[b] - c[a]);
+      if (c[s[0]] === c[s[1]]) return null;  // いちばんが2つ以上あるときは作らない
+      return make('enemyCut', `${name}に、いちばん${low ? '効きやすい' : '効きにくい'}攻撃の種類は？（カット率）`, CUT[s[0]], CUT, `${name}のカット率：${cutLine(c)}（マイナスは効きやすい）`);
+    }
+    const i = rnd(8), others = bossesCut().map(x => x[6][i]).concat([-40, -20, -10, 0, 10, 20, 35, 40, 50]);
+    return makeNum('enemyCut', `${name}の${CUT[i]}カット率は？`, c[i], others, '%', `${name}のカット率：${cutLine(c)}`);
+  },
+  // 遺物効果・付帯効果の倍率
+  effMult() {
+    const E = D.CA.effects.filter(e => effLabel(e) && e.what !== '能力値' && !e.kill && !e.name.includes('○○') && typeof e.v === 'number' && e.v > 1);
+    const e = pick(E), lab = effLabel(e), ans = mult(e.v);
+    const near = uniq(E.map(x => mult(x.v))).filter(x => x !== ans).sort((a, b) => Math.abs(+a.slice(1) - +ans.slice(1)) - Math.abs(+b.slice(1) - +ans.slice(1))).slice(0, 6);
+    const F = E.filter(x => x.name === e.name && effLabel(x) === lab), fam = F.length > 1 ? F.map(x => `${x.tier && x.tier !== '+0' ? x.tier : '+0'} ${mult(x.v)}`).join('・') : ans;
+    return make('effMult', `${lab}「${effName(e)}」の倍率は？`, ans, near, `${lab}「${e.name}」：${fam}${e.cond && e.cond !== '常時' ? `（${e.cond}）` : ''}`);
+  },
+};
+Object.assign(MAKERS, PRACTICAL);
+const PER = k => k in PRACTICAL ? 3 : PER_KIND;  // 実践の問題は1回に3問まで
+
 function newList() {
-  const kinds = Object.keys(MAKERS), cnt = {}, seen = new Set(), list = [];
+  // 実践の問題を多めに出す（くじの数を8倍。10問のうち6〜7問くらい）
+  const kinds = Object.keys(MAKERS).flatMap(k => k in PRACTICAL ? Array(8).fill(k) : [k]), cnt = {}, seen = new Set(), list = [];
   for (let t = 0; list.length < N && t < 300; t++) {
-    const k = pick(kinds); if ((cnt[k] || 0) >= PER_KIND) continue;
+    const k = pick(kinds); if ((cnt[k] || 0) >= PER(k)) continue;
     let q = null; try { q = MAKERS[k](); } catch (e) { console.error(e); }
     if (!q || seen.has(q.q)) continue;
     seen.add(q.q); cnt[k] = (cnt[k] || 0) + 1; list.push(q);
