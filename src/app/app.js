@@ -1154,7 +1154,7 @@ function lordCard(g0, K) {
   const avg = X.n ? X.w / X.n : .5;
   // 夜の王ごとの「名前 → {n,w}」を、通常・常夜をまとめて足す
   const merge = obj => { const out = {}; keys(lid).forEach(k => Object.entries((obj || {})[k] || {}).forEach(([n, x]) => { const o = out[n] || (out[n] = { n: 0, w: 0 }); o.n += typeof x === 'number' ? x : Array.isArray(x) ? x[0] : x.n; o.w += typeof x === 'number' ? 0 : Array.isArray(x) ? x[1] : x.w; })); return out; };  // みんなの統計の型・武器は [回数, 勝ち]
-  const row = (icon, name, x, dim) => `<div class="bar-row ${dim ? 'dim' : ''}"><span class="name">${icon}${esc(name)}</span><span class="num"><b>${x.n ? pct(x.w / x.n) : '—'}</b> ${x.w}/${x.n}</span>
+  const row = (icon, name, x, dim) => `<div class="bar-row ${dim ? 'dim' : ''}"><span class="name">${icon}${esc(name)}</span><span class="num"><i>勝率</i><b>${x.n ? pct(x.w / x.n) : '—'}</b><span class="la-n">${x.n}戦</span></span>
     <span class="bar-track" style="--avg:${(avg * 100).toFixed(1)}%"><span class="bar-fill" style="width:${x.n ? x.w / x.n * 100 : 0}%;background:${x.n && x.w / x.n >= avg ? 'var(--grad-win)' : 'var(--grad-loss)'}"></span></span></div>`;
   // 使われた数の多い順（試合が少ないものは薄く。12/17 てち：夜渡りは勝率ではなく使用数の順）
   const countList = (items, rowFn) => `<div class="la-sub">${items.length ? [...items].sort((a, b) => b.x.n - a.x.n).map(it => rowFn(it, it.x.n < min)).join('') : '<p class="hint">まだデータがありません。</p>'}</div>`;
@@ -1182,7 +1182,7 @@ function lordCard(g0, K) {
     const styleSub = cid => { if (K === 'g' && !g.lordCharStyleW) return '<div class="la-open"><p class="hint">型の内訳は、受け取り口の更新後に見られます。</p></div>';
       const m = {}; keys(lid).forEach(k => Object.entries((g.lordCharStyleW || {})[k + '/' + cid] || {}).forEach(([id, x]) => { const o = m[id] || (m[id] = { n: 0, w: 0 }); o.n += Array.isArray(x) ? x[0] : x.n; o.w += Array.isArray(x) ? x[1] : x.w; }));
       const L = Object.entries(m).sort((a, b) => b[1].n - a[1].n), rest = lc[cid].n - L.reduce((a, [, x]) => a + x.n, 0);
-      return `<div class="la-open">${L.map(([id, x]) => `<div class="rk-subrow ${x.n < min ? 'dim' : ''}"><span>${esc(sName(id))}</span><b>${pct(x.w / x.n)}<small> ${x.w}/${x.n}</small></b></div>`).join('')}${rest > 0 ? `<div class="rk-subrow dim"><span>型なし（ビルドも型も選ばずに記録）</span><b>${rest}戦</b></div>` : ''}${L.length || rest > 0 ? '' : '<p class="hint">まだデータがありません。</p>'}</div>`; };
+      return `<div class="la-open">${L.map(([id, x]) => `<div class="rk-subrow ${x.n < min ? 'dim' : ''}"><span>${esc(sName(id))}</span><b><i>勝率</i>${pct(x.w / x.n)}<small> ${x.n}戦</small></b></div>`).join('')}${rest > 0 ? `<div class="rk-subrow dim"><span>型を選ばずに記録</span><b>${rest}戦</b></div>` : ''}${L.length || rest > 0 ? '' : '<p class="hint">まだデータがありません。</p>'}</div>`; };
     body = countList(CHARS.filter(c => lc[c.id]).map(c => ({ id: c.id, icon: ico('char', c.id), name: c.name, x: lc[c.id] })), (it, dim) => { const on = op === it.id;
       return `<button class="la-tap ${on ? 'open' : ''}" data-act="laOpen" data-v="${it.id}" aria-expanded="${on}">${row(it.icon, it.name, it.x, dim)}<span class="go" aria-hidden="true">${on ? '−' : '+'}</span></button>${on ? styleSub(it.id) : ''}`; });
   } else {
@@ -1196,6 +1196,7 @@ function lordCard(g0, K) {
     ${S.laInfo ? `<p class="hint info-text">夜の王を1体選んで、知りたいことのボタンを押すと答えが出ます。夜渡りや正体だった夜の王は、使われた数の多い順に並べ、${min}戦未満のものは薄く出します。棒の点線はその夜の王の平均の勝率で、平均以上は緑、平均より下は赤です。${K === 'g' ? 'みんなの統計は、上の期間で絞った戦績から数えています。' : '上の期間・人数で絞った戦績から数えています。'}</p>` : ''}
     <div class="la-lords" role="group" aria-label="夜の王を選ぶ">${plays.map(({ l, x }) => `<button class="la-lord ${x.n ? '' : 'none'} ${l.id === LA_UNK.id ? 'unk' : ''}" data-act="laLord" data-v="${l.id}" ${pressed(lid === l.id)} aria-label="${esc(l.name)}">${l.id === LA_UNK.id ? '<span class="la-unk" aria-hidden="true"></span>ボス不明' : ico('lord', l.id, everIco)}</button>`).join('')}</div>
     <p class="la-sum"><b>${esc(lname)}</b>${X.n ? `　${X.n}戦・勝率 <b>${pct(X.w / X.n)}</b>（${X.w}勝 ${X.n - X.w}敗）` : '　まだなし'}</p>
+    ${X.n && (unk || q !== 'loss') ? `<div class="la-legend" aria-label="棒の見方"><span><i class="w"></i>勝率が平均（${pct(avg)}）以上</span><span><i class="l"></i>平均より下</span><span><i class="a"></i>平均</span></div>` : ''}
     ${unk && X.n ? (L => `<div class="la-sub"><div class="la-h">正体だった夜の王（多い順）</div>${L.length ? L.map(([id, x]) => row(ico('lord', id, everIco), LORD[id].name, x, x.n < min)).join('') : '<p class="hint">まだデータがありません。</p>'}</div>`)(Object.entries(merge(g.real)).filter(([id, x]) => LORD[id] && x.n).sort((a, b) => b[1].n - a[1].n)) : ''}
     <div class="la-qs">${LA_Q.map(([v, l]) => `<button class="chip small" data-act="laQ" data-v="${v}" ${pressed(q === v)}>${l}</button>`).join('')}</div>
     <div class="la-body">${body}</div>

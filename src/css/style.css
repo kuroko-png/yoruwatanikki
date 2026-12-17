@@ -2313,3 +2313,19 @@ textarea.quiz-in { resize: none; line-height: 1.5; }
 
 /* ■統計：夜の王 分析の質問が3つになったので、余った1つは横いっぱいに（12/17） */
 .la-qs .chip:last-child:nth-child(odd) { grid-column: 1 / -1; }
+
+/* ■統計：夜の王 分析の型の内訳の字を読みやすく（試合が少ない行は色だけ薄く・透明にはしない。字は14px。12/17 てち「文字が薄い」） */
+.la-open .rk-subrow { font-size: 14px; }
+.la-open .rk-subrow.dim { opacity: 1; }
+.la-open .rk-subrow small { color: var(--fg); opacity: .75; }
+.la-open .rk-subrow b { white-space: nowrap; }
+
+/* ■統計：夜の王 分析の数字に「勝率」「○戦」を付ける・棒の色の見方（12/17 てち「赤と緑の違い・何の%か分からない」） */
+.la-card .bar-row .num i, .la-open .rk-subrow b i { font-style: normal; font-weight: 500; font-size: 12px; color: var(--dim); margin-right: 3px; }
+.la-card .bar-row .num .la-n { margin-left: 8px; }
+.la-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--dim); }
+.la-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.la-legend i { display: inline-block; width: 14px; height: 8px; border-radius: 4px; }
+.la-legend i.w { background: var(--grad-win); }
+.la-legend i.l { background: var(--grad-loss); }
+.la-legend i.a { width: 0; height: 12px; border-radius: 0; border-left: 1px dashed var(--dim); }
