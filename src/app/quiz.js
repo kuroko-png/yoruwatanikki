@@ -42,7 +42,6 @@ const rnd = n => Math.floor(Math.random() * n);
 const pick = a => a[rnd(a.length)];
 const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const uniq = a => [...new Set(a.filter(Boolean))];
-const fpOf = s => { const m = String(s || '').match(/^\d+/); return m ? +m[0] : null; };
 const splitW = s => String(s || '').split(/[／\s]+/).filter(Boolean);
 // 正解1つ＋まちがい3つ。notOk＝正解とみなせるもの（まちがいの候補から外す）。作れないときは null
 function make(kind, q, ans, pool, note, notOk = [ans]) {
@@ -68,7 +67,7 @@ const MAKERS = {
   artWeapon() {
     const U = D.S.filter(r => r[0] === 'unique'), s = pick(U), ws = splitW(s[4]);
     if (!ws.length) return null;
-    return make('artWeapon', `専用戦技「${s[1]}」が付く武器は？`, pick(ws), U.flatMap(r => splitW(r[4])), `${s[1]}は${ws.join('・')}の専用戦技（消費FP ${fpOf(s[2]) ?? '-'}）`, ws);
+    return make('artWeapon', `専用戦技「${s[1]}」が付く武器は？`, pick(ws), U.flatMap(r => splitW(r[4])), `${s[1]}は${ws.join('・')}の専用戦技`, ws);
   },
   // 武器 → 専用戦技
   weaponArt() {
@@ -76,16 +75,6 @@ const MAKERS = {
     if (!ws.length) return null;
     const w = pick(ws), same = U.filter(r => splitW(r[4]).includes(w)).map(r => r[1]);
     return make('weaponArt', `「${w}」の専用戦技は？`, s[1], U.map(r => r[1]), `${w}の専用戦技は${same.join('・')}`, same);
-  },
-  // 戦技の消費FP
-  artFp() {
-    const L = D.S.filter(r => fpOf(r[2])), s = pick(L), fp = fpOf(s[2]);
-    return makeNum('artFp', `戦技「${s[1]}」の消費FPは？`, fp, L.map(r => fpOf(r[2])), '', `${s[1]}の消費FPは${fp}${/\((?!-\/-)/.test(s[2]) ? `（追加入力・派生は ${s[2].replace(/^\d+/, '').replace(/[()]/g, '')}）` : ''}`);
-  },
-  // 魔術・祈祷の消費FP
-  spellFp() {
-    const so = rnd(2) === 0, L = (so ? D.SO : D.INC).filter(r => fpOf(r[1])), s = pick(L), fp = fpOf(s[1]), k = so ? '魔術' : '祈祷';
-    return makeNum('spellFp', `${k}「${s[0]}」の消費FPは？`, fp, L.map(r => fpOf(r[1])), '', `${s[0]}の消費FPは${fp}`);
   },
   // 祈祷の属性
   incAttr() {

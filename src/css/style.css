@@ -2307,3 +2307,9 @@ textarea.quiz-in { resize: none; line-height: 1.5; }
 .la-open { display: flex; flex-direction: column; gap: 6px; margin: 0 0 6px 28px; padding: 8px 10px; border-radius: var(--radius); background: var(--surface-2); }
 .la-open .rk-subrow.dim { opacity: .55; }
 .la-open .hint { margin: 0; }
+
+/* ■統計：夜の王 分析の棒の点線を、その夜の王の平均の勝率の位置に（12/17） */
+.la-card .bar-track::after { left: var(--avg, 50%); }
+
+/* ■統計：夜の王 分析の質問が3つになったので、余った1つは横いっぱいに（12/17） */
+.la-qs .chip:last-child:nth-child(odd) { grid-column: 1 / -1; }

@@ -445,6 +445,15 @@ function doPost(e) {
       if (!id || v == null) return json_({ ok: false, error: 'bad' });
       const sh = sheet_('quizzes', QUIZ_COLS), hit = sh.getRange('A:A').createTextFinder(id).matchEntireCell(true).findNext();
       if (!hit) return json_({ ok: false, error: 'not found' });
+      // 管理人が直して入れるとき（問題・正解・まちがい3つ・解説。送ったものだけ書き換える）
+      const fix = body.fix && typeof body.fix === 'object' ? body.fix : null;
+      if (fix) {
+        const r = sh.getRange(hit.getRow(), 4, 1, 6), cur = r.getValues()[0], ng = Array.isArray(fix.ng) ? fix.ng : [];
+        const nv = [fix.q != null ? str_(fix.q, QUIZ_MAX_Q) : cur[0], fix.ok != null ? str_(fix.ok, QUIZ_MAX_C) : cur[1],
+          ng[0] != null ? str_(ng[0], QUIZ_MAX_C) : cur[2], ng[1] != null ? str_(ng[1], QUIZ_MAX_C) : cur[3], ng[2] != null ? str_(ng[2], QUIZ_MAX_C) : cur[4],
+          fix.note != null ? str_(fix.note, QUIZ_MAX_NOTE) : cur[5]];
+        r.setValues([cells_(nv)]);
+      }
       sh.getRange(hit.getRow(), 10, 1, 2).setValues([[v, now.toISOString()]]);
       CacheService.getScriptCache().remove('quizzes');
       return json_({ ok: true });
