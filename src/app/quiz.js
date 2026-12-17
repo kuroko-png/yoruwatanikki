@@ -149,6 +149,7 @@ const cutLine = c => CUT.map((n, i) => `${n.replace('物理（標準）', '標�
 const EFF_LABEL = { '通常': '遺物', '深層': '深層の遺物', '付帯': '付帯効果', '付帯（深き夜）': '深き夜の付帯効果' };
 const effLabel = e => EFF_LABEL[e.kind] || (e.kind.startsWith('通常（') ? '遺物' : null);
 const effName = e => `${e.name}${e.tier && e.tier !== '+0' ? ' ' + e.tier : ''}`;
+const RARITY = ['白', '青', '紫・金'];  // 付帯効果の3段階の値が付く武器のレア度（12/17 てち）
 const mult = v => '×' + String(Math.round((v < 2 ? v : 1 + v / 100) * 1000) / 1000);
 const PRACTICAL = {
   // 学者のアイテムLv3で増える効果
@@ -183,10 +184,15 @@ const PRACTICAL = {
   // 遺物効果・付帯効果の倍率
   effMult() {
     const E = D.CA.effects.filter(e => effLabel(e) && e.what !== '能力値' && !e.kill && !e.name.includes('○○') && typeof e.v === 'number' && e.v > 1);
-    const e = pick(E), lab = effLabel(e), ans = mult(e.v);
-    const near = uniq(E.map(x => mult(x.v))).filter(x => x !== ans).sort((a, b) => Math.abs(+a.slice(1) - +ans.slice(1)) - Math.abs(+b.slice(1) - +ans.slice(1))).slice(0, 6);
-    const F = E.filter(x => x.name === e.name && effLabel(x) === lab), fam = F.length > 1 ? F.map(x => `${x.tier && x.tier !== '+0' ? x.tier : '+0'} ${mult(x.v)}`).join('・') : ans;
-    return make('effMult', `${lab}「${effName(e)}」の倍率は？`, ans, near, `${lab}「${e.name}」：${fam}${e.cond && e.cond !== '常時' ? `（${e.cond}）` : ''}`);
+    let e = pick(E); const lab = effLabel(e), F = E.filter(x => x.name === e.name && effLabel(x) === lab).sort((a, b) => a.v - b.v);
+    // 付帯効果には「+1」「+3」のような段階の名前がない。値は武器のレア度で決まる（12/17 てち：白・青・紫と金の3段階）
+    // 3段階の付帯効果は「○の武器の」で聞く。深き夜の付帯効果（2段階）はレア度が分からないので、いちばん高い値を聞く。遺物は「+1」「+2」が名前に付くのでそのまま
+    const fut = e.kind.startsWith('付帯'), rar = fut && F.length === 3 ? RARITY : null, top = fut && !rar && F.length > 1;
+    if (top) e = F[F.length - 1];
+    const ans = mult(e.v), near = uniq(E.map(x => mult(x.v))).filter(x => x !== ans).sort((a, b) => Math.abs(+a.slice(1) - +ans.slice(1)) - Math.abs(+b.slice(1) - +ans.slice(1))).slice(0, 6);
+    const fam = F.length < 2 ? ans : rar ? F.map((x, i) => `${rar[i]} ${mult(x.v)}`).join('・') : fut ? F.map(x => mult(x.v)).join('・') : F.map(x => `${x.tier && x.tier !== '+0' ? x.tier : '+0'} ${mult(x.v)}`).join('・');
+    const q = rar ? `${rar[F.indexOf(e)].replace('・', 'か')}の武器の${lab}「${e.name}」の倍率は？` : `${lab}「${fut ? e.name : effName(e)}」の${top ? 'いちばん高い' : ''}倍率は？`;
+    return make('effMult', q, ans, near, `${lab}「${e.name}」：${fam}${e.cond && e.cond !== '常時' ? `（${e.cond}）` : ''}`);
   },
   // 効く状態異常（夜の王・夜の強敵）。耐性の数字が小さいほど早くたまる。null は効かない
   statusEff() {
