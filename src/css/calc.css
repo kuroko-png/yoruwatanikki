@@ -32,10 +32,10 @@
 .calc .fld .seg button { height: 32px; font-size: 13px; }
 .calc .chars { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
 .calc .char { display: grid; justify-items: center; gap: 2px; padding: 4px 0 3px; border: 1px solid var(--line); border-radius: 10px; background: var(--card2); color: var(--dim); font-size: 10.5px; }
-.calc .char img { width: 100%; max-width: 42px; aspect-ratio: 1; object-fit: contain; border-radius: 8px; opacity: .5; filter: grayscale(.7); }
+.calc .char img { width: 100%; max-width: 42px; aspect-ratio: 1; object-fit: contain; border-radius: 8px; opacity: .5; }  /* filter（灰色に）は付けない：iPhone で押すたびに顔がチカチカする（12/17 管理人）。絵はもともと白黒 */
 .calc .char span { white-space: nowrap; }
 .calc .char[aria-pressed=true] { border-color: var(--gold); color: var(--text); background: rgba(240,190,70,.10); }
-.calc .char[aria-pressed=true] img { opacity: 1; filter: none; }
+.calc .char[aria-pressed=true] img { opacity: 1; }
 .calc .lv-row { display: flex; gap: 6px; margin: 8px 0; }
 .calc .lv-row select { flex: 0 0 5.6em; }
 .calc .tg { height: 40px; border: 1px solid var(--line2); border-radius: 10px; background: var(--card2); color: var(--dim); padding: 0 10px; font-size: 13px; white-space: nowrap; }
