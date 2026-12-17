@@ -2329,3 +2329,12 @@ textarea.quiz-in { resize: none; line-height: 1.5; }
 .la-legend i.w { background: var(--grad-win); }
 .la-legend i.l { background: var(--grad-loss); }
 .la-legend i.a { width: 0; height: 12px; border-radius: 0; border-left: 1px dashed var(--dim); }
+
+/* ■統計：夜の王 分析の型の内訳を、大きな型（近接・魔術…）でまとめる（12/17） */
+.la-open .rk-subrow.la-sg { font-weight: 700; }
+.la-open .rk-subrow.la-sg:not(:first-child) { margin-top: 6px; }
+.la-open .rk-subrow.la-sk { padding-left: 14px; }
+.la-open .rk-subrow.la-sk > span::before { content: "└"; color: var(--dim); margin-right: 4px; }
+.la-open .rk-subrow.la-sg.tap { min-height: 40px; align-items: center; margin: 0 -6px; padding: 0 6px; width: calc(100% + 12px); border-radius: 8px; }
+.la-open .rk-subrow.la-sg.tap:active { transform: scale(.97); }
+.la-sgn { font-style: normal; font-weight: 500; color: var(--dim); margin-left: 8px; }

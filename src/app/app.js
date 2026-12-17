@@ -1139,7 +1139,8 @@ const LA_Q = [['loss', 'どこで負ける？'], ['who', '誰で行く？'], ['d
 const LA_LS = [['d1', '1日目', '#f0b46a'], ['d2', '2日目', '#e3835e'], ['final', '最終戦', '#cf5a55']];
 const LA_DK = [['normal', '浅き夜'], ['deep1', '深度1'], ['deep2', '深度2'], ['deep3', '深度3'], ['deep4', '深度4'], ['deep5', '深度5']];
 const LA_PT = [['solo', 'ソロ'], ['duo', 'デュオ'], ['trio', 'トリオ']];
-const LA_UNK = { id: 'unknown', name: 'ボス不明' };  // 夜の王 分析の11個目：ボス不明だった試合（g.unk に別に数えてある。12/16）
+const LA_UNK = { id: 'unknown', name: 'ボス不明' };
+const LA_SG = { melee: '近接', sorc: '魔術', inc: '祈祷', bow: '遠距離', hybrid: '複合', support: 'サポート' };  // 型の内訳の大きなまとまり  // 夜の王 分析の11個目：ボス不明だった試合（g.unk に別に数えてある。12/16）
 function lordCard(g0, K) {
   const st = k => S.stats[K + k], ev = ['normal', 'ever'].includes(st('LaEver')) ? st('LaEver') : 'all', q = LA_Q.some(([v]) => v === st('LaQ')) ? st('LaQ') : 'loss';
   const keys = id => ev === 'all' ? [id, id + ':ever'] : [ev === 'ever' ? id + ':ever' : id];
@@ -1181,8 +1182,18 @@ function lordCard(g0, K) {
     const op = st('LaOpen'), sName = id => STYLES.find(x => x.id === id)?.name || id;
     const styleSub = cid => { if (K === 'g' && !g.lordCharStyleW) return '<div class="la-open"><p class="hint">型の内訳は、受け取り口の更新後に見られます。</p></div>';
       const m = {}; keys(lid).forEach(k => Object.entries((g.lordCharStyleW || {})[k + '/' + cid] || {}).forEach(([id, x]) => { const o = m[id] || (m[id] = { n: 0, w: 0 }); o.n += Array.isArray(x) ? x[0] : x.n; o.w += Array.isArray(x) ? x[1] : x.w; }));
-      const L = Object.entries(m).sort((a, b) => b[1].n - a[1].n), rest = lc[cid].n - L.reduce((a, [, x]) => a + x.n, 0);
-      return `<div class="la-open">${L.map(([id, x]) => `<div class="rk-subrow ${x.n < min ? 'dim' : ''}"><span>${esc(sName(id))}</span><b><i>勝率</i>${pct(x.w / x.n)}<small> ${x.n}戦</small></b></div>`).join('')}${rest > 0 ? `<div class="rk-subrow dim"><span>型を選ばずに記録</span><b>${rest}戦</b></div>` : ''}${L.length || rest > 0 ? '' : '<p class="hint">まだデータがありません。</p>'}</div>`; };
+      const L = Object.entries(m), rest = lc[cid].n - L.reduce((a, [, x]) => a + x.n, 0);
+      // 大きな型（近接・魔術・祈祷・遠距離…）でまとめ、その下に細かい型（ハルハル・片ハル…）を並べる。大きな型は押すと開閉（12/17 てち）
+      // 前の型：近接 →近接の「細かい型なし」、戦技 →近接、スペル特化 →復讐者は祈祷・隠者は魔術（ほかの夜渡りはそれだけの1行）
+      const oldGrp = id => id === 'melee' || id === 'arts' ? 'melee' : id === 'caster' ? { revenant: 'inc', recluse: 'sorc' }[cid] || id : id;
+      const grp = {}; L.forEach(([id, x]) => { const st = STYLES.find(y => y.id === id), gid = st?.old ? oldGrp(id) : st?.group || id;
+        const G = grp[gid] || (grp[gid] = { id: gid, name: LA_SG[gid] || (st ? st.name : id), n: 0, w: 0, kids: [] }); G.n += x.n; G.w += x.w; G.kids.push({ name: st?.old ? (id === 'melee' ? '細かい型なし' : st.name) : st?.short || sName(id), x }); });
+      const nums = x => `<b><i>勝率</i>${pct(x.w / x.n)}<small> ${x.n}戦</small></b>`, openSg = S.stats[K + 'LaSg'] || [];
+      const G = Object.values(grp).sort((a, b) => b.n - a.n);
+      return `<div class="la-open">${G.map(g1 => { const kids = g1.kids.length > 1 || (g1.kids[0] && g1.kids[0].name !== g1.name), key = cid + ':' + g1.id, on = kids && openSg.includes(key);
+        return kids ? `<button class="rk-subrow la-sg tap ${g1.n < min ? 'dim' : ''}" data-act="laSg" data-v="${key}" aria-expanded="${on}"><span>${esc(g1.name)}<em class="la-sgn" aria-hidden="true">${on ? '−' : '+'}</em></span>${nums(g1)}</button>`
+          + (on ? g1.kids.sort((a, b) => b.x.n - a.x.n).map(k => `<div class="rk-subrow la-sk ${k.x.n < min ? 'dim' : ''}"><span>${esc(k.name)}</span>${nums(k.x)}</div>`).join('') : '')
+          : `<div class="rk-subrow la-sg ${g1.n < min ? 'dim' : ''}"><span>${esc(g1.name)}</span>${nums(g1)}</div>`; }).join('')}${rest > 0 ? `<div class="rk-subrow la-sg dim"><span>型を選ばずに記録</span><b>${rest}戦</b></div>` : ''}${L.length || rest > 0 ? '' : '<p class="hint">まだデータがありません。</p>'}</div>`; };
     body = countList(CHARS.filter(c => lc[c.id]).map(c => ({ id: c.id, icon: ico('char', c.id), name: c.name, x: lc[c.id] })), (it, dim) => { const on = op === it.id;
       return `<button class="la-tap ${on ? 'open' : ''}" data-act="laOpen" data-v="${it.id}" aria-expanded="${on}">${row(it.icon, it.name, it.x, dim)}<span class="go" aria-hidden="true">${on ? '−' : '+'}</span></button>${on ? styleSub(it.id) : ''}`; });
   } else {
@@ -2856,6 +2867,7 @@ document.addEventListener('click', e => {
     case 'laLord': S.stats[statsK() + 'LaLord'] = v; break;  // 夜の王 分析（12/16）
     case 'laEver': S.stats[statsK() + 'LaEver'] = v; break;
     case 'laQ': S.stats[statsK() + 'LaQ'] = v; break;
+    case 'laSg': { const k = statsK() + 'LaSg', a = Array.isArray(S.stats[k]) ? S.stats[k] : []; S.stats[k] = a.includes(v) ? a.filter(x => x !== v) : [...a, v]; break; }  // 型の内訳の大きな型を開閉
     case 'laOpen': { const k = statsK() + 'LaOpen'; S.stats[k] = S.stats[k] === v ? null : v; break; }  // 誰で行く？の夜渡りを押すと型の内訳
     case 'laInfo': S.laInfo = !S.laInfo; break;
     case 'rankKind': S.stats[statsK() + 'Rank'] = v; S.stats[statsK() + 'RankOpen'] = null; break;
