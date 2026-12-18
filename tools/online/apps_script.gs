@@ -188,6 +188,10 @@ function qBoardFrom_(list, clientId) {
   const meAt = list.findIndex(x => x[0] === clientId);
   return { top: list.slice(0, QSCORE_TOP).map(x => ({ right: x[1], ms: x[2], me: x[0] === clientId })), me: meAt >= 0 ? { rank: meAt + 1, right: list[meAt][1], ms: list[meAt][2] } : null };
 }
+// 称号ごとの割合（12/18 てち「分布も見える化」）。100問だけ。人数（分母）は返さず、%だけ。並びと境目はアプリの TITLES と同じ
+const QTITLE_TH = [1, 0.95, 0.9, 0.8, 0.5, 0.3, 0.1, 0];
+const qDist_ = (list, mode) => { if (mode !== 100 || !list.length) return null; const c = QTITLE_TH.map(() => 0);
+  list.forEach(x => { c[Math.max(0, QTITLE_TH.findIndex(t => x[1] / mode >= t))]++; }); return c.map(n => Math.round(n / list.length * 1000) / 10); };  // 小数1けたの%（いても0%と出ないように）
 function qBoards_(mode, clientId, fresh) {
   const cache = CacheService.getScriptCache(), key = 'qrank:' + mode;
   let L = null;
@@ -196,7 +200,7 @@ function qBoards_(mode, clientId, fresh) {
     L = qLists_(mode);
     try { const t = JSON.stringify(L); if (t.length < 95000) cache.put(key, t, QRANK_CACHE_SEC); } catch (e) { /* 置けなくても返す */ }
   }
-  return { ok: true, mode: mode, week: L.wk, boards: { week: qBoardFrom_(L.week, clientId), all: qBoardFrom_(L.all, clientId) } };
+  return { ok: true, mode: mode, week: L.wk, boards: { week: qBoardFrom_(L.week, clientId), all: qBoardFrom_(L.all, clientId) }, dist: { week: qDist_(L.week, mode), all: qDist_(L.all, mode) } };
 }
 const BACKUP_CHUNK = 45000;          // 1つのセルに入れる文字数（セルの上限は5万字）
 const BACKUP_MAX = 3000000;          // 1人分の上限（文字数）

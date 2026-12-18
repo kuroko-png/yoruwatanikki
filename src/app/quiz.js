@@ -338,7 +338,13 @@ function rankHtml(n, period) {
   if (!b.top.length) return `<p class="quiz-rec">${L('まだ記録がありません。最初の1人になろう', 'No records yet. Be the first!')}</p>`;
   const myT = ttlT(titleOf(b.me?.right, n, n));
   const meOut = b.me && b.me.rank > b.top.length ? `<p class="qr-me">${L(`あなたは ${b.me.rank}位（${b.me.right}問・${mmss(b.me.ms)}${myT ? `・${myT}` : ''}）`, `You are #${b.me.rank} (${b.me.right} correct, ${mmss(b.me.ms)}${myT ? `, ${myT}` : ''})`)}</p>` : '';
-  return `<ol class="qr-list">${b.top.map(rankRow).join('')}</ol>${meOut}`;
+  return `<ol class="qr-list">${b.top.map(rankRow).join('')}</ol>${meOut}${distHtml(d, n, period)}`;
+}
+// 称号の分布（12/18 てち）：100問だけ。人数は出さず、割合（%）の横棒。自分の称号（今週・全期間の自己ベスト）に印
+function distHtml(d, n, period) {
+  const p = d?.dist?.[period]; if (n !== 100 || !p) return '';
+  const me = d.boards?.[period]?.me, mine = me ? titleOf(me.right, 100, 100) : null, mx = Math.max(1, ...p);
+  return `<div class="qr-dist"><p class="qr-dist-h">${L('称号の分布', 'Title distribution')}${mine ? `<small>${L('金色があなた', 'Gold = you')}</small>` : ''}</p><ul>${TITLES.map(([, t], i) => `<li${t === mine ? ' aria-current="true"' : ''}><span class="qr-dn">${esc(ttlT(t))}</span><span class="qr-db"><i style="width:${(p[i] / mx * 100).toFixed(1)}%"></i></span><b>${p[i] > 0 && p[i] < 1 ? L('1%未満', '<1%') : Math.round(p[i]) + '%'}</b></li>`).join('')}</ul></div>`;
 }
 
 // ---------- 画面 ----------
