@@ -380,12 +380,13 @@ function viewPlay() {
       const st = !done ? '' : i === q.ans ? 'ok' : i === Q.picked ? 'ng' : 'off';
       return `<button class="quiz-choice ${st}" data-qa="ans" data-v="${i}" ${done ? 'aria-disabled="true"' : ''}><i class="quiz-mark" aria-hidden="true">${MARK[i]}</i><span>${esc(c)}</span></button>`;
     }).join('')}</div>
-    ${done ? `<div class="quiz-note ${Q.picked === q.ans ? 'ok' : 'ng'}" role="status"><b>${Q.picked === q.ans ? '正解！' : 'ざんねん'}</b><span>${esc(q.note)}</span></div>
-      ${repRow(q)}
-      <button class="primary" data-qa="next">${last ? '結果を見る' : '次へ'}</button>` : ''}
+    ${done ? `<button class="primary quiz-next" data-qa="next">${last ? '結果を見る' : '次へ'}</button>
+      <div class="quiz-note ${Q.picked === q.ans ? 'ok' : 'ng'}" role="status"><b>${Q.picked === q.ans ? '正解！' : 'ざんねん'}</b><span>${esc(q.note)}</span></div>
+      ${repRow(q)}` : ''}
     <button class="link-btn quiz-quit" data-qa="quit">やめる</button>
   </section>`;
 }
+// 答えたあとの「次へ」は説明より上に置く（12/18 てち：説明の下だと下のタブに隠れて、スクロールしないと押せなかった）
 // 「この問題おかしい？」：押すと確かめてから、管理人に知らせる（1問に1回）
 // アプリの問題（12/18 てち）は番号がないので、問題文で覚えて「誤りの報告」としておたよりに届ける
 const repKey = q => q.kind === 'mine' ? q.id : 'app:' + q.q;
