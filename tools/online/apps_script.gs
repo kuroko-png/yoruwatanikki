@@ -171,19 +171,32 @@ const QSCORE_COLS = ['key', 'clientId', 'mode', 'period', 'right', 'ms', 'at', '
 const QSCORE_MODES = [50, 100], QSCORE_MIN_MS_PER_Q = 1000, QSCORE_MAX_MS = 4 * 3600e3, QSCORE_TOP = 10;
 // 週の始まり（日本の月曜0:00）の日付 yyyy-mm-dd
 const qWeek_ = t => { const d = jstDay_(t), mon = d - ((d + 3) % 7); return new Date(mon * 864e5).toISOString().slice(0, 10); };
-// 期間の欄：「2026-12-14」はシートが日付に変えてしまう（12/18 今週のランキングが空になっていた）。日付になっていても文字に戻して比べる。書くときは文字のまま入れる（先頭に '）
-const qPeriod_ = v => v instanceof Date ? Utilities.formatDate(v, SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone(), 'yyyy-MM-dd') : String(v);
 const qBetter_ = (a, b) => a.right !== b.right ? a.right > b.right : a.ms < b.ms;  // a のほうが良いか
-function qBoard_(mode, period, clientId) {
-  const sh = sheet_('quiz_scores', QSCORE_COLS), n = sh.getLastRow() - 1;
-  const all = (n > 0 ? sh.getRange(2, 1, n, QSCORE_COLS.length).getValues() : []).filter(v => Number(v[2]) === mode && qPeriod_(v[3]) === period)
-    .map(v => ({ id: String(v[1]), right: Number(v[4]) || 0, ms: Number(v[5]) || 0 })).sort((a, b) => b.right - a.right || a.ms - b.ms);
-  const meAt = all.findIndex(x => x.id === clientId);
-  return { top: all.slice(0, QSCORE_TOP).map(x => ({ right: x.right, ms: x.ms, me: x.id === clientId })), me: meAt >= 0 ? { rank: meAt + 1, right: all[meAt].right, ms: all[meAt].ms } : null };
+// 12/18 てち「ランキングを速く」：表を読むのは1回だけにし（前は今週・全期間で2回）、並べた結果を30秒だけキャッシュに置く。
+// 記録が届いたとき（quiz_score）は読み直してキャッシュも新しくする。ほかの人の記録は最大30秒おくれて出る
+// 期間の欄：「2026-12-14」はシートが日付に変えてしまう（12/18 今週のランキングが空になっていた）。日付でも文字に戻して比べる。書くときは文字のまま入れる（先頭に '）
+const QRANK_CACHE_SEC = 30;
+function qLists_(mode) {
+  const sh = sheet_('quiz_scores', QSCORE_COLS), n = sh.getLastRow() - 1, wk = qWeek_(Date.now());
+  const tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
+  const per = v => v instanceof Date ? Utilities.formatDate(v, tz, 'yyyy-MM-dd') : String(v);
+  const vals = (n > 0 ? sh.getRange(2, 1, n, QSCORE_COLS.length).getValues() : []).filter(v => Number(v[2]) === mode);
+  const pick = period => vals.filter(v => per(v[3]) === period).map(v => [String(v[1]), Number(v[4]) || 0, Number(v[5]) || 0]).sort((a, b) => b[1] - a[1] || a[2] - b[2]);
+  return { wk: wk, week: pick(wk), all: pick('all') };
 }
-function qBoards_(mode, clientId) {
-  const wk = qWeek_(Date.now());
-  return { ok: true, mode: mode, week: wk, boards: { week: qBoard_(mode, wk, clientId), all: qBoard_(mode, 'all', clientId) } };
+function qBoardFrom_(list, clientId) {
+  const meAt = list.findIndex(x => x[0] === clientId);
+  return { top: list.slice(0, QSCORE_TOP).map(x => ({ right: x[1], ms: x[2], me: x[0] === clientId })), me: meAt >= 0 ? { rank: meAt + 1, right: list[meAt][1], ms: list[meAt][2] } : null };
+}
+function qBoards_(mode, clientId, fresh) {
+  const cache = CacheService.getScriptCache(), key = 'qrank:' + mode;
+  let L = null;
+  if (!fresh) { try { const c = cache.get(key); if (c) L = JSON.parse(c); } catch (e) { L = null; } }
+  if (!L || L.wk !== qWeek_(Date.now())) {
+    L = qLists_(mode);
+    try { const t = JSON.stringify(L); if (t.length < 95000) cache.put(key, t, QRANK_CACHE_SEC); } catch (e) { /* 置けなくても返す */ }
+  }
+  return { ok: true, mode: mode, week: L.wk, boards: { week: qBoardFrom_(L.week, clientId), all: qBoardFrom_(L.all, clientId) } };
 }
 const BACKUP_CHUNK = 45000;          // 1つのセルに入れる文字数（セルの上限は5万字）
 const BACKUP_MAX = 3000000;          // 1人分の上限（文字数）
@@ -480,7 +493,7 @@ function doPost(e) {
           else sh.getRange(x.row, 8).setValue(now.toISOString());
         });
       }
-      return json_(qBoards_(mode, clientId));
+      return json_(qBoards_(mode, clientId, body.type === 'quiz_score'));
     }
     // 管理人が問題を ok（公開）・ng（出さない）にする（合言葉は INBOX_KEY。tools/quiz_review.py から）
     if (body.type === 'quiz_judge') {
