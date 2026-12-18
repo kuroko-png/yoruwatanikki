@@ -282,6 +282,7 @@ function shareX() {
   const rank = q.w || q.a ? `\n今週 ${q.w ? q.w + '位' : '-'}・全期間 ${q.a ? q.a + '位' : '-'}` : '';
   const ttl = titleOf(Q.right, n, Q.chal);
   const text = `夜渡り日記のクイズ（${head}）\n${Q.right}/${n}問正解${Q.chal ? `・${mmss(Q.ms)}` : ''}${ttl ? `\n称号「${ttl}」` : ''}${rank}\n#夜渡り日記 #ナイトレイン\n${CARD}/q?${new URLSearchParams(q)}`;
+  H.countEvent?.('act:share_quiz');  // サイトビューで数える（12/18 てち：クイズの共有が広がりにどれだけ効いているか見たい）
   const a = document.createElement('a'); a.href = `https://x.com/intent/post?text=${encodeURIComponent(text)}`; a.target = '_blank'; a.rel = 'noopener';
   document.body.append(a); a.click(); a.remove();  // 新しい画面で X を開く（この画面は残す）
 }
@@ -418,7 +419,8 @@ function chalResult() {
 function viewRank() {
   const seg = (qa, list, cur) => `<div class="seg">${list.map(([v, t]) => `<button data-qa="${qa}" data-v="${v}" aria-pressed="${String(cur) === String(v)}">${t}</button>`).join('')}</div>`;
   return `<section class="card-sec quiz-rank">
-    <div class="sec-head"><h2>夜渡り知識王のランキング</h2></div>
+    <div class="sec-head"><h2>夜渡り知識王のランキング<button class="info-btn" data-qa="info5" aria-label="称号の一覧" aria-expanded="${!!Q.info5}">!</button></h2></div>
+    ${Q.info5 ? titleList() : ''}
     ${seg('rankMode', CHAL.map(n => [n, `${n}問`]), R.mode)}
     ${seg('rankPeriod', [['week', '今週'], ['all', '全期間']], R.period)}
     ${rankHtml(R.mode, R.period)}
@@ -434,7 +436,7 @@ function paint() {
   if (!run && clock) { clearInterval(clock); clock = 0; }
 }
 function act(a, v) {
-  if (a === 'info' || a === 'info2' || a === 'info3' || a === 'info4') Q[a] = !Q[a];
+  if (a === 'info' || a === 'info2' || a === 'info3' || a === 'info4' || a === 'info5') Q[a] = !Q[a];  // info5：ランキングの「!」＝称号の一覧（12/18 てち）
   if (a === 'start') { Object.assign(Q, { stage: 'play', mode: 'app', chal: 0, list: newList(), i: 0, picked: null, right: 0 }); }
   if (a === 'startMine') { if (!M.list?.length) return; Object.assign(Q, { stage: 'play', mode: 'mine', chal: 0, list: mineList(), i: 0, picked: null, right: 0, rep: null }); }
   if (a === 'chal' && CHAL.includes(+v)) { Object.assign(Q, { stage: 'play', mode: 'chal', chal: +v, list: chalList(+v), i: 0, picked: null, right: 0, rep: null, t0: Date.now(), ms: 0 }); }
