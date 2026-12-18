@@ -12,6 +12,7 @@ import { ROWS as BUFF_ROWS } from '../data/dex_buffs.js';
 import { load, save, exportJson, exportCsv, readJsonFile } from './store.js';
 import { scanRelics } from './scan.js';
 import { initKotsubo, viewKotsubo, kotsuboAct, kotsuboSub, startKotsubo, kotsuboBusy, takeKAnchor, REACT_PER_DAY } from './kotsubo.js';
+import { initLordAnalysis, lordCard } from './lord_analysis.js';
 import { initKnowledge, viewKnowledge, knowledgeAct, knowledgeSub, knowledgeWheel, dexInput } from './knowledge.js';
 import { ngHit } from '../data/ngwords.js';
 import { PRIVACY, PRIVACY_UPDATED } from '../data/privacy.js';
@@ -240,10 +241,19 @@ db.prefs ||= {};
 const prefs = () => db.prefs;
 // 夜の王は「未選択」にせず、最初はグラディウス。夜渡りは毎回選んでもらうので、最初は「未選択」
 const DEFAULT_LORD = 'gladius';
-const blankForm = () => ({ dateMode: 'today', date: today(), lordId: DEFAULT_LORD, everdark: null, flags: [], shift: null, mode: prefs().mode || 'normal', depth: prefs().depth || null,
-  party: prefs().party || 'trio', match: prefs().match || null, mate0: (prefs().mates || [])[0] || '', mate1: (prefs().mates || [])[1] || '', lossBy1: null,
-  charId: null, result: null, lossAt: null, lossBy: null, presetId: null, note: '', level: '', deaths: '', style: '', spec: [],
-  event: null, kills: '', flasks: '', runes: '', friend0: (prefs().friends || [])[0] || '', friend1: (prefs().friends || [])[1] || '', boss1: '', boss2: '', mateStyle0: (prefs().mateStyles || [])[0] || '', mateStyle1: (prefs().mateStyles || [])[1] || '' });
+const blankForm = () => ({ ...keptDateForm(), lordId: DEFAULT_LORD, everdark: null, flags: [], shift: null, mode: prefs().mode || 'normal', depth: prefs().depth || null,
+  party: prefs().party || 'trio', match: prefs().match || null, mate0: '', mate1: '', lossBy1: null,
+  ...lastCharForm(), result: null, lossAt: null, lossBy: null, note: '', level: prefs().lastLevel || '', deaths: '', spec: [],
+  event: null, kills: '', flasks: '', runes: '', friend0: (prefs().friends || [])[0] || '', friend1: (prefs().friends || [])[1] || '', boss1: '', boss2: '', mateStyle0: '', mateStyle1: '' });
+// 過去の日を選んだら、アプリを開き直しても残す（12/17 てち。iPhone はほかのアプリへ行くと開き直しになりやすい）
+// 選んでから・最後に記録してから12時間たったら、うっかり古い日のまま記録しないように「今日」に戻す
+const KEEP_DATE_MS = 12 * 3600e3;
+const keptDateForm = () => { const k = prefs().pickDate, ok = k && /^\d{4}-\d{2}-\d{2}$/.test(k.d) && k.d < today() && Date.now() - (k.at || 0) < KEEP_DATE_MS;
+  return ok ? { dateMode: 'pick', date: k.d } : { dateMode: 'today', date: today() }; };
+function keepDate(d) { if (d < today()) prefs().pickDate = { d, at: Date.now() }; else delete prefs().pickDate; save(db); }
+// 前回記録した自分の夜渡りと、そのビルド（なければ型）。新しい記録の最初に入れておく（12/17 おたより）
+function lastCharForm() { const c = CHAR[prefs().lastChar] ? prefs().lastChar : null, presetId = c ? lastPresetFor(c) : null;
+  return { charId: c, presetId, style: c && !presetId ? (prefs().styleByChar || {})[c] || '' : '' }; }
 // 試合を終えたときのレベル（任意。入れなくても記録できる）
 const LEVEL_MAX = 15;
 const levelOf = r => { const n = Math.round(+r.level); return n >= 1 && n <= LEVEL_MAX ? n : null; };
@@ -402,15 +412,18 @@ function saveRecord() {
   }
   const newId = uid();
   document.querySelectorAll('.wheel').forEach(w => { w._moving = false; clearTimeout(w._t); });  // 記録したら、動いている途中の欄も最初の形に戻す
-  if (f.party !== 'solo') { prefs().mates = [f.mate0 || '', f.mate1 || '']; prefs().mateStyles = [f.mateStyle0 || '', f.mateStyle1 || '']; prefs().friends = friendSlots(f); }
-  if (friendsOf(f).length) prefs().friendNames = [...new Set([...friendsOf(f), ...(prefs().friendNames || [])])].slice(0, FRIEND_KEEP);  // 呼び名の候補（新しく使った順）  // 味方の夜渡りは、次の記録でもそのまま（固定のときに入れ直さなくてよいように）
+  if (f.party !== 'solo') prefs().friends = friendSlots(f);  // 味方の夜渡り・型は毎回空に戻す（12/17 てち）。フレンドの呼び名は次もそのまま
+  if (friendsOf(f).length) prefs().friendNames = [...new Set([...friendsOf(f), ...(prefs().friendNames || [])])].slice(0, FRIEND_KEEP);  // 呼び名の候補（新しく使った順）
   db.runs.push({ id: newId, ...fields, presetRev: p ? presetRev(p) : null, createdAt: Date.now(), updatedAt: Date.now(), deleted: false });
   S.undo = { type: 'add', id: newId }; countEvent('act:record');  // 記録した（回数と、記録した端末の数）
   toast(`${LORD[f.lordId].name}戦の${f.result === 'win' ? '勝利' : '敗北'}を記録しました`, { act: 'undo', label: '取り消す' });
   // 日付は、過去の日を選んでいたら、続けて記録しやすいようにそのまま残す（「今日」のままなら次も今日）
-  // 夜の王はグラディウス、夜渡りは「未選択」に戻す（前回のまま記録してしまわないように）。ビルドは夜渡りを選ぶと、その夜渡りで前回使ったものが入る
+  // 夜の王はグラディウスに戻す。夜渡り・ビルド・型・最終レベルは前回のまま（12/17 おたより。前は「未選択」に戻していた）
   S.noteOpen = false; S.moreOpen = false;
-  Object.assign(f, { lordId: DEFAULT_LORD, everdark: null, flags: [], shift: null, charId: null, presetId: null, result: null, lossAt: null, lossBy: null, lossBy1: null, note: '', level: '', deaths: '', style: '', spec: [], event: null, kills: '', flasks: '', runes: '', boss1: '', boss2: '' });
+  // 12/17 おたより：自分の夜渡り（ビルド・型も）と最終レベルは、次の記録でもそのまま残す。アプリを開き直したときも blankForm が前回の分を入れる
+  prefs().lastChar = f.charId; prefs().lastLevel = String(f.level ?? '');
+  if (f.dateMode === 'pick') prefs().pickDate = { d: f.date, at: Date.now() };  // 過去の日で記録したら、残しておく時間を延ばす
+  Object.assign(f, { lordId: DEFAULT_LORD, everdark: null, flags: [], shift: null, result: null, lossAt: null, lossBy: null, lossBy1: null, note: '', deaths: '', event: null, kills: '', flasks: '', runes: '', boss1: '', boss2: '', mate0: '', mate1: '', mateStyle0: '', mateStyle1: '' });
 }
 // デュオ・トリオの組み方と、味方の夜渡り（おたより 11/30・12/1。どちらも任意）。味方は、デュオは1人・トリオは2人まで。同じ夜渡りどうしも選べる
 const matchOf = f => f.party !== 'solo' && MATCHM[f.match] && !(f.party === 'duo' && f.match === 'mixed') ? f.match : null;
@@ -836,7 +849,8 @@ const onlinePrefs = () => (prefs().online ||= { join: false, id: uid(), sent: {}
 const runSig = r => `3|${r.editedAt || r.updatedAt}|${r.deleted ? 1 : 0}`;  // 先頭の数は送る中身の版（2：型・メイン武器を足した／3：12/16 分析用の項目を足した。上げると前の戦績も送り直す）
 // 受け取り口（本物のスプレッドシート）への通信。開発用の手元の画面（localhost）では、うっかり本物に書き込まないよう、
 // window.__devNet = true にしたときだけ通す（動作確認では、通信を仮のものに差し替えてから true にする）
-const net = (url, opt) => DEV_HOST && !window.__devNet ? Promise.reject(new TypeError('開発用の画面では、受け取り口に通信しません')) : fetch(url, opt);
+// 開発用の画面では、送る通信（POST）だけ止める。読むだけ（GET：みんなの統計など）は通して、本物の数字で確かめられるようにする（12/17）
+const net = (url, opt) => DEV_HOST && !window.__devNet && opt?.method && opt.method !== 'GET' ? Promise.reject(new TypeError('開発用の画面では、受け取り口に送りません')) : fetch(url, opt);
 async function postOnline(body) {
   const res = await net(ONLINE_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...body, clientId: onlinePrefs().id }) });
   return res.json();
@@ -1008,7 +1022,7 @@ function matrixCard(g, K) {
   </section>`;
 }
 // 相性の表の下の「多いものランキング」：見たいもの（夜渡り・夜の王・武器・型・深度・敗北した敵）を選ぶと、多い順に並ぶ
-// （前のタブ式の分析 analysisCard は、いったん使わずに残している）
+// （前のタブ式の分析 analysisCard は 12/17 に消した。夜の王 分析に置きかえ済み）
 // レベルは自分の統計だけ（みんなの統計には送っていない）
 // ランキングの絞り込み：深き／浅き／両方（最初は深き）と、深度（深き・両方のときだけ。両方のときは、浅き夜＋その深度の深き夜）
 const rkMode = K => S.stats[K + 'RkMode'] || 'deep';
@@ -1133,230 +1147,7 @@ function rankCard(g, K, msg) {
     <div class="rk-list">${msg ? `<p class="hint">${msg}</p>` : rows || (kind === 'foe' && !g.lossBy ? '' : '<p class="hint">まだデータがありません。</p>')}</div>
   </section>`;
 }
-// ---------- 夜の王 分析（12/16 管理人：ランキングの下に新設）。夜の王を1体選び、知りたいこと（質問のボタン）を押すと、その答えだけ出す ----------
-// 自分の統計（K='m'）は端末の記録から、みんなの統計（K='g'）は受け取り口で数えたもの。常夜は「両方・通常・常夜」で切り替え
-const LA_Q = [['loss', 'どこで負ける？'], ['who', '誰で行く？'], ['deep', 'どこまで行ける？']];  // 「何で戦う？」は外した（型は「誰で行く？」の内訳で見られる。12/17 てち）
-const LA_LS = [['d1', '1日目', '#f0b46a'], ['d2', '2日目', '#e3835e'], ['final', '最終戦', '#cf5a55']];
-const LA_DK = [['normal', '浅き夜'], ['deep1', '深度1'], ['deep2', '深度2'], ['deep3', '深度3'], ['deep4', '深度4'], ['deep5', '深度5']];
-const LA_PT = [['solo', 'ソロ'], ['duo', 'デュオ'], ['trio', 'トリオ']];
-const LA_UNK = { id: 'unknown', name: 'ボス不明' };
-const LA_SG = { melee: '近接', sorc: '魔術', inc: '祈祷', bow: '遠距離', hybrid: '複合', support: 'サポート' };  // 型の内訳の大きなまとまり  // 夜の王 分析の11個目：ボス不明だった試合（g.unk に別に数えてある。12/16）
-// 夜の王 分析の、型ごとの武器種・狙い・系統（12/17）。自分＝myAgg の lordStyleX、みんな＝受け取り口の lordstyle を開いたときに読む（期間・人数の絞りも同じ）
-const LS_NET = {};
-function laStyleX(K, g, lid, cid, sameAs = id => id) {
-  if (!WPN && !wpnLoading) { wpnLoading = true; import('../data/dex_weapons.js').then(m => { WPN = m.ROWS; render(); }, () => { wpnLoading = false; }); }
-  const ks = ev => { const e = S.stats[K + 'LaEver']; return e === 'normal' ? [ev] : e === 'ever' ? [ev + ':ever'] : [ev, ev + ':ever']; };
-  const merge = list => { const out = {}; list.forEach(by => Object.entries(by || {}).forEach(([sid0, x]) => { const sid = sameAs(sid0), o = out[sid] || (out[sid] = { wt: {}, tg: {}, sp: {} });
-    ['wt', 'tg', 'sp'].forEach(f => Object.entries(x[f] || {}).forEach(([k, a]) => { const t = o[f][k] || (o[f][k] = [0, 0]); t[0] += a[0]; t[1] += a[1]; })); })); return out; };
-  if (K !== 'g') return { data: merge(ks(lid).map(k => (g.lordStyleX || {})[`${k}/${cid}`])) };
-  const r = gRange(), party = PARTY_IDS.includes(S.stats.gParty) ? S.stats.gParty : '', key = `${lid}/${cid}|${r.from}:${r.to}#${party}`, st = LS_NET[key] || (LS_NET[key] = { x: null, loading: false, failed: false, at: 0 });
-  if (!st.loading && Date.now() - st.at > 10 * 60e3) { st.loading = true;
-    net(`${ONLINE_URL}?type=lordstyle&lord=${encodeURIComponent(lid)}&char=${encodeURIComponent(cid)}${r.from || r.to ? `&from=${r.from}&to=${r.to}` : ''}${party ? `&party=${party}` : ''}`).then(res => res.json())
-      .then(d => { if (!d.ok) throw new Error('bad'); st.x = d.x || {}; st.failed = false; st.at = Date.now(); }, () => { st.failed = true; st.at = Date.now() - 9 * 60e3; })
-      .finally(() => { st.loading = false; if (S.tab === 'stats') render(); }); }
-  return { data: st.x ? merge(ks(lid).map(k => st.x[k])) : null, loading: st.loading, failed: st.failed };
-}
-function lordCard(g0, K) {
-  const st = k => S.stats[K + k], ev = ['normal', 'ever'].includes(st('LaEver')) ? st('LaEver') : 'all', q = LA_Q.some(([v]) => v === st('LaQ')) ? st('LaQ') : 'loss';
-  const keys = id => ev === 'all' ? [id, id + ':ever'] : [ev === 'ever' ? id + ':ever' : id];
-  const sumX = list => list.reduce((a, x) => ({ n: a.n + (x?.n || 0), w: a.w + (x?.w || 0) }), { n: 0, w: 0 });
-  const srcOf = id => id === LA_UNK.id ? g0.unk || {} : g0;
-  const xOf = id => sumX(keys(id).map(k => (srcOf(id).lord || {})[k]));
-  const plays = [...LORDS, LA_UNK].map(l => ({ l, x: xOf(l.id) }));
-  const lid = LORD[st('LaLord')] || st('LaLord') === LA_UNK.id ? st('LaLord') : [...plays].sort((a, b) => b.x.n - a.x.n)[0]?.l.id || LORDS[0].id;
-  const g = srcOf(lid), unk = lid === LA_UNK.id, lname = unk ? LA_UNK.name : LORD[lid].name;
-  const X = xOf(lid), min = K === 'g' ? 10 : 3, everIco = ev === 'ever';
-  // 棒の色は「この夜の王の平均より上か下か」。点線も平均の位置に（みんなの勝率は8割を超えるので、50%で分けると全部が勝ち色になる。12/17 てち）
-  const avg = X.n ? X.w / X.n : .5;
-  // 夜の王ごとの「名前 → {n,w}」を、通常・常夜をまとめて足す
-  const merge = obj => { const out = {}; keys(lid).forEach(k => Object.entries((obj || {})[k] || {}).forEach(([n, x]) => { const o = out[n] || (out[n] = { n: 0, w: 0 }); o.n += typeof x === 'number' ? x : Array.isArray(x) ? x[0] : x.n; o.w += typeof x === 'number' ? 0 : Array.isArray(x) ? x[1] : x.w; })); return out; };  // みんなの統計の型・武器は [回数, 勝ち]
-  const row = (icon, name, x, dim) => `<div class="bar-row ${dim ? 'dim' : ''}"><span class="name">${icon}${esc(name)}</span><span class="num"><i>勝率</i><b>${x.n ? pct(x.w / x.n) : '—'}</b><span class="la-n">${x.n}戦</span></span>
-    <span class="bar-track" style="--avg:${(avg * 100).toFixed(1)}%"><span class="bar-fill" style="width:${x.n ? x.w / x.n * 100 : 0}%;background:${x.n && x.w / x.n >= avg ? 'var(--grad-win)' : 'var(--grad-loss)'}"></span></span></div>`;
-  // 使われた数の多い順（試合が少ないものは薄く。12/17 てち：夜渡りは勝率ではなく使用数の順）
-  const countList = (items, rowFn) => `<div class="la-sub">${items.length ? [...items].sort((a, b) => b.x.n - a.x.n).map(it => rowFn(it, it.x.n < min)).join('') : '<p class="hint">まだデータがありません。</p>'}</div>`;
-  const need = key => K === 'g' && !g[key] ? '<p class="hint">この項目は、受け取り口の更新後に見られます。</p>' : '';
-  let body = '';
-  if (!X.n) body = `<p class="hint">${unk ? K === 'g' ? 'ボス不明の試合はまだ集まっていません（「あれば」のボス不明を送るのは Ver.1.11.0 から）。' : '「あれば」でボス不明を選んで記録した試合はまだありません。' : 'この夜の王の戦績はまだありません。'}</p>`;
-  else if (q === 'loss') {
-    const lo = {}; keys(lid).forEach(k => Object.entries((g.lordLoss || {})[k] || {}).forEach(([a, n]) => { lo[a] = (lo[a] || 0) + n; }));
-    // 敗北の数は上の「○敗」とそろえる。どこで負けたか・相手を入れていない敗北は「記録なし」として数える（12/17 てち）
-    const lost = X.n - X.w, sum = LA_LS.reduce((a, [k]) => a + (lo[k] || 0), 0), none = Math.max(0, lost - sum), foes = {};
-    const LSX = [...LA_LS, ['none', '記録なし', 'var(--line-strong)']], cnt = k => k === 'none' ? none : lo[k] || 0;
-    keys(lid).forEach(k => ['d1', 'd2'].forEach(d => Object.entries(((g.lordFoe || {})[k] || {})[d] || {}).forEach(([n, c]) => { (foes[d] ||= {})[n] = (foes[d][n] || 0) + c; })));
-    const foeList = d => { const all = Object.entries(foes[d] || {}).sort((a, b) => b[1] - a[1]), L = all.slice(0, 5), tot = all.reduce((a, [, c]) => a + c, 0);
-      const more = tot - L.reduce((a, [, c]) => a + c, 0), miss = Math.max(0, (lo[d] || 0) - tot), sub = (n, c) => `<div class="rk-subrow dim"><span>${n}</span><b>${c}回</b></div>`;
-      return L.length || miss ? L.map(([n, c]) => `<div class="rk-subrow"><span>${esc(n)}</span><b>${c}回</b></div>`).join('') + (more ? sub(`ほか（${all.length - L.length}体）`, more) : '') + (miss ? sub('記録なし（相手を入れていない）', miss) : '') : '<p class="hint">まだ記録がありません。</p>'; };
-    body = lost ? `<p class="la-lead">敗北 ${lost}回${sum ? `のうち、いちばん多いのは<b>${LA_LS.reduce((a, b) => (lo[b[0]] || 0) > (lo[a[0]] || 0) ? b : a)[1]}</b>` : '（どこで負けたかの記録はまだありません）'}</p>
-      <div class="stack">${LSX.filter(([k]) => cnt(k)).map(([k, , c]) => `<div style="flex:${cnt(k)};background:${c}">${cnt(k) / lost >= .14 ? pct(cnt(k) / lost) : ''}</div>`).join('')}</div>
-      <div class="legend">${LSX.filter(([k]) => k !== 'none' || none).map(([k, l, c]) => `<span><i style="background:${c}"></i>${l} ${cnt(k)}</span>`).join('')}</div>
-      ${need('lordFoe') || `<div class="la-sub"><div class="la-h">1日目に倒された相手</div>${foeList('d1')}</div><div class="la-sub"><div class="la-h">2日目に倒された相手</div>${foeList('d2')}</div>`}`
-      : '<p class="hint">この夜の王での敗北はまだありません。</p>';
-  } else if (q === 'who') {
-    const lc = {}; keys(lid).forEach(k => CHARS.forEach(c => { const x = (g.lordChar || {})[k + '/' + c.id]; if (x) { const o = lc[c.id] || (lc[c.id] = { n: 0, w: 0 }); o.n += x.n; o.w += x.w; } }));
-    // 夜渡りを押すと、その夜の王でのその夜渡りの型ごとの勝率（12/16 てち：ハルハル・特化・ナメレスなど）
-    const op = st('LaOpen'), sName = id => STYLES.find(x => x.id === id)?.name || id;
-    const styleSub = cid => { if (K === 'g' && !g.lordCharStyleW) return '<div class="la-open"><p class="hint">型の内訳は、受け取り口の更新後に見られます。</p></div>';
-      // 前の型「スペル特化」（caster）は、復讐者なら祈祷・特化、隠者なら魔術・特化と同じ1行に数える（12/17 てち：過去の集計で分かれて見えるため）
-      const sameAs = id => id === 'caster' ? { revenant: 'i_spec', recluse: 's_spec' }[cid] || id : id;
-      const m = {}; keys(lid).forEach(k => Object.entries((g.lordCharStyleW || {})[k + '/' + cid] || {}).forEach(([id0, x]) => { const id = sameAs(id0), o = m[id] || (m[id] = { n: 0, w: 0 }); o.n += Array.isArray(x) ? x[0] : x.n; o.w += Array.isArray(x) ? x[1] : x.w; }));
-      const L = Object.entries(m), rest = lc[cid].n - L.reduce((a, [, x]) => a + x.n, 0);
-      // 大きな型（近接・魔術・祈祷・遠距離…）でまとめ、その下に細かい型（ハルハル・片ハル…）を並べる。大きな型は押すと開閉（12/17 てち）
-      // 前の型：近接 →近接の「細かい型なし」、戦技 →近接、スペル特化 →復讐者は祈祷・隠者は魔術（ほかの夜渡りはそれだけの1行）
-      const oldGrp = id => id === 'melee' || id === 'arts' ? 'melee' : id === 'caster' ? { revenant: 'inc', recluse: 'sorc' }[cid] || id : id;
-      const grp = {}; L.forEach(([id, x]) => { const st = STYLES.find(y => y.id === id), gid = st?.old ? oldGrp(id) : st?.group || id;
-        const G = grp[gid] || (grp[gid] = { id: gid, name: LA_SG[gid] || (st ? st.name : id), n: 0, w: 0, kids: [] }); G.n += x.n; G.w += x.w; G.kids.push({ id, name: st?.old ? (id === 'melee' ? '細かい型なし' : st.name) : st?.short || sName(id), x }); });
-      const nums = x => `<b><i>勝率</i>${pct(x.w / x.n)}<small> ${x.n}戦</small></b>`, openSg = S.stats[K + 'LaSg'] || [];
-      // 細かい型を押すと武器種（特化の型は系統）、武器種を押すと狙いの武器（12/17 てち）。自分の統計は手元から、みんなの統計は開いたときに受け取り口から
-      const X = laStyleX(K, g, lid, cid, sameAs), wpnType = name => (WPN || []).find(r => r[0] === name)?.[1] || '';
-      const pair = a => ({ n: a[0], w: a[1] }), sorted = m => Object.entries(m || {}).map(([k, a]) => [k, pair(a)]).sort((a, b) => (a[0] === '' ? 1 : 0) - (b[0] === '' ? 1 : 0) || b[1].n - a[1].n);
-      const useSp = id => !!STYLES.find(y => y.id === id)?.needSpec || id === 'caster';
-      const deep = sid => { const x = X.data?.[sid]; if (!x) return null; const L3 = sorted(useSp(sid) ? x.sp : x.wt); return L3.some(([k]) => k) ? L3 : null; };
-      const tap = (cls, key, on, name, x) => `<button class="rk-subrow ${cls} tap ${x.n < min ? 'dim' : ''}" data-act="laSg" data-v="${key}" aria-expanded="${on}"><span>${esc(name)}<em class="la-sgn" aria-hidden="true">${on ? '−' : '+'}</em></span>${nums(x)}</button>`;
-      const flat = (cls, name, x) => `<div class="rk-subrow ${cls} ${x.n < min ? 'dim' : ''}"><span>${esc(name)}</span>${nums(x)}</div>`;
-      const level3 = (sid, cls3, cls4) => { const L3 = deep(sid);
-        if (!L3) return X.loading ? `<p class="hint ${cls3}">読み込み中…</p>` : X.failed ? `<p class="hint ${cls3}">読み込めませんでした</p>` : '';
-        const sp = useSp(sid), tg = sorted(X.data[sid].tg).filter(([k]) => k);
-        return L3.map(([t, x]) => { const name = t || (sp ? '系統なし' : '武器種なし'), mine = !sp && t ? tg.filter(([n]) => wpnType(n) === t) : [], key = `${cid}:w:${sid}:${t}`, on = openSg.includes(key);
-          return mine.length ? tap(cls3, key, on, name, x) + (on ? mine.map(([n, y]) => flat(cls4, n, y)).join('') : '') : flat(cls3, name, x); }).join(''); };
-      const kidRow = (k, cls, cls3, cls4) => { const key = `${cid}:s:${k.id}`, on = openSg.includes(key), more = deep(k.id) || (X.loading && !X.data);
-        return more ? tap(cls, key, on, k.name, k.x) + (on ? level3(k.id, cls3, cls4) : '') : flat(cls, k.name, k.x); };
-      const G = Object.values(grp).sort((a, b) => b.n - a.n);
-      return `<div class="la-open">${G.map(g1 => { const kids = g1.kids.length > 1 || (g1.kids[0] && g1.kids[0].name !== g1.name), key = cid + ':' + g1.id, on = kids && openSg.includes(key);
-        return kids ? tap('la-sg', key, on, g1.name, g1) + (on ? g1.kids.sort((a, b) => b.x.n - a.x.n).map(k => kidRow(k, 'la-sk', 'la-s3', 'la-s4')).join('') : '')
-          : kidRow({ ...g1.kids[0], name: g1.name, x: g1 }, 'la-sg', 'la-sk', 'la-s3'); }).join('')}${rest > 0 ? `<div class="rk-subrow la-sg dim"><span>型を選ばずに記録</span><b>${rest}戦</b></div>` : ''}${L.length || rest > 0 ? '' : '<p class="hint">まだデータがありません。</p>'}</div>`; };
-    body = countList(CHARS.filter(c => lc[c.id]).map(c => ({ id: c.id, icon: ico('char', c.id), name: c.name, x: lc[c.id] })), (it, dim) => { const on = op === it.id;
-      return `<button class="la-tap ${on ? 'open' : ''}" data-act="laOpen" data-v="${it.id}" aria-expanded="${on}">${row(it.icon, it.name, it.x, dim)}<span class="go" aria-hidden="true">${on ? '−' : '+'}</span></button>${on ? styleSub(it.id) : ''}`; });
-  } else {
-    const dp = merge(g.lordDepth), pt = merge(g.lordParty);
-    const fixed = (list, obj) => `${list.filter(([k]) => obj[k]?.n).map(([k, l]) => row('', l, obj[k], obj[k].n < min)).join('') || '<p class="hint">まだデータがありません。</p>'}`;
-    body = `<div class="la-sub"><div class="la-h">深度ごと</div>${fixed(LA_DK, dp)}</div><div class="la-sub"><div class="la-h">人数ごと</div>${fixed(LA_PT, pt)}</div>`;
-  }
-  const sw = (act, cur, opts) => `<span class="mx-sw">${opts.map(([v, l]) => `<button data-act="${act}" data-v="${v}" ${pressed(cur === v)}>${l}</button>`).join('')}</span>`;
-  return `<section class="card-sec la-card">
-    <div class="sec-head"><h2>夜の王 分析<button class="info-btn" data-act="laInfo" aria-label="夜の王 分析の説明" aria-expanded="${!!S.laInfo}">!</button></h2>${sw('laEver', ev, [['all', '両方'], ['normal', '通常'], ['ever', '常夜']])}</div>
-    ${S.laInfo ? `<p class="hint info-text">夜の王を1体選んで、知りたいことのボタンを押すと答えが出ます。夜渡りや正体だった夜の王は、使われた数の多い順に並べ、${min}戦未満のものは薄く出します。棒の点線はその夜の王の平均の勝率で、平均以上は緑、平均より下は赤です。${K === 'g' ? 'みんなの統計は、上の期間で絞った戦績から数えています。' : '上の期間・人数で絞った戦績から数えています。'}</p>` : ''}
-    <div class="la-lords" role="group" aria-label="夜の王を選ぶ">${plays.map(({ l, x }) => `<button class="la-lord ${x.n ? '' : 'none'} ${l.id === LA_UNK.id ? 'unk' : ''}" data-act="laLord" data-v="${l.id}" ${pressed(lid === l.id)} aria-label="${esc(l.name)}">${l.id === LA_UNK.id ? '<span class="la-unk" aria-hidden="true"></span>ボス不明' : ico('lord', l.id, everIco)}</button>`).join('')}</div>
-    <p class="la-sum"><b>${esc(lname)}</b>${X.n ? `　${X.n}戦・勝率 <b>${pct(X.w / X.n)}</b>（${X.w}勝 ${X.n - X.w}敗）` : '　まだなし'}</p>
-    ${X.n && (unk || q !== 'loss') ? `<div class="la-legend" aria-label="棒の見方"><span><i class="w"></i>勝率が平均（${pct(avg)}）以上</span><span><i class="l"></i>平均より下</span><span><i class="a"></i>平均</span></div>` : ''}
-    ${unk && X.n ? (L => `<div class="la-sub"><div class="la-h">正体だった夜の王（多い順）</div>${L.length ? L.map(([id, x]) => row(ico('lord', id, everIco), LORD[id].name, x, x.n < min)).join('') : '<p class="hint">まだデータがありません。</p>'}</div>`)(Object.entries(merge(g.real)).filter(([id, x]) => LORD[id] && x.n).sort((a, b) => b[1].n - a[1].n)) : ''}
-    <div class="la-qs">${LA_Q.map(([v, l]) => `<button class="chip small" data-act="laQ" data-v="${v}" ${pressed(q === v)}>${l}</button>`).join('')}</div>
-    <div class="la-body">${body}</div>
-  </section>`;
-}
-function analysisCard(g, K, range) {
-  // ---------- ここから下：分析（タブで切り替え） ----------
-  const zero = { n: 0, w: 0 };
-  const st = key => S.stats[K + key];  // 状態はみんな（g〜）と自分（m〜）で別々に覚える
-  // 相性はタブから外し、まとめの下の表にした（前に相性を選んでいた人は夜渡りのタブに）
-  const T = st('Tab') && st('Tab') !== 'match' ? st('Tab') : 'char', sortBy = st('Sort') || 'lb', minN = +(st('Min') || 0), ever = !!st('Ever'), total = g.total.n;
-  const fresh = !!g.weaponW;  // 分析用の集計がある新しい受け取り口か
-  const wait = '<p class="hint">この分析は、スプレッドシート側の更新後に表示されます。</p>';
-  const lordKey = id => id + (ever ? ':ever' : '');
-  const lordList = lordsFor(ever ? true : false);
-  const DK = [['normal', '通常'], ['deep1', '深度1'], ['deep2', '深度2'], ['deep3', '深度3'], ['deep4', '深度4'], ['deep5', '深度5']];
-  const PT = [['solo', 'ソロ'], ['duo', 'デュオ'], ['trio', 'トリオ']];
-  const LS = [['d1', '1日目', '#f0b46a'], ['d2', '2日目', '#e3835e'], ['final', '最終戦', '#cf5a55']];
-  // 1行：名前と数字、その下に勝率の棒（濃い部分＝ありそうな範囲、丸＝勝率、真ん中の線＝50%）
-  const rateLine = (icon, name, x, extra = '', act = '', open = false) => {
-    const p = x.n ? x.w / x.n : 0, [lo, hi] = wilson(x.w, x.n), few = x.n < STATS_MIN_RUNS;
-    const inner = `<span class="name">${icon}${esc(name)}</span><span class="num">${x.n ? `<b><i>勝率</i>${pct(p)}</b><small>${x.w}勝/${x.n}戦</small>` : '<span class="none">まだなし</span>'}${extra}</span>
-      <span class="ci-track">${x.n ? `<span class="ci-band ${p >= .5 ? 'win' : 'loss'}" style="left:${lo * 100}%;width:${Math.max(1, (hi - lo) * 100)}%"></span><span class="ci-dot" style="left:${p * 100}%"></span>` : ''}</span>`;
-    return act ? `<button class="bar-row ci-row tap ${few ? 'dim' : ''} ${open ? 'open' : ''}" data-act="gOpen" data-v="${act}" aria-expanded="${open}">${inner}<span class="go" aria-hidden="true">${open ? '−' : '+'}</span></button>`
-      : `<div class="bar-row ci-row ${few ? 'dim' : ''}">${inner}</div>`;
-  };
-  // 並べ替え：信頼度（ありそうな範囲の下の端）・勝率・試合数
-  const sorter = (a, b) => sortBy === 'n' ? b.x.n - a.x.n : sortBy === 'rate' ? (b.x.n ? b.x.w / b.x.n : -1) - (a.x.n ? a.x.w / a.x.n : -1) || b.x.n - a.x.n
-    : wilson(b.x.w, b.x.n)[0] - wilson(a.x.w, a.x.n)[0] || b.x.n - a.x.n;
-  // 黄色の％：全体のうち、その行が占める割合（夜渡り＝使用率、夜の王＝出現率）。白の％は勝率
-  const share = (n, sum, label = '割合') => sum ? `<em><i>${label}</i>${pct(n / sum)}</em>` : '';
-  const listOf = (items, sum, drillKey, shareLabel) => { const shown = items.filter(it => it.x.n >= minN).sort(sorter);
-    return shown.length ? shown.map(it => { const key = drillKey ? `${drillKey}:${it.id}` : '', open = !!key && st('Open') === key;
-      return rateLine(it.icon || '', it.name, it.x, share(it.x.n, sum, shareLabel), key, open) + (open ? `<div class="g-drill">${it.drill()}</div>` : ''); }).join('')
-      : `<p class="hint">${minN ? `${minN}戦以上のものはありません。` : 'まだデータがありません。'}</p>`; };
-  const mini = (title, items, sum) => { const rows = items.filter(it => it.x.n).sort((a, b) => b.x.n - a.x.n);
-    return `<div class="g-mini"><div class="g-mini-h">${title}</div>${rows.length ? rows.map(it => rateLine(it.icon || '', it.name, it.x, share(it.x.n, sum))).join('') : '<p class="hint">まだデータがありません。</p>'}</div>`; };
-  const lossBar = obj => { obj = obj || {}; const sum = LS.reduce((a, [k]) => a + (obj[k] || 0), 0);
-    return sum ? `<div class="stack">${LS.filter(([k]) => obj[k]).map(([k, , c]) => `<div style="flex:${obj[k]};background:${c}">${obj[k] / sum >= .14 ? pct(obj[k] / sum) : ''}</div>`).join('')}</div>
-      <div class="legend">${LS.map(([k, l, c]) => `<span><i style="background:${c}"></i>${l} ${obj[k] || 0}</span>`).join('')}</div>` : '<p class="hint">敗北の記録はまだありません。</p>'; };
-  const lc = g.lordChar || {};
-  // 夜渡りを開いたとき：夜の王別・深度別・人数別・武器別
-  const charDrill = id => () => {
-    const vsLord = LORDS.flatMap(l => [['', ''], [':ever', '（常夜）']].map(([s, lab]) => ({ icon: ico('lord', l.id, s === ':ever'), name: LORD[l.id].name + lab, x: lc[`${l.id}${s}/${id}`] || zero })));
-    const cx = (g.char || {})[id] || zero;
-    return mini('夜の王別', vsLord, cx.n) + (fresh ? mini('深度別', DK.map(([k, l]) => ({ name: l, x: ((g.charDepthW || {})[id] || {})[k] || zero })), cx.n)
-      + mini('人数別', PT.map(([k, l]) => ({ name: l, x: ((g.charParty || {})[id] || {})[k] || zero })), cx.n)
-      + mini('メイン武器別', Object.entries((g.charWeaponW || {})[id] || {}).map(([k, x]) => ({ name: k, x })), cx.n) : wait);
-  };
-  // 夜の王を開いたとき：夜渡り別・深度別・人数別・どこで倒れたか
-  const lordDrill = id => () => { const k = lordKey(id), lx = (g.lord || {})[k] || zero;
-    return mini('夜渡り別', CHARS.map(c => ({ icon: ico('char', c.id), name: c.name, x: lc[`${k}/${c.id}`] || zero })), lx.n)
-      + (fresh ? mini('深度別', DK.map(([d, l]) => ({ name: l, x: ((g.lordDepth || {})[k] || {})[d] || zero })), lx.n)
-      + mini('人数別', PT.map(([p, l]) => ({ name: l, x: ((g.lordParty || {})[k] || {})[p] || zero })), lx.n)
-      + `<div class="g-mini"><div class="g-mini-h">どこで倒れたか</div>${lossBar((g.lordLoss || {})[k])}</div>` : wait); };
-  // 1日目・2日目に倒された相手（夜の強敵）を、多い順に。相手を選ぶようになる前の敗北は「記録なし」
-  const foeLines = by => [['d1', '1日目'], ['d2', '2日目']].map(([d, l]) => { const rows = Object.entries(by[d] || {}).sort((a, b) => (a[0] === '' ? 1 : 0) - (b[0] === '' ? 1 : 0) || b[1] - a[1]), sum = rows.reduce((a, [, n]) => a + n, 0);
-    return sum ? `<div class="g-mini"><div class="g-mini-h">${l}に倒された相手<small>${sum}敗</small></div>${rows.map(([name, n]) => `<div class="foe-row ${name ? '' : 'dim'}"><span>${name ? esc(name) : '記録なし（相手を選ぶ前の記録）'}</span><b>${n}回</b><span class="foe-bar"><i style="width:${n / rows.reduce((a, [, x]) => Math.max(a, x), 0) * 100}%"></i></span></div>`).join('')}</div>` : ''; }).join('');
-  let body = '', tools = '';
-  const sortTools = `<div class="g-tools"><span class="grp"><span class="k">並び</span>${[['lb', '信頼度'], ['rate', '勝率'], ['n', '試合数']].map(([v, l]) => `<button class="chip mini" data-act="gSort" data-v="${v}" ${pressed(sortBy === v)}>${l}</button>`).join('')}</span>
-    <span class="grp"><span class="k">対象</span>${[['0', 'すべて'], ['5', '5戦〜'], ['20', '20戦〜']].map(([v, l]) => `<button class="chip mini" data-act="gMin" data-v="${v}" ${pressed(String(minN) === v)}>${l}</button>`).join('')}</span></div>`;
-  const everTool = `<button class="ever-switch ${ever ? 'on' : ''}" data-act="gEver" aria-pressed="${ever}">常夜</button>`;
-  if (T === 'char') { tools = sortTools;
-    body = `<p class="hint">行をタップすると、夜の王別・深度別・人数別・武器別の勝率が見られます。</p>`
-      + listOf(CHARS.map(c => ({ id: c.id, icon: ico('char', c.id), name: c.name, x: (g.char || {})[c.id] || zero, drill: charDrill(c.id) })), total, 'c', '使用率'); }
-  if (T === 'lord') { tools = sortTools + `<div class="g-tools">${everTool}<span class="hint">勝率＝討伐率</span></div>`;
-    const sum = lordList.reduce((a, l) => a + (((g.lord || {})[lordKey(l.id)] || zero).n), 0);
-    body = listOf(lordList.map(l => ({ id: l.id, icon: ico('lord', l.id, ever), name: LORD[l.id].name, x: (g.lord || {})[lordKey(l.id)] || zero, drill: lordDrill(l.id) })), sum, 'l', '出現率'); }
-  if (T === 'gear') { tools = sortTools;
-    const ws = Object.entries(g.weaponW || {}).filter(([k]) => WEAPON_TYPES.includes(k)), wsum = ws.reduce((a, [, x]) => a + x.n, 0);
-    const ss = Object.entries(g.styleW || {}), ssum = ss.reduce((a, [, x]) => a + x.n, 0);
-    body = !fresh ? wait : `<div class="g-mini-h">メイン武器</div><p class="hint">ビルドを登録して記録された戦績が対象</p>${listOf(ws.map(([k, x]) => ({ id: k, name: k, x })), wsum, '', '使用率')}
-      <div class="g-mini-h">型</div>${listOf(ss.map(([k, x]) => ({ id: k, name: STYLES.find(st => st.id === k)?.name || k, x })), ssum, '', '使用率')}`; }
-  if (T === 'mode') body = !fresh ? wait : mini('深度別', DK.map(([k, l]) => ({ name: l, x: (g.depthW || {})[k] || zero })), total) + mini('人数別', PT.map(([k, l]) => ({ name: l, x: (g.partyW || {})[k] || zero })), total)
-    + (g.matchW ? mini('組み方別（デュオ・トリオ）', MATCH.map(m => ({ name: m.name, x: g.matchW[m.id] || zero })), total) : '');
-  if (T === 'trend') body = !fresh ? wait : trendChart(g.trend || {}, range);
-  if (T === 'loss') { tools = `<div class="g-tools">${everTool}<span class="hint">負けた試合が、どこで倒れたか</span></div>`;
-    body = !fresh ? wait : `<div class="g-mini"><div class="g-mini-h">全体</div>${lossBar(g.loss)}</div>
-      ${g.lossBy ? foeLines(g.lossBy) : ''}
-      ${lordList.map(l => { const o = (g.lordLoss || {})[lordKey(l.id)] || {}, n = LS.reduce((a, [k]) => a + (o[k] || 0), 0);
-        return n ? `<div class="g-mini"><div class="g-mini-h">${ico('lord', l.id, ever)}${LORD[l.id].name}<small>${n}敗</small></div>${lossBar(o)}</div>` : ''; }).join('')}`; }
-  const TABS_G = [['char', '夜渡り'], ['lord', '夜の王'], ['gear', '武器・型'], ['mode', '深度・人数'], ['trend', '推移'], ['loss', '敗北']];
-  return `<section class="card-sec g-ana">
-      <div class="g-tabs" role="tablist">${TABS_G.map(([v, l]) => `<button role="tab" data-act="gTab" data-v="${v}" aria-selected="${T === v}">${l}</button>`).join('')}</div>
-      ${tools}
-      <div class="bars g-body">${body}</div>
-      ${['char', 'lord', 'gear'].includes(T) ? '<p class="hint g-legend">棒の濃い部分は「本当の勝率はたぶんこの範囲」（95%）。試合が少ないほど広くなります。「信頼度」順は、この範囲の下の端で並べるので、試合が少ないのにたまたま勝率が高いものは上に来ません。</p>' : ''}
-    </section>`;
-}
-// 勝率の「ありそうな範囲」（ウィルソンの95%信頼区間）。試合が少ないほど広い
-function wilson(w, n) {
-  if (!n) return [0, 0];
-  const z = 1.96, p = w / n, d = 1 + z * z / n, c = p + z * z / (2 * n), m = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n));
-  return [Math.max(0, (c - m) / d), Math.min(1, (c + m) / d)];
-}
-// 推移：日ごとの出撃数（棒）と勝率（線・その日までの7日間の平均）
-function trendChart(tr, r) {
-  const end = r.to || today(), start = r.from || daysAgo(59);
-  const days = []; for (let d = new Date(start + 'T00:00:00'); ymd(d) <= end && days.length < 400; d.setDate(d.getDate() + 1)) days.push(ymd(d));
-  if (!days.length || !days.some(d => tr[d])) return '<p class="hint">この期間の戦績はまだありません。</p>';
-  const W = 320, H = 150, pl = 26, pr = 30, pt = 10, pb = 22, iw = W - pl - pr, ih = H - pt - pb;
-  const maxN = Math.max(1, ...days.map(d => (tr[d] || {}).n || 0)), bw = iw / days.length;
-  const roll = days.map((d, i) => { const win7 = days.slice(Math.max(0, i - 6), i + 1).map(x => tr[x] || { n: 0, w: 0 }); const n = win7.reduce((a, x) => a + x.n, 0); return n >= 5 ? win7.reduce((a, x) => a + x.w, 0) / n : null; });  // 7日間で5戦未満のところは線を引かない（ぶれが大きいため）
-  const x = i => pl + i * bw + bw / 2, y = p => pt + (1 - p) * ih;
-  const pts = roll.map((p, i) => p == null ? null : `${x(i).toFixed(1)},${y(p).toFixed(1)}`).filter(Boolean).join(' ');
-  const md = d => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
-  const tot = days.reduce((a, d) => a + ((tr[d] || {}).n || 0), 0), wins = days.reduce((a, d) => a + ((tr[d] || {}).w || 0), 0);
-  const best = days.reduce((b, d) => ((tr[d] || {}).n || 0) > ((tr[b] || {}).n || 0) ? d : b, days[0]);
-  return `<svg class="trend" viewBox="0 0 ${W} ${H}" role="img" aria-label="日ごとの出撃数と勝率の推移">
-    <line x1="${pl}" x2="${W - pr}" y1="${y(.5)}" y2="${y(.5)}" stroke="#4a5080" stroke-dasharray="3 3"/>
-    ${days.map((d, i) => { const n = (tr[d] || {}).n || 0; return n ? `<rect x="${(pl + i * bw + bw * .15).toFixed(1)}" y="${(pt + ih - n / maxN * ih).toFixed(1)}" width="${Math.max(1, bw * .7).toFixed(1)}" height="${(n / maxN * ih).toFixed(1)}" fill="var(--accent)" opacity=".35"/>` : ''; }).join('')}
-    ${pts ? `<polyline points="${pts}" fill="none" stroke="var(--win)" stroke-width="2" stroke-linejoin="round"/>` : ''}
-    <text x="${pl - 4}" y="${pt + 8}" fill="var(--dim)" font-size="9" text-anchor="end">${maxN}</text><text x="${pl - 4}" y="${pt + ih}" fill="var(--dim)" font-size="9" text-anchor="end">0</text>
-    <text x="${W - pr + 4}" y="${y(1) + 8}" fill="var(--win)" font-size="9">100%</text><text x="${W - pr + 4}" y="${y(.5) + 3}" fill="var(--dim)" font-size="9">50%</text>
-    <text x="${pl}" y="${H - 6}" fill="var(--dim)" font-size="9">${md(days[0])}</text><text x="${W - pr}" y="${H - 6}" fill="var(--dim)" font-size="9" text-anchor="end">${md(days[days.length - 1])}</text>
-  </svg>
-  <div class="legend"><span><i style="background:var(--accent);opacity:.5"></i>出撃数（左の目盛り）</span><span><i style="background:var(--win)"></i>勝率（7日間の平均・右。5戦未満の所は線なし）</span></div>
-  <p class="hint">${days.length}日間で${tot}戦・勝率 ${tot ? pct(wins / tot) : '–'}。いちばん多かった日：${md(best)}（${(tr[best] || {}).n || 0}戦）</p>`;
-}
+// 夜の王 分析（lordCard）は src/app/lord_analysis.js に分けた（12/17 長期運営：app.js を小さくする）
 // アップデート情報：新しい版がまだ見ていないものなら「NEW」（はじめて使う人には出さない）
 const newsUnseen = () => !!CHANGELOG[0] && (prefs().onboarded || liveRuns().length > 0) && prefs().seenNews !== CHANGELOG[0].v;  // 案内を閉じた人か、戦績がある人
 // 版の見せ方：changelog の ver（例：1.2.0）を「Ver.1.2.0」と出す。ver がない一般公開前の版（v55 まで）は「Ver.0.55」
@@ -1429,12 +1220,6 @@ function barRow(x, dim, drill) {
     ? `<button class="bar-row tap ${dim ? 'dim' : ''}" data-act="drill" data-k="${drill}" data-v="${esc(x.it.id)}">${inner}<span class="go" aria-hidden="true">›</span></button>`
     : `<div class="bar-row ${dim ? 'dim' : ''}">${inner}</div>`;
 }
-function drillBanner() {
-  const keys = Object.keys(S.stats.drill);
-  if (!keys.length) return '';
-  return `<div class="drill-banner"><b>絞り込み中</b><div class="chips">${keys.map(k => `<button class="chip small drill-chip" data-act="undrill" data-v="${k}" aria-label="${DRILL[k].label}の絞り込みを外す">${DRILL[k].label}：${ico(k, S.stats.drill[k], myEver())}${esc(DRILL[k].name(S.stats.drill[k]))} <span aria-hidden="true">×</span></button>`).join('')}</div>
-    ${keys.length > 1 ? '<button class="ghost small" data-act="undrillAll">すべて外す</button>' : ''}</div>`;
-}
 // 自分の統計で数える戦績：期間だけで絞る（分析の中身はみんなの統計と同じ）
 // ソロ・マルチ（デュオ・トリオ）で分ける（12/4 おたより）。人数を入れていない記録は「すべて」のときだけ数える
 // 人数で絞る：デュオ・トリオだけも見られる（12/8 おたより：デュオ専門なので、デュオだけの統計が見たい）
@@ -1461,9 +1246,9 @@ function myAgg(runs) {
   const addSX = (m, key, b, win) => { const S = ((m[key] ||= {})[b.style] ||= { wt: {}, tg: {}, sp: {} }), one = (mm, k) => { const a = mm[k] || (mm[k] = [0, 0]); a[0]++; if (win) a[1]++; };
     const wts = weaponTypesOf(b), tgs = targetsOf(b), sps = b.spec || [];
     (wts.length ? wts : ['']).forEach(t => one(S.wt, t)); (tgs.length ? tgs : ['']).forEach(t => one(S.tg, t)); (sps.length ? sps : ['']).forEach(t => one(S.sp, t)); };
-  const out = { lordStyleX: {}, total: { n: 0, w: 0 }, lord: {}, char: {}, lordChar: {}, styleW: {}, weaponW: {}, depthW: {}, partyW: {}, loss: {}, lordLoss: {}, lordDepth: {},
-    charDepthW: {}, charWeaponW: {}, styleWeaponW: {}, charParty: {}, lordParty: {}, trend: {}, byDate: {}, lossBy: { d1: {}, d2: {} }, lordCharM: {}, charStyle: {}, matchW: {}, mateW: {}, friendW: {}, friendChar: {}, lordStyleW: {}, lordWeaponW: {}, lordFoe: {}, lordCharStyleW: {},
-    unk: { lordStyleX: {}, lord: {}, lordChar: {}, lordDepth: {}, lordParty: {}, lordStyleW: {}, lordCharStyleW: {}, lordWeaponW: {}, lordLoss: {}, lordFoe: {}, real: {} }, eventW: {}, flagW: {}, shiftW: {}, nbossW: {}, mateStyleW: {}, foeChar: {}, foeStyle: {}, foeCharD: { d1: {}, d2: {} }, foeStyleD: { d1: {}, d2: {} }, levelW: {} };
+  const out = { lordStyleX: {}, total: { n: 0, w: 0 }, lord: {}, char: {}, lordChar: {}, styleW: {}, weaponW: {}, depthW: {}, loss: {}, lordLoss: {}, lordDepth: {},
+    styleWeaponW: {}, lordParty: {}, byDate: {}, lossBy: { d1: {}, d2: {} }, lordCharM: {}, charStyle: {}, matchW: {}, mateW: {}, friendW: {}, friendChar: {}, lordFoe: {}, lordCharStyleW: {},
+    unk: { lordStyleX: {}, lord: {}, lordChar: {}, lordDepth: {}, lordParty: {}, lordCharStyleW: {}, lordLoss: {}, lordFoe: {}, real: {} }, eventW: {}, flagW: {}, shiftW: {}, nbossW: {}, mateStyleW: {}, foeChar: {}, foeStyle: {}, foeCharD: { d1: {}, d2: {} }, foeStyleD: { d1: {}, d2: {} }, levelW: {} };
   runs.forEach(r => {
     const win = r.result === 'win', lord = r.lordId + (r.everdark ? ':ever' : ''), b = runBuild(r);
     const dk = r.mode === 'deep' ? 'deep' + (r.depth || '') : 'normal';
@@ -1475,20 +1260,20 @@ function myAgg(runs) {
     if ((r.flags || []).includes('event') && EVENT[r.event]) add(out.eventW, r.event, win);
     (r.flags || []).forEach(x => { if (RUN_FLAG[x]) add(out.flagW, x, win); }); if ((r.flags || []).includes('shift') && SHIFT[r.shift]) add(out.shiftW, r.shift, win);  // 地変の種類ごと（12/14 おたより）  // 地図欠損・ボス不明・地変・イベントの回数（12/10。自分の統計だけ）
     bossesOf(r).forEach((n, i) => { if (n) add(out.nbossW, `${i + 1}|${n}`, win); });  // 1日目・2日目の夜ボス（12/9。自分の統計だけ）  // 襲撃・発生イベント（12/9。自分の統計だけ）
-    const wt = effWeapon(b); if (wt) { add(out.weaponW, wt, win); add2(out.charWeaponW, r.charId, wt, win); if (b?.style) add2(out.styleWeaponW, b.style, wt, win); add2(out.lordWeaponW, lord, wt, win); }
-    if (b?.style) { add2(out.lordStyleW, lord, b.style, win); add2(out.lordCharStyleW, `${lord}/${r.charId}`, b.style, win); addSX(out.lordStyleX, `${lord}/${r.charId}`, b, win); }  // 夜の王ごとの型・武器、夜の王×夜渡りごとの型（12/16 夜の王 分析）
-    add(out.depthW, dk, win); add2(out.lordDepth, lord, dk, win); add2(out.charDepthW, r.charId, dk, win);
+    const wt = effWeapon(b); if (wt) { add(out.weaponW, wt, win); if (b?.style) add2(out.styleWeaponW, b.style, wt, win); }
+    if (b?.style) { add2(out.lordCharStyleW, `${lord}/${r.charId}`, b.style, win); addSX(out.lordStyleX, `${lord}/${r.charId}`, b, win); }  // 夜の王ごとの型・武器、夜の王×夜渡りごとの型（12/16 夜の王 分析）
+    add(out.depthW, dk, win); add2(out.lordDepth, lord, dk, win);
     if (r.party && r.party !== 'solo') { if (MATCHM[r.match]) add(out.matchW, r.match, win); (r.mates || []).forEach((m, i) => { if (CHAR[m]) { add(out.mateW, m, win); const st = (r.mateStyles || [])[i]; if (MATE_STYLE[st]) inc(out.mateStyleW, m, st); } }); }  // 組み方・味方の夜渡り（12/1）
-    if (r.party) { add(out.partyW, r.party, win); add2(out.charParty, r.charId, r.party, win); add2(out.lordParty, lord, r.party, win); }
+    if (r.party) { add2(out.lordParty, lord, r.party, win); }
     if (!win) { const la = r.lossAt || 'unknown'; out.loss[la] = (out.loss[la] || 0) + 1; inc(out.lordLoss, lord, la);
       if (la === 'd1' || la === 'd2') { inc(out.lossBy, la, r.lossBy || '');
         if (r.lossBy) { inc((out.lordFoe[lord] ||= {}), la, r.lossBy); inc(out.foeChar, r.lossBy, r.charId); if (b?.style) inc(out.foeStyle, r.lossBy, b.style);
           inc(out.foeCharD[la], r.lossBy, r.charId); if (b?.style) inc(out.foeStyleD[la], r.lossBy, b.style); } } }  // 倒された夜の強敵ごとの、負けた夜渡り・型（全体と、1日目・2日目それぞれ）
-    add(out.trend, r.date, win); add(out.byDate, r.date, win);
+    add(out.byDate, r.date, win);
     // ボス不明だった試合（12/16 夜の王 分析の「ボス不明」）：夜の王の代わりに unknown として、別の入れ物（unk）に数える。real＝正体の夜の王
     if ((r.flags || []).includes('bossUnknown')) { const U = out.unk, uk = 'unknown' + (r.everdark ? ':ever' : '');
       add(U.lord, uk, win); add(U.lordChar, `${uk}/${r.charId}`, win); add2(U.lordDepth, uk, dk, win); if (r.party) add2(U.lordParty, uk, r.party, win);
-      if (b?.style) { add2(U.lordStyleW, uk, b.style, win); add2(U.lordCharStyleW, `${uk}/${r.charId}`, b.style, win); addSX(U.lordStyleX, `${uk}/${r.charId}`, b, win); } if (wt) add2(U.lordWeaponW, uk, wt, win); add2(U.real, uk, r.lordId, win);
+      if (b?.style) { add2(U.lordCharStyleW, `${uk}/${r.charId}`, b.style, win); addSX(U.lordStyleX, `${uk}/${r.charId}`, b, win); } add2(U.real, uk, r.lordId, win);
       if (!win) { const la = r.lossAt || 'unknown'; inc(U.lordLoss, uk, la); if ((la === 'd1' || la === 'd2') && r.lossBy) inc((U.lordFoe[uk] ||= {}), la, r.lossBy); } }
   });
   return out;
@@ -2824,7 +2609,7 @@ document.addEventListener('click', e => {
     case 'wipe':
       if (S.confirmDel !== 'wipe') { S.confirmDel = 'wipe'; break; }
       replaceDb({ runs: [], relics: [], presets: [] }); S.confirmDel = null; S.sheet = null; toast('すべてのデータを削除しました'); break;
-    case 'pickDate': { const d = v === 'today' ? today() : v; f.date = d; f.dateMode = d === today() ? 'today' : 'pick'; if (v === 'today') S.dayStripX = 0; break; }
+    case 'pickDate': { const d = v === 'today' ? today() : v; f.date = d; f.dateMode = d === today() ? 'today' : 'pick'; if (!S.editRun) keepDate(d); if (v === 'today') S.dayStripX = 0; break; }
     case 'pickMode': prefs().pickMode = v === 'btn' ? 'btn' : 'wheel'; break;
     case 'pickLord': if (!pickLord(v)) return; scrollAfter('#pick-char'); break;
     case 'pickChar': pickChar(f.charId === v ? null : v); if (f.charId) scrollAfter('#pick-build'); break;  // もう一度押すと外す
@@ -2895,9 +2680,6 @@ document.addEventListener('click', e => {
     case 'statsScope': S.stats.scope = v; scrollTop(); break;
     case 'lordSort': S.stats.lordSort = v; break;
     // 分析のカードの操作は、今見ている方（みんな＝g〜／自分＝m〜）の状態を変える
-    case 'gEver': { const K = statsK(); S.stats[K + 'Ever'] = !S.stats[K + 'Ever']; S.stats[K + 'Open'] = null; S.stats[K + 'Cell'] = null; break; }
-    case 'gTab': { const K = statsK(); S.stats[K + 'Tab'] = v; S.stats[K + 'Open'] = null; break; }
-    case 'gSort': S.stats[statsK() + 'Sort'] = v; break;
     case 'laLord': S.stats[statsK() + 'LaLord'] = v; break;  // 夜の王 分析（12/16）
     case 'laEver': S.stats[statsK() + 'LaEver'] = v; break;
     case 'laQ': S.stats[statsK() + 'LaQ'] = v; break;
@@ -2918,8 +2700,6 @@ document.addEventListener('click', e => {
     case 'rkMode': if (['deep', 'normal', 'all'].includes(v)) S.stats[statsK() + 'RkMode'] = v; break;  // 統計のランキング：深き／浅き／両方
     case 'mxVal': S.stats[statsK() + 'MxVal'] = v; break;
     case 'mxEver': S.stats[statsK() + 'MxEver'] = v; S.stats[statsK() + 'Cell'] = null; break;
-    case 'gMin': S.stats[statsK() + 'Min'] = v; break;
-    case 'gOpen': { const K = statsK() + 'Open'; S.stats[K] = S.stats[K] === v ? null : v; break; }
     case 'gCell': { const K = statsK() + 'Cell'; S.stats[K] = S.stats[K] === v ? null : v; break; }
     case 'statJump': { const h = [...document.querySelectorAll('.card-sec h2')].find(x => x.textContent === v); if (h) window.scrollTo({ top: h.closest('.card-sec').getBoundingClientRect().top + window.scrollY - 76, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); if (!h) toast('この条件では、その表はありません'); return; }
     case 'enemyRetry': S.enemy.failed = false; S.enemy.retry = (S.enemy.retry || 0) + 1; break;
@@ -3449,6 +3229,7 @@ initKotsubo({ prefs, shareText: SHARE_TEXT, cardBase: CARD_BASE, countEvent, sav
   // 壺渡りのランキング：送る（一覧は送った返事に付いてくる）・管理人の操作（合言葉は app.js の管理人モードのもの）
   postOnline, adminKey, devHost: DEV_HOST });
 // 知識タブ（敵の情報・ボス判別など）に、使う道具を渡す
+initLordAnalysis({ S, LORD, esc, pct, pressed, ico, gRange, net, render: () => render(), ONLINE_URL, PARTY_IDS });
 initKnowledge({ ico, esc, pressed, wheel, viewEnemies, ui: () => (S.know ||= {}), render: () => render(), toKata, pickBtns, pickModeSwitch, pickGrid, scrollAfter,
   post: postOnline, getJSON: prm => net(ONLINE_URL + '?' + new URLSearchParams(prm)).then(r => r.json()), toast });  // post・getJSON・toast：クイズの「みんなの問題」（12/16）
 // 読み込み直したとき（下に引いて更新・ブラウザの更新）は、そのとき開いていたタブに戻す（sessionStorage なので、アプリを閉じて開き直したときは記録タブから）
@@ -3484,7 +3265,7 @@ document.addEventListener('paste', e => {
 });
 document.addEventListener('change', e => {
   // 日付をカレンダー（一覧）から選んだとき。未来の日は選べない
-  if (e.target.id === 'f-date-pick') { const d = e.target.value; if (/^\d{4}-\d{2}-\d{2}$/.test(d) && d <= today()) { S.form.date = d; S.form.dateMode = d === today() ? 'today' : 'pick'; S.dayStripX = null; render(); } return; }
+  if (e.target.id === 'f-date-pick') { const d = e.target.value; if (/^\d{4}-\d{2}-\d{2}$/.test(d) && d <= today()) { S.form.date = d; S.form.dateMode = d === today() ? 'today' : 'pick'; if (!S.editRun) keepDate(d); S.dayStripX = null; render(); } return; }
   if (e.target.dataset?.gdate) { S.stats[e.target.dataset.gdate] = e.target.value; render(); return; }
   // ビルドコンセプトのプルダウン（12/6）：型・メイン武器種（足すたびに下に並ぶ。×で外す）
   if (e.target.dataset?.esel && S.edit?.data) { const d = S.edit.data, v = e.target.value;

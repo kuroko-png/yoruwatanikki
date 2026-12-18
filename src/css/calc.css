@@ -261,3 +261,14 @@
 .calc .rs { background: linear-gradient(var(--panel), var(--panel)), var(--bg1); }  /* 透けないように（後ろのタブが見えていた） */
 .calc .rel-info { margin: 0 0 10px; font-size: 12px; line-height: 1.6; }  /* 相対表の「!」の説明（12/12） */
 .calc .rel td.low { color: var(--r-blue); font-weight: 700; }  /* 相対表：行の中でいちばん低い所（12/12） */
+
+/* ■ ダメージ計算・相対表：夜渡りの絵を押した画面の「○○だけの効果」（12/18） */
+.calc .rs-sub { font-size: 13px; font-weight: 700; color: var(--dim); margin: 4px 2px -2px; }
+.calc .rs-txt b small { font-size: 12px; font-weight: 400; color: var(--dim); }
+.calc .rs-diff .dim { color: var(--dim); }
+/* ■ ダメージ計算・相対表：見出しの右の「リセット」（12/18） */
+.calc .calc-h .rel-reset { margin-left: auto; min-height: 36px; padding: 0 14px; font-size: 13px; letter-spacing: 0; }
+.calc .calc-h .rel-rar ~ .rel-reset { margin-left: 0; }
+.calc .calc-h .rel-reset:disabled { opacity: .4; }
+.calc .calc-h:has(.rel-reset) > i, .calc .calc-h:has(.rel-reset) > .info-btn { flex: none; }
+.calc .calc-h .rel-rar ~ .rel-reset { padding: 0 10px; }

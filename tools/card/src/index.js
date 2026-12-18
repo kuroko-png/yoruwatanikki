@@ -81,7 +81,7 @@ async function card(d) {
 // HTML を 1200×630 の PNG に（日本語の字は使う字だけ読む）
 async function render(html) {
   const flat = html.replace(/>\s+</g, '><').replace(/\s*\n\s*/g, ' ');  // タグの間の空白は、字として並べられてしまうので消す
-  const text = flat.replace(/<[^>]*>/g, '') + '0123456789%,./〜・人戦勝敗率出現ピック位回マーク周私稼ぎましたつく数個';
+  const text = flat.replace(/<[^>]*>/g, '') + '0123456789%,./:〜・人戦勝敗率出現ピック位回マーク周私稼ぎましたつく数個正解タイム順全期間今週称号';
   const [f5, f8] = await Promise.all([font(text, 500), font(text, 800)]);
   return new ImageResponse(flat, { width: 1200, height: 630, fonts: [{ name: 'NotoJP', data: f5, weight: 500, style: 'normal' }, { name: 'NotoJP', data: f8, weight: 800, style: 'normal' }] });
 }
@@ -144,6 +144,54 @@ async function kcard(d) {
     <div style="display:flex;flex:1;gap:20px;margin-top:20px">${tile('マーク王', d.a, d.a ? `${fmtM(d.av)} マーク` : '')}${tile('連打王', d.b, d.b ? `${num(d.bv)} 回` : '')}${tile('周回王', d.c, d.c ? `${num(d.cv)}周` : '')}</div>`));
 }
 
+// ── クイズ（12/17 管理人）：k＝a アプリの問題／m みんなの問題／c チャレンジ、n＝問題数、r＝正解数、t＝かかった秒（チャレンジ）、w・a＝今週・全期間の順位 ──
+// 称号は正解率で決める（アプリの quiz.js の TITLES と同じ並び・同じ名前）。受け取るのは数字だけ
+const TITLES = [[1, '夜を統べる者'], [0.95, '夜渡りの賢者'], [0.9, '歴戦の夜渡り'], [0.8, '熟練の夜渡り'], [0.7, '一人前の夜渡り'], [0.5, '駆け出しの夜渡り'], [0.3, '迷える夜渡り'], [0, '円卓で修行中']];
+function parseQ(sp) {
+  const int = (k, max) => Math.min(Math.max(0, Math.floor(Number(sp.get(k))) || 0), max);
+  const k = ['a', 'm', 'c'].includes(sp.get('k')) ? sp.get('k') : 'a', n = Math.max(1, int('n', 100)), r = Math.min(int('r', 100), n);
+  const title = k === 'c' && n === 100 ? TITLES[Math.max(0, TITLES.findIndex(([x]) => r / n >= x))][1] : '';  // 称号は100問チャレンジだけ（アプリの titleOf と同じ）
+  return { k, n, r, t: int('t', 4 * 3600), w: int('w', 1e6), a: int('a', 1e6), title };
+}
+const qHead = d => d.k === 'c' ? `夜渡り知識王 ${d.n}問` : d.k === 'm' ? 'みんなの問題' : '夜渡りクイズ';
+const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+const qTitle = d => `夜渡り日記のクイズ（${qHead(d)}）`;
+const qSummary = d => `${d.r}/${d.n}問正解${d.k === 'c' ? `・${mmss(d.t)}` : ''}${d.title ? `・称号「${d.title}」` : ''}`;
+// 12/18 てち「中央揃えになってない・見てやりたい！ってならない」→ 作り直し：全部を真ん中にそろえ、アプリのクイズと同じ「両はしが消える金のふち」と星空。
+// 結果を大きく1つ（称号か正解数）、その下に10問は星の列・50/100問は金の棒、数字は1行に。いちばん下に「あなたは何問わかる？」と挑戦の金のボタン
+const STARS = [[64, 58, 3], [180, 132, 2], [312, 40, 2], [455, 96, 3], [1040, 52, 3], [1130, 150, 2], [930, 118, 2], [770, 34, 2], [96, 300, 2], [1110, 330, 3],
+  [60, 520, 3], [240, 470, 2], [1150, 500, 2], [980, 560, 3], [150, 590, 2], [1060, 420, 2], [36, 200, 2], [1170, 250, 2]];
+async function qcard(d) {
+  const G = C.accent, fade = a => `rgba(220,184,108,${a})`, pct = Math.round(d.r / d.n * 100);
+  const gline = (w, dir = 90) => `<div style="display:flex;width:${w}px;height:2px;background:linear-gradient(${dir}deg, ${fade(0)}, ${G})"></div>`;
+  const head = `<div style="display:flex;align-items:center;justify-content:center">${gline(200)}
+      <div style="display:flex;margin:0 26px;font-size:36px;font-weight:800;color:${G};letter-spacing:4px">${esc(qHead(d))}</div>${gline(200, 270)}</div>`;
+  const big = d.title
+    ? `<div style="display:flex;font-size:26px;font-weight:500;color:${C.dim};letter-spacing:6px">称号</div>
+       <div style="display:flex;font-size:${d.title.length > 6 ? 96 : 108}px;font-weight:800;color:${G};line-height:1.1">${esc(d.title)}</div>`
+    : `<div style="display:flex;align-items:baseline;font-weight:800;color:${G};line-height:1.1"><span style="font-size:132px">${d.r}</span>
+       <span style="font-size:60px;color:${C.dim};margin:0 14px">/</span><span style="font-size:72px;color:${C.fg}">${d.n}</span><span style="font-size:40px;color:${C.fg};margin-left:10px">問正解</span></div>`;
+  // 10問は星の列（正解の数だけ金の星）、50・100問は金の棒
+  const meter = d.n <= 10
+    ? `<div style="display:flex;gap:10px;margin-top:14px">${Array.from({ length: d.n }, (_, i) => `<span style="font-size:46px;color:${i < d.r ? G : '#3a4378'}">★</span>`).join('')}</div>`
+    : `<div style="display:flex;width:640px;height:14px;margin-top:22px;border-radius:7px;background:#232a5c"><div style="display:flex;width:${Math.round(640 * d.r / d.n)}px;height:14px;border-radius:7px;background:linear-gradient(90deg, #b8913f, ${G}, #f3dca0)"></div></div>`;
+  const stats = [d.title ? `${d.r} / ${d.n}問正解` : '', `正解率 ${pct}%`, d.k === 'c' ? `タイム ${mmss(d.t)}` : '', d.w ? `今週 ${num(d.w)}位` : ''].filter(Boolean);
+  const statRow = `<div style="display:flex;align-items:center;margin-top:20px;font-size:30px;font-weight:800;color:${C.fg}">${stats.map((s, i) => `${i ? `<div style="display:flex;width:2px;height:28px;margin:0 24px;background:${fade(0.5)}"></div>` : ''}<span>${esc(s)}</span>`).join('')}</div>`;
+  const cta = `<div style="display:flex;align-items:center;justify-content:center">
+      <div style="display:flex;font-size:32px;font-weight:800;color:${C.fg}">あなたは何問わかる？</div>
+      <div style="display:flex;margin-left:24px;padding:12px 40px;border-radius:12px;background:linear-gradient(90deg, #b8913f, ${G}, #f3dca0);font-size:30px;font-weight:800;color:#1a1408">夜渡り日記で挑戦する</div></div>
+    <div style="display:flex;justify-content:center;margin-top:12px;font-size:22px;font-weight:500;color:${C.dim}">kuroko-png.github.io/yoruwatanikki ・ ナイトレインの戦績記録アプリ（無料・登録なし）</div>`;
+  const stars = STARS.map(([x, y, s]) => `<div style="display:flex;position:absolute;left:${x}px;top:${y}px;width:${s}px;height:${s}px;border-radius:${s}px;background:${fade(0.55)}"></div>`).join('');
+  return render(`<div style="display:flex;flex-direction:column;align-items:center;width:1200px;height:630px;padding:44px 48px 30px;background:linear-gradient(180deg, #141b48, ${C.bg1} 55%, ${C.bg0});font-family:'NotoJP';color:${C.fg}">
+    ${stars}
+    <div style="display:flex;position:absolute;left:0;top:0;width:1200px;height:3px;background:linear-gradient(90deg, ${fade(0)}, ${G} 20%, ${G} 80%, ${fade(0)})"></div>
+    <div style="display:flex;position:absolute;left:0;bottom:0;width:1200px;height:3px;background:linear-gradient(90deg, ${fade(0)}, ${G} 20%, ${G} 80%, ${fade(0)})"></div>
+    ${head}
+    <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1">${big}${meter}${statRow}</div>
+    ${cta}</div>`);
+}
+
+
 function page(url, imgPath, title0, summary0, to = APP) {  // to：タップしたときの飛び先
   const img = `${url.origin}${imgPath}${url.search}`, t = esc(title0), s = esc(summary0);
   return `<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><title>${t}</title>
@@ -167,9 +215,10 @@ export default {
     const html = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=86400' };
     if (url.pathname === '/s') { const d = parse(url.searchParams); return new Response(page(url, '/img', title(d), summary(d)), { headers: html }); }
     if (url.pathname === '/k') { const d = parseK(url.searchParams); return new Response(page(url, '/kimg', kTitle(d), kSummary(d), APP + '#kotsubo'), { headers: html }); }
-    if (url.pathname === '/img' || url.pathname === '/kimg') {
-      const make = url.pathname === '/img' ? () => card(parse(url.searchParams)) : () => kcard(parseK(url.searchParams));
-      const cache = caches.default, key = new Request(url.toString() + (url.search ? '&' : '?') + '_v=7');  // 見た目を変えたら v を上げる（前の画像が残らないように）
+    if (url.pathname === '/q') { const d = parseQ(url.searchParams); return new Response(page(url, '/qimg', qTitle(d), qSummary(d)), { headers: html }); }
+    if (url.pathname === '/img' || url.pathname === '/kimg' || url.pathname === '/qimg') {
+      const make = url.pathname === '/img' ? () => card(parse(url.searchParams)) : url.pathname === '/qimg' ? () => qcard(parseQ(url.searchParams)) : () => kcard(parseK(url.searchParams));
+      const cache = caches.default, key = new Request(url.toString() + (url.search ? '&' : '?') + '_v=11');  // 見た目を変えたら v を上げる（前の画像が残らないように）
       const hit = await cache.match(key); if (hit) return hit;
       try {
         // 画像を作る部品は、最初の1回だけ準備する作り。同時に2つ来ると準備が重なって失敗するので、1つずつ順に作る

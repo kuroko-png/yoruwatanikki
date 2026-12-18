@@ -2363,3 +2363,163 @@ textarea.quiz-in { resize: none; line-height: 1.5; }
 .qr-row b { font-size: 15px; }
 .qr-t { font-size: 13px; color: var(--dim); min-width: 3.5em; text-align: right; }
 .qr-me { margin: 0; font-size: 13px; text-align: center; font-variant-numeric: tabular-nums; }
+
+/* ■壺渡り：雇った合計（見出しの横に小さく） */
+.k-hire-sum { font-size: 13px; font-weight: 400; color: var(--dim); margin-left: 4px; }
+
+/* ■ 知識タブ「クイズ」：見た目の作り直し（12/17 てち「もっとオシャレに」。案1〜6） */
+/* 案1：進み具合の星。正解は金、まちがいは消えた星、いまの問題は輪 */
+.quiz-stars { display: flex; justify-content: space-between; gap: 2px; font-size: 18px; line-height: 1; }
+.quiz-stars span { color: color-mix(in srgb, var(--dim) 30%, transparent); transition: color .15s, transform .15s; }
+.quiz-stars .ok { color: var(--accent); text-shadow: 0 0 10px color-mix(in srgb, var(--accent) 60%, transparent); }
+.quiz-stars .ng { color: color-mix(in srgb, var(--loss) 40%, transparent); }
+.quiz-stars .now { color: var(--fg); transform: scale(1.2); }
+/* 案3：問題の種類の札と、問題に出てくる夜の王・夜渡りの顔 */
+.quiz-qbox { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 12px 14px; min-height: 64px; border-radius: var(--radius); background: var(--surface-2); overflow: hidden; }
+.quiz-qbox .quiz-q { position: relative; margin: 0; }
+.quiz-cat { position: relative; padding: 2px 10px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); color: var(--accent); font-size: 12px; font-weight: 700; }
+.quiz-art { position: absolute; right: -10px; top: 50%; width: 96px; height: 96px; object-fit: cover; border-radius: 50%; transform: translateY(-50%); opacity: .18; pointer-events: none; }
+/* 案2：選択肢を札に。壱〜肆の印。正解は光が走り、まちがいは少し揺れる */
+.quiz-choice { position: relative; display: flex; align-items: center; gap: 12px; overflow: hidden; }
+.quiz-mark { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line-strong); font-style: normal; font-size: 13px; font-weight: 700; color: var(--dim); }
+.quiz-choice.ok .quiz-mark { border-color: var(--win); background: var(--win); color: var(--accent-ink); }
+.quiz-choice.ng .quiz-mark { border-color: var(--loss); background: var(--loss); color: var(--accent-ink); }
+.quiz-choice.ok::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--fg) 22%, transparent) 50%, transparent 70%); transform: translateX(-100%); animation: quiz-shine .7s ease-out .05s forwards; pointer-events: none; }
+.quiz-choice.ng { animation: quiz-shake .3s ease-out; }
+@keyframes quiz-shine { to { transform: translateX(100%); } }
+@keyframes quiz-shake { 25% { transform: translateX(-4px); } 50% { transform: translateX(4px); } 75% { transform: translateX(-2px); } }
+.quiz-note { animation: quiz-rise .2s ease-out; }
+@keyframes quiz-rise { from { opacity: 0; transform: translateY(6px); } }
+/* 案6：チャレンジ中の時計 */
+.quiz-clock { font-size: 15px; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; }
+/* 案4：結果を成績表に。正解率の金の輪・称号の帯・まちがえた問題はたたむ */
+.quiz-result .quiz-stars { justify-content: center; gap: 6px; }
+.quiz-title { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 0; padding: 12px; border-radius: var(--radius); border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent); background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent); }
+.quiz-title small { font-size: 12px; font-weight: 700; color: var(--dim); }
+.quiz-title b { font-size: 20px; font-weight: 800; letter-spacing: .08em; }
+.quiz-miss.opt .inner { display: flex; flex-direction: column; gap: 8px; }
+/* 案5：はじめの画面。アプリの問題を主役に、チャレンジとみんなの問題は2列 */
+#quiz-root .card-sec.quiz-hero { position: relative; overflow: hidden; padding-top: 22px; padding-bottom: 18px;
+  background: radial-gradient(1px 1px at 18% 30%, color-mix(in srgb, var(--fg) 70%, transparent), transparent),
+    radial-gradient(1px 1px at 72% 18%, color-mix(in srgb, var(--fg) 60%, transparent), transparent),
+    radial-gradient(1.5px 1.5px at 86% 64%, color-mix(in srgb, var(--accent) 80%, transparent), transparent),
+    radial-gradient(1px 1px at 40% 78%, color-mix(in srgb, var(--fg) 50%, transparent), transparent),
+    radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--deep) 22%, transparent), transparent 60%), var(--panel-2); }
+.quiz-hero > * { position: relative; }
+.quiz-hero .quiz-emblem { position: absolute; right: 14px; top: 14px; width: 64px; height: 64px; opacity: .1; pointer-events: none; }
+.quiz-hero h2 { font-size: 20px; }
+.quiz-duo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.quiz-duo > * { min-width: 0; }
+.quiz-duo .quiz-top { padding: 14px 10px; gap: 10px; }
+.quiz-duo .sec-head h2 .info-btn { margin-left: 2px; }
+.quiz-duo .sec-head h2 { font-size: 15px; white-space: nowrap; }
+.quiz-duo .quiz-rec { line-height: 1.5; min-height: 3em; }
+.quiz-duo .quiz-btns { flex-direction: column; margin-top: auto; }
+.quiz-duo .quiz-btns .ghost { padding: 0 6px; }
+.quiz-duo .quiz-rank-btn { margin-top: -4px; }
+@media (prefers-reduced-motion: reduce) {
+  .quiz-choice.ok::after, .quiz-choice.ng, .quiz-note { animation: none; }
+}
+
+/* ■ 知識タブ「クイズ」：丸い四角から抜けた見た目（12/17 てち「Claude UI を脱却」）。クイズの中だけ
+   角は四角＋四隅に金のかぎ。選択肢は箱にせず、行が帯で光る。結果は両はしが消える帯。色は今の変数だけ */
+#quiz-root .card-sec { border-radius: 2px; border-color: color-mix(in srgb, var(--accent) 16%, transparent); background: linear-gradient(180deg, color-mix(in srgb, var(--panel-2) 70%, transparent), color-mix(in srgb, var(--bg0) 60%, transparent)); box-shadow: 0 14px 30px -20px var(--bg0); }
+#quiz-root .card-sec::before { content: ''; position: absolute; inset: -1px; pointer-events: none; --c: color-mix(in srgb, var(--accent) 75%, transparent);
+  background: linear-gradient(var(--c), var(--c)) top left / 14px 1px, linear-gradient(var(--c), var(--c)) top left / 1px 14px,
+    linear-gradient(var(--c), var(--c)) top right / 14px 1px, linear-gradient(var(--c), var(--c)) top right / 1px 14px,
+    linear-gradient(var(--c), var(--c)) bottom left / 14px 1px, linear-gradient(var(--c), var(--c)) bottom left / 1px 14px,
+    linear-gradient(var(--c), var(--c)) bottom right / 14px 1px, linear-gradient(var(--c), var(--c)) bottom right / 1px 14px; background-repeat: no-repeat; }
+#quiz-root .sec-head h2 { letter-spacing: .12em; }
+/* 主ボタンは両はしをとがらせる。ふつうのボタンは角を立てる */
+#quiz-root .primary { border-radius: 0; clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 14px 100%, 0 50%); letter-spacing: .2em; box-shadow: none; }
+#quiz-root .ghost { border-radius: 2px; letter-spacing: .08em; }
+/* はじめの画面：主役のカードの題を大きく、下に金の線 */
+#quiz-root .quiz-hero { border-radius: 2px; }
+#quiz-root .quiz-hero h2 { font-size: 20px; letter-spacing: .2em; }
+#quiz-root .quiz-hero .sec-head { padding-bottom: 10px; border-bottom: 1px solid; border-image: linear-gradient(90deg, color-mix(in srgb, var(--accent) 70%, transparent), transparent 80%) 1; }
+#quiz-root .card-sec.quiz-hero { overflow: visible; }
+#quiz-root .quiz-hero .quiz-emblem { display: none; }  /* 丸い四角の絵は使わない */
+#quiz-root .quiz-duo .sec-head h2 { letter-spacing: .06em; }
+/* 問題：箱をやめて、種類は線つきの小さな見出しに */
+#quiz-root .quiz-qbox { background: none; border-radius: 0; padding: 4px 0 6px; }
+#quiz-root .quiz-cat { display: flex; align-items: center; gap: 8px; padding: 0; border: 0; border-radius: 0; font-size: 12px; letter-spacing: .25em; }
+#quiz-root .quiz-cat::before { content: ''; width: 18px; height: 1px; background: var(--accent); }
+#quiz-root .quiz-qbox .quiz-q { font-size: 17px; word-break: auto-phrase; }  /* 日本語を文節で折り返す（対応ブラウザだけ） */
+#quiz-root .quiz-art { right: -4px; width: 84px; height: 84px; opacity: .14; border-radius: 0; -webkit-mask: radial-gradient(closest-side, #000 55%, transparent); mask: radial-gradient(closest-side, #000 55%, transparent); }
+/* 選択肢：行。押せる所は帯で光る。印はひし形 */
+#quiz-root .quiz-choices { gap: 0; border-bottom: 1px solid var(--line); }
+#quiz-root .quiz-choice { min-height: 52px; padding: 10px 8px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; }
+#quiz-root .quiz-choice:not([aria-disabled]):active { transform: none; background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 22%, transparent), transparent 85%); }
+@media (hover: hover) { #quiz-root .quiz-choice:not([aria-disabled]):hover { background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 14%, transparent), transparent 85%); } }
+#quiz-root .quiz-choice.ok { background: linear-gradient(90deg, color-mix(in srgb, var(--win) 30%, transparent), transparent 90%); box-shadow: inset 2px 0 0 var(--win); }
+#quiz-root .quiz-choice.ng { background: linear-gradient(90deg, color-mix(in srgb, var(--loss) 30%, transparent), transparent 90%); box-shadow: inset 2px 0 0 var(--loss); }
+#quiz-root .quiz-choice.off { opacity: .45; }
+#quiz-root .quiz-mark { width: 26px; height: 26px; border: 0; border-radius: 0; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent); font-size: 12px; font-weight: 800; }
+#quiz-root .quiz-choice.ok .quiz-mark { background: var(--win); color: var(--accent-ink); }
+#quiz-root .quiz-choice.ng .quiz-mark { background: var(--loss); color: var(--accent-ink); }
+/* 解説：左に色の線だけ */
+#quiz-root .quiz-note { border-radius: 0; background: none; padding: 2px 0 2px 12px; border-left: 2px solid var(--line-strong); }
+#quiz-root .quiz-note.ok { border-left-color: var(--win); } #quiz-root .quiz-note.ng { border-left-color: var(--loss); }
+/* 進み具合の棒（50問・100問）も細い金の線に */
+#quiz-root .quiz-bar { height: 2px; border-radius: 0; }
+/* 結果：両はしが消える帯の上に点数。称号は左右に線 */
+.quiz-banner { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 4px -14px 0; padding: 16px 0 14px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--bg0) 75%, transparent) 18%, color-mix(in srgb, var(--bg0) 75%, transparent) 82%, transparent);
+  border-block: 1px solid; border-image: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 70%, transparent), transparent) 1; animation: quiz-rise .4s ease-out; }
+.quiz-banner small { font-size: 12px; letter-spacing: .25em; color: var(--dim); font-variant-numeric: tabular-nums; }
+.quiz-banner .quiz-score { margin: 0; }
+.quiz-banner .quiz-score b { font-size: 60px; font-weight: 400; letter-spacing: .04em; text-shadow: 0 0 24px color-mix(in srgb, var(--accent) 45%, transparent); }
+#quiz-root .quiz-title { flex-direction: row; justify-content: center; gap: 12px; padding: 4px 0; border: 0; border-radius: 0; background: none; }
+#quiz-root .quiz-title small { display: none; }
+#quiz-root .quiz-title::before, #quiz-root .quiz-title::after { content: ''; flex: 1; max-width: 64px; height: 1px; background: linear-gradient(90deg, transparent, var(--accent)); }
+#quiz-root .quiz-title::after { transform: scaleX(-1); }
+#quiz-root .quiz-title b { font-size: 20px; letter-spacing: .25em; color: var(--accent); }
+#quiz-root .quiz-miss.opt { border-radius: 2px; }
+#quiz-root .quiz-miss-row { border-radius: 0; background: none; padding: 8px 0; border-bottom: 1px solid var(--line); }
+@media (prefers-reduced-motion: reduce) { .quiz-banner { animation: none; } }
+
+/* ■ 知識タブ「クイズ」：四角い枠をやめて、結果の帯と同じ「両はしが消える金のふち」でそろえる（12/17 てち「帯の金のふちは良い・四角をどうにか」） */
+#quiz-root .card-sec { border: 0; border-radius: 0; border-block: 1px solid; border-image: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 55%, transparent) 50%, transparent) 1;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--panel-2) 55%, transparent) 20%, color-mix(in srgb, var(--panel-2) 55%, transparent) 80%, transparent); box-shadow: none; }
+#quiz-root .card-sec::before { display: none; }  /* 四隅のかぎはやめる */
+#quiz-root .quiz-hero { border-image: linear-gradient(90deg, transparent, var(--accent) 50%, transparent) 1; }
+/* ふつうのボタンも箱にしない：上下に消えるふち＋中がうっすら明るい帯 */
+#quiz-root .ghost { border: 0; border-radius: 0; border-block: 1px solid; border-image: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 45%, transparent) 50%, transparent) 1;
+  background: linear-gradient(90deg, transparent, var(--surface-2) 25%, var(--surface-2) 75%, transparent); }
+#quiz-root .ghost:active { background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 18%, transparent) 50%, transparent); }
+/* 主役のカードも、四角い面をやめて両はしを夜空に溶かす（星はそのまま） */
+#quiz-root .card-sec.quiz-hero { border-radius: 0;
+  background: radial-gradient(1px 1px at 18% 30%, color-mix(in srgb, var(--fg) 70%, transparent), transparent),
+    radial-gradient(1px 1px at 72% 18%, color-mix(in srgb, var(--fg) 60%, transparent), transparent),
+    radial-gradient(1.5px 1.5px at 86% 64%, color-mix(in srgb, var(--accent) 80%, transparent), transparent),
+    radial-gradient(1px 1px at 40% 78%, color-mix(in srgb, var(--fg) 50%, transparent), transparent),
+    radial-gradient(70% 100% at 50% 0%, color-mix(in srgb, var(--deep) 26%, transparent), transparent 75%),
+    linear-gradient(90deg, transparent, color-mix(in srgb, var(--panel-2) 85%, transparent) 18%, color-mix(in srgb, var(--panel-2) 85%, transparent) 82%, transparent); }
+/* 選択肢の区切りも、右へ消える線に（灰色の横線が箱っぽく見えるため） */
+#quiz-root .quiz-choices { border-bottom: 1px solid; border-image: linear-gradient(90deg, var(--line-strong), transparent 92%) 1; }
+#quiz-root .quiz-choice { border-top: 1px solid; border-image: linear-gradient(90deg, var(--line-strong), transparent 92%) 1; }
+/* 「まちがえた問題」のたたむ欄も箱にしない（上下に消えるふちだけ） */
+#quiz-root .quiz-miss.opt { border: 0; border-radius: 0; border-block: 1px solid; border-image: linear-gradient(90deg, transparent, var(--line-strong) 50%, transparent) 1; background: none; }
+/* 結果は点数の帯が主役：外のカードのふちと面は消す（金の線が2本重なって見えるため） */
+#quiz-root .card-sec.quiz-result { border: 0; background: none; padding-top: 0; }
+/* 2列のボタンは1行に収める（320px で「はじめる（7問）」が2行に割れたため） */
+#quiz-root .quiz-duo .ghost { letter-spacing: 0; white-space: nowrap; padding-inline: 4px; }
+/* ↑の「消える」をひかえめに（12/17 てち「消えるのはやりすぎ・霞がかかった感じ」）：面ははっきり塗る。金の線は両はしの少しだけ細らせる */
+#quiz-root .card-sec { background: color-mix(in srgb, var(--panel-2) 80%, transparent);
+  border-image: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 60%, transparent) 6%, color-mix(in srgb, var(--accent) 60%, transparent) 94%, transparent) 1; }
+#quiz-root .quiz-hero { border-image: linear-gradient(90deg, transparent, var(--accent) 6%, var(--accent) 94%, transparent) 1; }
+#quiz-root .card-sec.quiz-hero { background: radial-gradient(1px 1px at 18% 30%, color-mix(in srgb, var(--fg) 70%, transparent), transparent),
+    radial-gradient(1px 1px at 72% 18%, color-mix(in srgb, var(--fg) 60%, transparent), transparent),
+    radial-gradient(1.5px 1.5px at 86% 64%, color-mix(in srgb, var(--accent) 80%, transparent), transparent),
+    radial-gradient(1px 1px at 40% 78%, color-mix(in srgb, var(--fg) 50%, transparent), transparent),
+    radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--deep) 22%, transparent), transparent 60%), var(--panel-2); }
+#quiz-root .card-sec.quiz-result { background: none; border: 0; }
+/* ふつうのボタン：はっきりした面＋金の細いふち（角は立てる） */
+#quiz-root .ghost { border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); border-image: none; border-radius: 0; background: var(--surface-2); }
+#quiz-root .ghost:active { background: color-mix(in srgb, var(--accent) 16%, var(--surface-2)); }
+#quiz-root .quiz-miss.opt { border-image: linear-gradient(90deg, transparent, var(--line-strong) 6%, var(--line-strong) 94%, transparent) 1; }
+#quiz-root .quiz-choices, #quiz-root .quiz-choice { border-image: linear-gradient(90deg, var(--line-strong), var(--line-strong) 80%, transparent) 1; }
+/* 夜渡り知識王のランキング：100問は称号も出す（「あなた」の下に小さく） */
+.qr-who { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+.qr-who em { font-style: normal; }
+.qr-who small { font-size: 12px; font-weight: 400; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

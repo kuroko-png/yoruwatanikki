@@ -275,7 +275,7 @@ const CARD = location.hostname === 'localhost' ? 'http://localhost:8787' : 'http
 function shareX() {
   const n = Q.list.length, kind = Q.chal ? 'c' : Q.mode === 'mine' ? 'm' : 'a', t = Math.round((Q.ms || 0) / 1000), b = Q.chal ? R.data[Q.chal]?.boards : null;
   const q = { k: kind, n, r: Q.right }; if (Q.chal) { q.t = t; if (b?.week?.me) q.w = b.week.me.rank; if (b?.all?.me) q.a = b.all.me.rank; }
-  const head = Q.chal ? `${n}問チャレンジ` : Q.mode === 'mine' ? 'みんなの問題' : 'アプリの問題';
+  const head = Q.chal ? `夜渡り知識王 ${n}問` : Q.mode === 'mine' ? 'みんなの問題' : '夜渡りクイズ';
   const rank = q.w || q.a ? `\n今週 ${q.w ? q.w + '位' : '-'}・全期間 ${q.a ? q.a + '位' : '-'}` : '';
   const ttl = titleOf(Q.right, n, Q.chal);
   const text = `夜渡り日記のクイズ（${head}）\n${Q.right}/${n}問正解${Q.chal ? `・${mmss(Q.ms)}` : ''}${ttl ? `\n称号「${ttl}」` : ''}${rank}\n#夜渡り日記 #ナイトレイン\n${CARD}/q?${new URLSearchParams(q)}`;
@@ -293,12 +293,14 @@ function rankLoad(body) {
   return H.post(body).then(d => { if (!d?.ok) throw new Error(d?.error || 'ng'); R.data[d.mode] = d; return d; })
     .catch(() => { R.err = true; }).finally(() => { R.loading = false; paint(); });
 }
-const rankRow = (x, i) => `<li class="qr-row${x.me ? ' me' : ''}"><span class="qr-no">${i + 1}</span><span class="qr-who">${x.me ? 'あなた' : ''}</span><b>${x.right}問</b><span class="qr-t">${mmss(x.ms)}</span></li>`;
+// 100問のランキングは、正解数から決まる称号も出す（12/17 てち）。名前は出さないまま
+const rankRow = (x, i) => { const t = titleOf(x.right, R.mode, R.mode);
+  return `<li class="qr-row${x.me ? ' me' : ''}"><span class="qr-no">${i + 1}</span><span class="qr-who">${x.me ? '<em>あなた</em>' : ''}${t ? `<small>${t}</small>` : ''}</span><b>${x.right}問</b><span class="qr-t">${mmss(x.ms)}</span></li>`; };
 function rankHtml(n, period) {
   const d = R.data[n], b = d?.boards?.[period];
   if (!b) return R.loading ? '<p class="quiz-rec">読み込み中…</p>' : R.err ? '<p class="quiz-rec">順位を受け取れませんでした（通信できる所で）。<button class="link-btn" data-qa="rankReload">もう一度</button></p>' : '';
   if (!b.top.length) return '<p class="quiz-rec">まだ記録がありません。最初の1人になろう</p>';
-  const meOut = b.me && b.me.rank > b.top.length ? `<p class="qr-me">あなたは ${b.me.rank}位（${b.me.right}問・${mmss(b.me.ms)}）</p>` : '';
+  const meOut = b.me && b.me.rank > b.top.length ? `<p class="qr-me">あなたは ${b.me.rank}位（${b.me.right}問・${mmss(b.me.ms)}${titleOf(b.me.right, n, n) ? `・${titleOf(b.me.right, n, n)}` : ''}）</p>` : '';
   return `<ol class="qr-list">${b.top.map(rankRow).join('')}</ol>${meOut}`;
 }
 
@@ -317,25 +319,28 @@ function viewTop() {
   const n = M.list?.length || 0;
   const mineBody = M.list ? (n ? `<p class="quiz-rec">いま ${n}問</p>${recLine(stats(KEY2), Math.min(N, n))}` : '<p class="quiz-rec">まだ問題がありません。最初の1問を作ってみませんか？</p>')
     : M.err ? '<p class="quiz-rec">問題を受け取れませんでした（通信できる所で）。<button class="link-btn" data-qa="reload">もう一度</button></p>' : '<p class="quiz-rec">読み込み中…</p>';
-  return `<section class="card-sec quiz-top">
-    <div class="sec-head"><h2>アプリの問題<button class="info-btn" data-qa="info" aria-label="アプリの問題の説明" aria-expanded="${Q.info}">!</button></h2></div>
+  return `<section class="card-sec quiz-top quiz-hero">
+    <img class="quiz-emblem" src="icons/know/quiz.svg" alt="">
+    <div class="sec-head"><h2>夜渡りクイズ<button class="info-btn" data-qa="info" aria-label="夜渡りクイズの説明" aria-expanded="${Q.info}">!</button></h2></div>
     ${Q.info ? `<p class="hint info-text">アプリに入っているデータ（神攻略wiki の武器・戦技・魔術・祈祷・遺物効果・付帯効果・道具・拠点・夜の王・襲撃イベント・夜渡りのステータス、敵のカット率・状態異常の耐性は PvE Stats）から、4択の問題を自動で作ります。1回${N}問。毎回ちがう問題が出ます。</p>` : ''}
     ${recLine(stats(), N)}
     <button class="primary" data-qa="start">はじめる（${N}問）</button>
   </section>
+  <div class="quiz-duo">
   <section class="card-sec quiz-top">
-    <div class="sec-head"><h2>チャレンジ<button class="info-btn" data-qa="info4" aria-label="チャレンジの説明" aria-expanded="${Q.info4}">!</button></h2></div>
-    ${Q.info4 ? `<p class="hint info-text">${CHAL.join('問・')}問を続けて解きます。アプリの問題に、みんなの問題も混ざります。正解数が多い順、同じなら速い順に、自己ベストでランキングへ載ります（週ごとは月曜0時に新しくなります）。名前は出ません。途中でやめたときは記録されません。100問をやりきると、正解数に応じた称号がもらえます。</p>` : ''}
-    ${CHAL.map(n => chalBest(n)).some(Boolean) ? `<p class="quiz-rec">自己ベスト：${CHAL.map(n => { const b = chalBest(n); return b ? `${n}問 ${b.right}正解・${mmss(b.ms)}` : ''; }).filter(Boolean).join('／')}</p>` : ''}
+    <div class="sec-head"><h2>夜渡り知識王<button class="info-btn" data-qa="info4" aria-label="夜渡り知識王の説明" aria-expanded="${Q.info4}">!</button></h2></div>
+    ${CHAL.map(n => chalBest(n)).some(Boolean) ? `<p class="quiz-rec">自己ベスト<br>${CHAL.map(n => { const b = chalBest(n); return b ? `${n}問 ${b.right}・${mmss(b.ms)}` : ''; }).filter(Boolean).join('<br>')}</p>` : '<p class="quiz-rec">50問・100問で腕だめし</p>'}
     <div class="quiz-btns">${CHAL.map(n => `<button class="ghost" data-qa="chal" data-v="${n}">${n}問</button>`).join('')}</div>
     <button class="link-btn quiz-rank-btn" data-qa="rank">ランキングを見る</button>
   </section>
   <section class="card-sec quiz-top">
     <div class="sec-head"><h2>みんなの問題<button class="info-btn" data-qa="info2" aria-label="みんなの問題の説明" aria-expanded="${Q.info2}">!</button></h2></div>
-    ${Q.info2 ? `<p class="hint info-text">だれかが作った4択の問題です。管理人が確かめたものだけが出ます。作った人の名前は出ません。おかしな問題は、答えたあとの「この問題おかしい？」から知らせてください。</p>` : ''}
     ${mineBody}
     <div class="quiz-btns">${n ? `<button class="ghost" data-qa="startMine">はじめる（${Math.min(N, n)}問）</button>` : ''}<button class="ghost" data-qa="make">問題を作る</button></div>
-  </section>`;
+  </section>
+  </div>
+  ${Q.info4 ? `<p class="hint info-text quiz-duo-info">${CHAL.join('問・')}問を続けて解きます。夜渡りクイズに、みんなの問題も混ざります。正解数が多い順、同じなら速い順に、自己ベストでランキングへ載ります（週ごとは月曜0時に新しくなります）。名前は出ません。途中でやめたときは記録されません。100問をやりきると、正解数に応じた称号がもらえます。</p>` : ''}
+  ${Q.info2 ? `<p class="hint info-text quiz-duo-info">だれかが作った4択の問題です。管理人が確かめたものだけが出ます。作った人の名前は出ません。おかしな問題は、答えたあとの「この問題おかしい？」から知らせてください。</p>` : ''}`;
 }
 function viewMake() {
   const d = Q.draft, left = LIM.day - sentToday(), f = (k, v, max, ph, i) => `<input type="text" class="quiz-in" data-qf="${k}"${i != null ? ` data-i="${i}"` : ''} maxlength="${max}" value="${esc(v)}" placeholder="${ph}" autocomplete="off">`;
@@ -350,15 +355,27 @@ function viewMake() {
     <button class="link-btn quiz-quit" data-qa="quit">やめる</button>
   </section>`;
 }
+// 問題の種類の札（案3）。絵は問題文に出てくる夜の王・夜渡りの顔（答えの絵は出さない）
+const CAT = { artWeapon: '武器', buffWeapon: '武器', favWeapon: '武器', weaponArt: '武器', wtype: '武器', incAttr: '魔術・祈祷',
+  relicChar: '遺物', effMult: '遺物・付帯', stackable: '遺物・付帯', charStatBest: '夜渡り', statBestChar: '夜渡り', charStatNum: '夜渡り',
+  nightBoss: '夜の王', bossGuess: 'ボス不明', raid: '襲撃', enemyCut: '敵', statusEff: '敵', baseBoss: '拠点', itemLv3: '道具', mine: 'みんなの問題' };
+const artOf = q => { const l = D.LO.find(x => q.q.includes(x.name)); if (l) return `icons/lords/${l.id}.png`;
+  const c = D.CH.CHARS.find(x => q.q.includes(x.name)); return c ? `icons/chars/${c.id}.png` : ''; };
+const MARK = ['A', 'B', 'C', 'D'];
+// 進み具合の星（案1）：正解は金、まちがいは消えた星、いまの問題は輪。20問より多いときは棒
+function stars(list, i, done) {
+  if (list.length > 20) return `<div class="quiz-bar" aria-hidden="true"><span style="transform:scaleX(${(i + (done ? 1 : 0)) / list.length})"></span></div>`;
+  return `<div class="quiz-stars" aria-hidden="true">${list.map((q, k) => `<span class="${q.picked == null || (k === i && !done) ? (k === i ? 'now' : '') : q.picked === q.ans ? 'ok' : 'ng'}">★</span>`).join('')}</div>`;
+}
 function viewPlay() {
-  const q = Q.list[Q.i], done = Q.picked != null, last = Q.i === Q.list.length - 1;
+  const q = Q.list[Q.i], done = Q.picked != null, last = Q.i === Q.list.length - 1, art = artOf(q), cat = CAT[q.kind] || '';
   return `<section class="card-sec quiz-play">
-    <div class="sec-head"><span class="quiz-no">${Q.i + 1} / ${Q.list.length}</span><span class="val">正解 ${Q.right}</span></div>
-    <div class="quiz-bar" aria-hidden="true"><span style="transform:scaleX(${(Q.i + (done ? 1 : 0)) / Q.list.length})"></span></div>
-    <p class="quiz-q">${esc(q.q)}</p>
+    <div class="sec-head"><span class="quiz-no">${Q.i + 1} / ${Q.list.length}</span>${Q.chal ? `<span class="quiz-clock" aria-label="経過時間">${mmss(Math.floor((Date.now() - Q.t0) / 1000) * 1000)}</span>` : `<span class="val">正解 ${Q.right}</span>`}</div>
+    ${stars(Q.list, Q.i, done)}
+    <div class="quiz-qbox">${cat ? `<span class="quiz-cat">${cat}</span>` : ''}${art ? `<img class="quiz-art" src="${art}" alt="">` : ''}<p class="quiz-q">${esc(q.q)}</p></div>
     <div class="quiz-choices">${q.choices.map((c, i) => {
       const st = !done ? '' : i === q.ans ? 'ok' : i === Q.picked ? 'ng' : 'off';
-      return `<button class="quiz-choice ${st}" data-qa="ans" data-v="${i}" ${done ? 'aria-disabled="true"' : ''}>${esc(c)}</button>`;
+      return `<button class="quiz-choice ${st}" data-qa="ans" data-v="${i}" ${done ? 'aria-disabled="true"' : ''}><i class="quiz-mark" aria-hidden="true">${MARK[i]}</i><span>${esc(c)}</span></button>`;
     }).join('')}</div>
     ${done ? `<div class="quiz-note ${Q.picked === q.ans ? 'ok' : 'ng'}" role="status"><b>${Q.picked === q.ans ? '正解！' : 'ざんねん'}</b><span>${esc(q.note)}</span></div>
       ${q.kind === 'mine' ? repRow(q) : ''}
@@ -371,13 +388,15 @@ const repRow = q => Q.reported[q.id] ? '<p class="quiz-rep done">管理人に知
   : Q.rep === q.id ? `<div class="quiz-rep ask"><span>管理人に知らせますか？</span><button class="ghost small" data-qa="repSend">知らせる</button><button class="link-btn" data-qa="repNo">やめる</button></div>`
   : '<button class="link-btn quiz-rep" data-qa="rep">この問題おかしい？</button>';
 function viewResult() {
-  const miss = Q.list.filter(q => q.picked !== q.ans), n = Q.list.length;
+  const miss = Q.list.filter(q => q.picked !== q.ans), n = Q.list.length, ttl = titleOf(Q.right, n, Q.chal), pct = Math.round(Q.right / n * 100);
   return `<section class="card-sec quiz-result">
-    <p class="quiz-score"><b>${Q.right}</b><span>/ ${n}</span></p>
-    ${titleOf(Q.right, n, Q.chal) ? `<p class="quiz-msg">称号「${titleOf(Q.right, n, Q.chal)}」</p>` : ''}
+    <div class="quiz-banner" role="img" aria-label="${n}問中${Q.right}問正解（${pct}%）"><small>${Q.chal ? `夜渡り知識王 ${Q.chal}問` : Q.mode === 'mine' ? 'みんなの問題' : '夜渡りクイズ'}</small>
+      <p class="quiz-score"><b>${Q.right}</b><span>/ ${n}</span></p><small>正解率 ${pct}%</small></div>
+    ${n <= 20 ? stars(Q.list, -1, true) : ''}
+    ${ttl ? `<p class="quiz-title"><small>称号</small><b>${ttl}</b></p>` : ''}
     ${Q.chal ? chalResult() : ''}
     <div class="quiz-btns">${Q.chal ? `<button class="ghost" data-qa="rank" data-v="${Q.chal}">ランキング</button>` : ''}<button class="ghost" data-qa="shareX">Xで共有</button></div>
-    ${miss.length ? `<div class="quiz-miss"><h3>まちがえた問題</h3>${miss.map(q => `<div class="quiz-miss-row"><p>${esc(q.q)}</p><b>${esc(q.choices[q.ans])}</b></div>`).join('')}</div>` : ''}
+    ${miss.length ? `<details class="opt quiz-miss"><summary>まちがえた問題（${miss.length}）</summary><div class="inner">${miss.map(q => `<div class="quiz-miss-row"><p>${esc(q.q)}</p><b>${esc(q.choices[q.ans])}</b></div>`).join('')}</div></details>` : '<p class="quiz-msg">全問正解！</p>'}
     <button class="primary" data-qa="${Q.chal ? 'chal' : Q.mode === 'mine' ? 'startMine' : 'start'}"${Q.chal ? ` data-v="${Q.chal}"` : ''}>もう一度</button>
     <button class="ghost quiz-back" data-qa="quit">はじめの画面へ</button>
   </section>`;
@@ -393,16 +412,20 @@ function chalResult() {
 function viewRank() {
   const seg = (qa, list, cur) => `<div class="seg">${list.map(([v, t]) => `<button data-qa="${qa}" data-v="${v}" aria-pressed="${String(cur) === String(v)}">${t}</button>`).join('')}</div>`;
   return `<section class="card-sec quiz-rank">
-    <div class="sec-head"><h2>チャレンジのランキング</h2></div>
+    <div class="sec-head"><h2>夜渡り知識王のランキング</h2></div>
     ${seg('rankMode', CHAL.map(n => [n, `${n}問`]), R.mode)}
     ${seg('rankPeriod', [['week', '今週'], ['all', '全期間']], R.period)}
     ${rankHtml(R.mode, R.period)}
     <button class="ghost quiz-back" data-qa="quit">はじめの画面へ</button>
   </section>`;
 }
+let clock = 0;
 function paint() {
   const root = document.getElementById('quiz-root');
   if (root) root.innerHTML = quizInner();
+  const run = Q.stage === 'play' && Q.chal && !(Q.i === Q.list.length - 1 && Q.picked != null);
+  if (run && !clock) clock = setInterval(() => { const el = document.querySelector('#quiz-root .quiz-clock'); if (!el || Q.stage !== 'play') { clearInterval(clock); clock = 0; return; } el.textContent = mmss(Math.floor((Date.now() - Q.t0) / 1000) * 1000); }, 1000);
+  if (!run && clock) { clearInterval(clock); clock = 0; }
 }
 function act(a, v) {
   if (a === 'info' || a === 'info2' || a === 'info3' || a === 'info4') Q[a] = !Q[a];

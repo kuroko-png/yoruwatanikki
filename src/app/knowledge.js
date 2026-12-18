@@ -29,12 +29,14 @@ export function viewKnowledge() {
   const topics = { enemies: H.viewEnemies, boss: viewBossChecker, calc: viewCalc, quiz: viewQuiz };
   return `<div class="stack-lg"><button class="know-back" data-act="knowTopic" data-v="">知識</button>${DEX_SETS[t.id] ? viewDexSet(t.id) : DEX[t.id] ? viewDex(t.id) : topics[t.id]()}</div>`;
 }
+// 知識のデータ（夜の王・敵・図鑑・ダメージ計算など）を神攻略wiki に合わせて直した日。ゲーム本体のアプデの後に wiki を確かめて直したら、この日付も変える（12/17 長期運営の決めごと）
+const DATA_UPDATED = '2026-12-16';
 const mask = src => `<span class="know-ico" style="-webkit-mask-image:url('${src}');mask-image:url('${src}')" aria-hidden="true"></span>`;
 function viewMenu() {
   return `<div class="know-menu">
     ${KNOW_TOPICS.map(t => `<button class="know-row" data-act="knowTopic" data-v="${t.id}">${mask(t.icon)}<b>${t.name}</b><span class="chev"></span></button>`).join('')}
     <p class="know-soon">今後の追加をお楽しみに</p>
-    <div class="know-src"><p>データ出典：<a href="https://kamikouryaku.net/nightreign_eldenring/" target="_blank" rel="noopener">神攻略wiki</a></p>
+    <div class="know-src"><p>データ出典：<a href="https://kamikouryaku.net/nightreign_eldenring/" target="_blank" rel="noopener">神攻略wiki</a>（データの更新日：${DATA_UPDATED.replace(/-/g, '/')}）</p>
       <p>敵詳細データ：Elden Ring Nightreign - PvE Stats</p>
       <p>内容の誤り・修正のリクエストは<button class="link-btn" data-act="reportOpen" data-v="know">こちら</button>から</p></div>
   </div>`;

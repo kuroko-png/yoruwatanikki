@@ -120,6 +120,9 @@ const essNote = (k, pending = 0) => { if (essOwned(k).length >= HIRE.length) ret
 // 壺渡りを最初からやり直しても消えないように、小壺のデータ（k）ではなく prefs().kSkin = { runs, own: [id…], hat, color } に置く
 // 小物の絵は、小壺の絵（240×156・口のふちの中心が 122,56）に重ねる SVG
 const SKIN_PER_RUNS = 2;  // 12/6 管理人の決め（10戦→2戦）
+const POSE_PER_RUNS = 3;  // ポーズは衣装を集め終えたあと、3戦ごとに1つ（12/18 てちの決め）
+const skinCost = x => x?.kind === 'pose' ? POSE_PER_RUNS : SKIN_PER_RUNS;
+const nextSkin = s => SKINS.find(y => !s.own.includes(y.id));
 const SKINS = [
   { id: 'santa', name: 'サンタ帽', kind: 'hat', ico: '🎅', svg: '<path d="M90 54 C96 30 128 12 166 20 C178 24 182 34 176 40 C160 30 140 32 150 54 Z" fill="#c8312b" stroke="#1f1612" stroke-width="3.5"/><rect x="84" y="44" width="76" height="14" rx="7" fill="#f4efe6" stroke="#1f1612" stroke-width="3"/><circle cx="177" cy="42" r="8" fill="#f4efe6" stroke="#1f1612" stroke-width="3"/>' },
   { id: 'muffler', name: 'マフラー', kind: 'body', ico: '🧣', svg: '<path d="M84 62 Q122 80 160 62 L161 74 Q122 92 83 74 Z" fill="#c8312b" stroke="#1f1612" stroke-width="3" stroke-linejoin="round"/><path d="M138 80 L146 110 L132 112 L126 82 Z" fill="#c8312b" stroke="#1f1612" stroke-width="3" stroke-linejoin="round"/><path d="M134 104 l12 -2 M131 96 l13 -2" stroke="#f4efe6" stroke-width="3"/>' },
@@ -136,9 +139,23 @@ const SKINS = [
   { id: 'horns', name: '夜の王の角', kind: 'hat', ico: '🦌', svg: '<path d="M100 50 C88 40 84 26 92 10 C94 24 100 34 110 42 Z M144 50 C156 40 160 26 152 10 C150 24 144 34 134 42 Z" fill="#cfc6b8" stroke="#1f1612" stroke-width="3.5" stroke-linejoin="round"/>' },
   { id: 'sash', name: 'たすき', kind: 'body', ico: '🎗️', svg: '<path d="M92 66 L102 62 L156 116 L146 122 Z" fill="#f4efe6" stroke="#1f1612" stroke-width="3" stroke-linejoin="round"/><path d="M99 70 L148 117" stroke="#c8312b" stroke-width="3"/>' },
   { id: 'mustache', name: '紳士ひげ', kind: 'body', ico: '🥸', svg: '<path d="M122 82 C114 76 104 77 98 82 C94 85 89 85 88 80 C87 77 90 75 92 76 C88 72 82 76 83 82 C85 90 97 92 106 88 C113 85 118 85 122 87 C126 85 131 85 138 88 C147 92 159 90 161 82 C162 76 156 72 152 76 C154 75 157 77 156 80 C155 85 150 85 146 82 C140 77 130 76 122 82 Z" fill="#3a2a20" stroke="#1f1612" stroke-width="2.5" stroke-linejoin="round"/>' },
+  // ポーズ（12/17 おたより・管理人の決め）：ナイトレインのジェスチャー（名前は神攻略wiki）から10個。衣装を集め終えた人にも、続けて手に入る
+  // arms：[左腕, 右腕]、legs：[左脚, 右脚]（なければいつもの脚）。1本は [道筋, 先の x, 先の y, 指の向き(度。0＝右・90＝下), 指の形]。front：腕を胴の前に描く
+  { id: 'p-wave', name: '手を振る', kind: 'pose', ico: '👋', arms: [['M84 83 C70 92 58 102 50 114', 50, 114, 120], ['M160 70 C178 64 190 52 192 34 C193 26 194 18 196 12', 196, 12, -80]] },
+  { id: 'p-joy', name: '両手歓喜', kind: 'pose', ico: '🙌', arms: [['M84 83 C70 70 62 54 58 36 C57 28 56 22 56 18', 56, 18, -95], ['M160 70 C174 58 182 44 186 30 C187 24 188 20 188 16', 188, 16, -85]] },
+  { id: 'p-point', name: '前を指差す', kind: 'pose', ico: '👉', arms: [['M84 83 C70 88 64 98 72 108 C76 112 82 112 86 110', 86, 110, 20, 'fist'], ['M160 70 C180 70 200 70 220 70', 220, 70, 0, 'point']] },
+  { id: 'p-ei', name: 'エイエイオー', kind: 'pose', ico: '✊', arms: [['M84 83 C72 94 62 104 56 116', 56, 116, 110], ['M160 70 C164 52 166 34 168 14', 168, 14, -90, 'fist']] },
+  { id: 'p-pray', name: '祈り', kind: 'pose', ico: '🙏', front: true, arms: [['M84 83 C86 106 104 114 119 104', 119, 104, -85, 'pray'], ['M160 70 C164 98 142 114 125 104', 125, 104, -95, 'pray']] },
+  { id: 'p-calm', name: '落ち着け', kind: 'pose', ico: '✋', arms: [['M84 83 C66 84 50 86 32 88', 32, 88, 100], ['M160 70 C178 76 194 80 212 84', 212, 84, 80]] },
+  { id: 'p-rapture', name: '恍惚', kind: 'pose', ico: '✨', arms: [['M84 83 C64 70 40 54 20 40', 20, 40, -150], ['M160 70 C182 58 204 44 224 30', 224, 30, -30]] },
+  { id: 'p-order', name: '黄金律全姿', kind: 'pose', ico: '☀️', arms: [['M84 83 C66 60 76 24 114 14', 114, 14, -20], ['M160 70 C176 46 164 18 130 14', 130, 14, -160]] },
+  { id: 'p-sit', name: 'あぐら', kind: 'pose', ico: '🧘', arms: [['M84 83 C70 96 66 114 74 130', 74, 130, 70], ['M160 70 C174 90 176 112 170 128', 170, 128, 110]],
+    legs: [['M110 124 C118 134 132 140 146 138', 146, 138, -10], ['M136 124 C128 134 114 140 100 138', 100, 138, 190]] },
+  { id: 'p-spread', name: '大の字', kind: 'pose', ico: '🙆', arms: [['M84 83 C60 82 36 80 14 78', 14, 78, 180], ['M160 70 C184 72 206 74 228 76', 228, 76, 0]],
+    legs: [['M110 124 C100 132 88 140 76 148', 76, 148, 145], ['M136 124 C146 132 158 140 170 148', 170, 148, 35]] },
 ];
 const SKIN = Object.fromEntries(SKINS.map(x => [x.id, x]));
-const skinOf = () => { const s = (H.prefs().kSkin ||= { runs: 0, own: [], hat: '', body: '', color: '' });
+const skinOf = () => { const s = (H.prefs().kSkin ||= { runs: 0, own: [], hat: '', body: '', color: '', pose: '' });
   if (window.__DEV__ && window.__ALL_SKINS__ && s.own.length < SKINS.length) s.own = SKINS.map(x => x.id);  // 開発版のアーティファクトで、着せ替えをすべて持った状態にする（dev_artifact_stage.py allskins）
   return s; };
 // 受け取った記録を数えて、たまっていれば次の着せ替えを渡す（手に入れた名前の一覧を返す）
@@ -146,7 +163,7 @@ function giveSkin(runs) {
   const s = skinOf(), got = [];
   if (s.own.length >= SKINS.length) return got;
   s.runs = (s.runs || 0) + runs;
-  while (s.runs >= SKIN_PER_RUNS && s.own.length < SKINS.length) { const x = SKINS.find(y => !s.own.includes(y.id)); s.own.push(x.id); s.runs -= SKIN_PER_RUNS; got.push(x.name); }
+  for (let x = nextSkin(s); x && s.runs >= skinCost(x); x = nextSkin(s)) { s.own.push(x.id); s.runs -= skinCost(x); got.push(x.name); }
   if (s.own.length >= SKINS.length) s.runs = 0;
   return got;
 }
@@ -154,11 +171,11 @@ const skinToast = names => names.length ? `　🎁衣装「${names.join('」「'
 const skinLayer = () => { const s = skinOf(), svg = [SKIN[s.body], SKIN[s.hat]].map(x => x?.svg || '').join(''); return svg ? `<svg class="k-skin" viewBox="0 0 240 156" aria-hidden="true">${svg}</svg>` : ''; };
 const skinColorClass = () => { const c = SKIN[skinOf().color]; return c?.kind === 'color' ? `skin-${c.id}` : ''; };
 function skinPanel() {
-  const s = skinOf(), left = SKIN_PER_RUNS - (s.runs || 0);
+  const s = skinOf(), per = skinCost(nextSkin(s)), left = Math.max(1, per - (s.runs || 0));
   const chips = kind => [`<button class="chip mini" data-act="kSkinPick" data-v="${kind}:" aria-pressed="${!s[kind]}">なし</button>`,
     ...SKINS.filter(x => x.kind === kind && s.own.includes(x.id)).map(x => `<button class="chip mini" data-act="kSkinPick" data-v="${kind}:${x.id}" aria-pressed="${s[kind] === x.id}">${x.ico} ${H.esc(x.name)}</button>`)].join('');
-  return `<div class="k-skin-row"><span class="label">帽子</span><div class="chips">${chips('hat')}</div></div><div class="k-skin-row"><span class="label">体</span><div class="chips">${chips('body')}</div></div><div class="k-skin-row"><span class="label">色</span><div class="chips">${chips('color')}</div></div>
-    <p class="hint">${s.own.length >= SKINS.length ? 'すべての衣装を集めました' : `戦果ボーナスで受け取った記録${SKIN_PER_RUNS}戦ごとに、1つ手に入ります（次まで あと${left}戦・${s.own.length}/${SKINS.length}）`}</p>`;
+  return `<div class="k-skin-row"><span class="label">帽子</span><div class="chips">${chips('hat')}</div></div><div class="k-skin-row"><span class="label">体</span><div class="chips">${chips('body')}</div></div><div class="k-skin-row"><span class="label">色</span><div class="chips">${chips('color')}</div></div>${SKINS.some(x => x.kind === 'pose' && s.own.includes(x.id)) ? `<div class="k-skin-row"><span class="label">ポーズ</span><div class="chips">${chips('pose')}</div></div>` : ''}
+    <p class="hint">${s.own.length >= SKINS.length ? 'すべての衣装を集めました' : `戦果ボーナスで受け取った記録${per}戦ごとに、1つ手に入ります（次まで あと${left}戦・${s.own.length}/${SKINS.length}）`}</p>`;
 }
 // アイテム（使うとなくなる）：[id, 絵, 名前, 使うと, フレーバーテキスト]
 // 手に入れ方（ITEM_DROP）：夜の王を討伐したとき・常夜の小壺を叩いたときに、それぞれの確率で。買うことはできない。持てるのは種類ごとに99個まで
@@ -743,8 +760,24 @@ export function startKotsubo() {
 // ---------- 画面 ----------
 // 小壺の絵（icons/kotsubo/jar.svg）は、腕を動かすために画面の中へそのまま入れる。読み込むまでは画像として出す
 let JAR = null;
-const jarArt = () => JAR || '<img src="icons/kotsubo/jar.svg" alt="小壺" draggable="false">';
-fetch('icons/kotsubo/jar.svg').then(r => r.ok ? r.text() : Promise.reject()).then(t => { JAR = t.replace(/<!--[\s\S]*?-->/g, ''); const a = $('k-art'); if (a) a.innerHTML = JAR + skinLayer(); }).catch(() => {});
+// ポーズ：小壺の絵（jar.svg）の腕（kj-arm）と脚（kj-legs）を、ポーズの形に描き直す。叩くと腕をしまう動きは、肩の位置が同じなのでそのまま効く
+const limbSvg = ([d, x, y, ang, hand], w) => {
+  const line = (dd, a, b) => `<path d="${dd}" fill="none" stroke="#1f1612" stroke-width="${a}" stroke-linecap="round"/><path d="${dd}" fill="none" stroke="#4c3a2f" stroke-width="${b}" stroke-linecap="round"/>`;
+  if (hand === 'fist') return line(d, w, w - 6) + `<circle cx="${x}" cy="${y}" r="7" fill="#4c3a2f" stroke="#1f1612" stroke-width="3"/>`;
+  const fan = hand === 'point' ? [0] : hand === 'pray' ? [-8, 8] : w > 12 ? [-45, -15, 15, 45] : [-35, 0, 35], len = hand === 'point' ? 14 : 10;
+  const f = fan.map(o => { const r = (ang + o) * Math.PI / 180; return `M${x} ${y} l${(Math.cos(r) * len).toFixed(1)} ${(Math.sin(r) * len).toFixed(1)}`; }).join(' ');
+  return line(d, w, w - 6) + line(f, 6, 2.4);
+};
+const jarArt = () => {
+  if (!JAR) return '<img src="icons/kotsubo/jar.svg" alt="小壺" draggable="false">';
+  const p = SKIN[skinOf().pose]; if (p?.kind !== 'pose') return JAR;
+  const a = JAR.indexOf('<g class="kj-arm kj-arm-l">'), b = JAR.indexOf('<ellipse cx="122" cy="90"'), l = JAR.indexOf('<g class="kj-legs">'), e = JAR.lastIndexOf('</svg>');
+  if ([a, b, l, e].some(i => i < 0)) return JAR;
+  const arms = `<g class="kj-arm kj-arm-l">${limbSvg(p.arms[0], 13)}</g><g class="kj-arm kj-arm-r">${limbSvg(p.arms[1], 13)}</g>`;
+  const legs = p.legs ? `<g class="kj-legs">${p.legs.map(x => limbSvg(x, 12)).join('')}</g>` : JAR.slice(l, e);
+  return JAR.slice(0, a) + (p.front ? '' : arms) + JAR.slice(b, l) + legs + (p.front ? arms : '') + JAR.slice(e);
+};
+fetch('icons/kotsubo/jar.svg').then(r => r.ok ? r.text() : Promise.reject()).then(t => { JAR = t.replace(/<!--[\s\S]*?-->/g, ''); const a = $('k-art'); if (a) a.innerHTML = jarArt() + skinLayer(); }).catch(() => {});
 export function viewKotsubo() {
   syncSeason();
   const k = st(), esc = H.esc, n = S().buyN || 1;
@@ -804,7 +837,7 @@ export function viewKotsubo() {
       <div class="k-spoils-btns"><button class="primary small-primary" data-act="kClaim" ${spoils.gain ? '' : 'disabled'}>${spoils.gain ? `${fmtM(spoils.gain)} マーク` : 'マーク（今日はここまで）'}</button>${seesScar(k) ? `<button class="ghost small-primary" data-act="kClaimScar" ${spoils.scars ? '' : 'disabled'}>${spoils.scars ? `🩸消えぬ爪痕 ×${spoils.scars}` : !spoils.room ? '🩸爪痕（持ちきれない）' : spoils.today <= 0 ? '🩸爪痕（今日はここまで）' : `🩸爪痕（あと${SCAR_PER_RUNS - spoils.runs.length % SCAR_PER_RUNS}戦）`}</button>` : ''}</div></div>` : ''}
     <section class="card-sec">${bossCard}<div class="k-sub"><div class="k-sub-t">${weakHtml}<p class="hint k-scar" id="k-scar" ${scarText(k) ? '' : 'hidden'}>${scarText(k)}</p></div><div class="k-sub-items">${itemMini}</div></div></section>
     <section class="card-sec"><div class="sec-head"><h2 id="k-relic-h">${ownOpen ? '所持遺物' : '遺物'}</h2>${ownBtn}</div><div class="k-list" id="k-own" ${ownOpen ? '' : 'hidden'}>${ownRows}</div><div class="k-list" id="k-shop" ${ownOpen ? 'hidden' : ''}>${upRows}</div></section>
-    <section class="card-sec"><div class="sec-head"><h2>夜渡りを雇う</h2><div class="chips">${[1, 10].map(x => `<button class="chip mini" data-act="kBuyN" data-v="${x}" aria-pressed="${n === x}">×${x}</button>`).join('')}</div></div>
+    <section class="card-sec"><div class="sec-head"><h2>夜渡りを雇う<small class="k-hire-sum">計 ${fmtM(Object.values(k.hires || {}).reduce((a, x) => a + (x || 0), 0))}人</small></h2><div class="chips">${[1, 10].map(x => `<button class="chip mini" data-act="kBuyN" data-v="${x}" aria-pressed="${n === x}">×${x}</button>`).join('')}</div></div>
       <div class="k-list">${hireRows}</div></section>
     <section class="card-sec k-rank"><div class="sec-head"><h2>${rendaBoxOff(k) ? '👑 壺の主（ランキング）' : 'ランキング'}</h2><button class="chip mini" data-act="kRank" aria-pressed="${!!S().rankOpen}">${S().rankOpen ? '閉じる' : '見る'}</button></div>
       <div id="k-rank-body" ${S().rankOpen ? '' : 'hidden'}>${rankBody(k)}</div></section>
@@ -963,7 +996,7 @@ export function kotsuboAct(a, v) {
     el?.toggleAttribute('hidden', !on); $(other)?.setAttribute('hidden', ''); ui.skinOpen = a === 'kSkin' && on;
     document.querySelectorAll('[data-act="kTodo"]').forEach(b => b.setAttribute('aria-expanded', String(a === 'kTodo' && on)));
     document.querySelectorAll('[data-act="kSkin"]').forEach(b => b.setAttribute('aria-expanded', String(a === 'kSkin' && on))); return false; }
-  if (a === 'kSkinPick') { const [kind, id] = String(v).split(':'), s = skinOf(); if (!['hat', 'body', 'color'].includes(kind) || (id && !s.own.includes(id))) return false; s[kind] = id || ''; H.save(); return true; }
+  if (a === 'kSkinPick') { const [kind, id] = String(v).split(':'), s = skinOf(); if (!['hat', 'body', 'color', 'pose'].includes(kind) || (id && !s.own.includes(id))) return false; s[kind] = id || ''; H.save(); return true; }
   if (a === 'kItemInfo') { ui.itemOpen = ui.itemOpen === v ? null : v; showFlavor('kItemInfo', ui.itemOpen); return false; }
   if (a === 'kOwned') {
     // 売り場と所持遺物は両方とも画面に入れておき、出し入れだけする（作り直すとカクつくため）

@@ -140,11 +140,14 @@ const QUIZ_COLS = ['id', 'receivedAt', 'clientId', 'q', 'ok', 'ng1', 'ng2', 'ng3
 const QREPORT_COLS = ['key', 'id', 'reason', 'at'];  // 「この問題おかしい」（1人が1問に1回）
 const QUIZ_MAX_Q = 80, QUIZ_MAX_C = 30, QUIZ_MAX_NOTE = 100, QUIZ_PER_DAY = 10;  // 1日10問まで（12/16 てち）
 const quizRows_ = () => { const sh = sheet_('quizzes', QUIZ_COLS), n = sh.getLastRow() - 1; return n > 0 ? sh.getRange(2, 1, n, QUIZ_COLS.length).getValues() : []; };
+// 問題の文字は「見えているとおり」に読む（「15.36%」が 0.1536 のような数字に変わって届いていた。12/17）。書くときも先頭に ' を付けて、ただの文字として入れる
+const quizText_ = () => { const sh = sheet_('quizzes', QUIZ_COLS), n = sh.getLastRow() - 1; return n > 0 ? sh.getRange(2, 1, n, QUIZ_COLS.length).getDisplayValues() : []; };
+const qtxt_ = v => (typeof v === 'string' && v ? "'" + v : v);
 // 公開中の問題（5分ごとに作り直す。ok にしたときは作り置きを消す）
 function quizzes_() {
   const cache = CacheService.getScriptCache(), hit = cache.get('quizzes');
   if (hit) return ContentService.createTextOutput(hit).setMimeType(ContentService.MimeType.JSON);
-  const list = quizRows_().filter(v => String(v[9]) === 'ok').map(v => ({ id: String(v[0]), q: String(v[3]), ok: String(v[4]), ng: [String(v[5]), String(v[6]), String(v[7])], note: String(v[8] || '') }));
+  const list = quizText_().filter(v => String(v[9]) === 'ok').map(v => ({ id: String(v[0]), q: String(v[3]), ok: String(v[4]), ng: [String(v[5]), String(v[6]), String(v[7])], note: String(v[8] || '') }));
   const text = JSON.stringify({ ok: true, list: list });
   try { cache.put('quizzes', text, 300); } catch (err) { /* 大きすぎるときは作り置きしない */ }
   return ContentService.createTextOutput(text).setMimeType(ContentService.MimeType.JSON);
@@ -155,10 +158,30 @@ function quizReview_(prm) {
   if (!key || String(prm.key || '') !== key) return json_({ ok: false, error: 'forbidden' });
   const t = v => (v instanceof Date ? v.getTime() : Date.parse(v) || 0), rows = quizRows_(), byId = {};
   rows.forEach(v => { byId[String(v[0])] = v; });
-  const one = v => ({ id: String(v[0]), at: new Date(t(v[1])).toISOString(), q: String(v[3]), ok: String(v[4]), ng: [String(v[5]), String(v[6]), String(v[7])], note: String(v[8] || ''), status: String(v[9] || '') });
+  const tx = {}; quizText_().forEach(v => { tx[String(v[0])] = v; });  // 文字は見えているとおりに
+  const one = v => { const d = tx[String(v[0])] || v; return { id: String(v[0]), at: new Date(t(v[1])).toISOString(), q: String(d[3]), ok: String(d[4]), ng: [String(d[5]), String(d[6]), String(d[7])], note: String(d[8] || ''), status: String(v[9] || '') }; };
   const rs = sheet_('quiz_reports', QREPORT_COLS), rn = rs.getLastRow() - 1, cnt = {};
   (rn > 0 ? rs.getRange(2, 1, rn, QREPORT_COLS.length).getValues() : []).forEach(v => { const id = String(v[1]); cnt[id] = (cnt[id] || 0) + 1; });
   return json_({ ok: true, pending: rows.filter(v => !String(v[9])).map(one), reported: Object.keys(cnt).filter(id => byId[id] && String(byId[id][9]) === 'ok').map(id => Object.assign(one(byId[id]), { reports: cnt[id] })) });
+}
+// クイズの 50問・100問チャレンジのランキング（12/17 てち）。名前は持たない（端末IDだけ）。順位＝正解数が多い順、同じなら速い順
+// quiz_scores：key（端末ID|問題数|期間）・端末ID・問題数・期間（週＝月曜の日付／all＝全期間）・正解数・かかった時間（ミリ秒）・その記録の時刻・最後に送った時刻
+// 一覧は送ってきた端末への返事にだけ付ける（壺渡りと同じ）。人数（分母）は返さない
+const QSCORE_COLS = ['key', 'clientId', 'mode', 'period', 'right', 'ms', 'at', 'lastAt'];
+const QSCORE_MODES = [50, 100], QSCORE_MIN_MS_PER_Q = 1000, QSCORE_MAX_MS = 4 * 3600e3, QSCORE_TOP = 10;
+// 週の始まり（日本の月曜0:00）の日付 yyyy-mm-dd
+const qWeek_ = t => { const d = jstDay_(t), mon = d - ((d + 3) % 7); return new Date(mon * 864e5).toISOString().slice(0, 10); };
+const qBetter_ = (a, b) => a.right !== b.right ? a.right > b.right : a.ms < b.ms;  // a のほうが良いか
+function qBoard_(mode, period, clientId) {
+  const sh = sheet_('quiz_scores', QSCORE_COLS), n = sh.getLastRow() - 1;
+  const all = (n > 0 ? sh.getRange(2, 1, n, QSCORE_COLS.length).getValues() : []).filter(v => Number(v[2]) === mode && String(v[3]) === period)
+    .map(v => ({ id: String(v[1]), right: Number(v[4]) || 0, ms: Number(v[5]) || 0 })).sort((a, b) => b.right - a.right || a.ms - b.ms);
+  const meAt = all.findIndex(x => x.id === clientId);
+  return { top: all.slice(0, QSCORE_TOP).map(x => ({ right: x.right, ms: x.ms, me: x.id === clientId })), me: meAt >= 0 ? { rank: meAt + 1, right: all[meAt].right, ms: all[meAt].ms } : null };
+}
+function qBoards_(mode, clientId) {
+  const wk = qWeek_(Date.now());
+  return { ok: true, mode: mode, week: wk, boards: { week: qBoard_(mode, wk, clientId), all: qBoard_(mode, 'all', clientId) } };
 }
 const BACKUP_CHUNK = 45000;          // 1つのセルに入れる文字数（セルの上限は5万字）
 const BACKUP_MAX = 3000000;          // 1人分の上限（文字数）
@@ -427,7 +450,7 @@ function doPost(e) {
       const today = jstDay_(now.getTime()), mine = quizRows_().filter(v => String(v[2]) === clientId && jstDay_(new Date(v[1]).getTime()) === today).length;
       if (mine >= QUIZ_PER_DAY) return json_({ ok: false, error: 'limit' });
       const id = Utilities.getUuid().slice(0, 8);
-      sheet_('quizzes', QUIZ_COLS).appendRow(cells_([id, now, clientId, q, ok, ng[0], ng[1], ng[2], note, '', '', str_(body.appVersion, 10)]));
+      sheet_('quizzes', QUIZ_COLS).appendRow([id, now, clientId].concat([q, ok, ng[0], ng[1], ng[2], note].map(qtxt_), ['', '', str_(body.appVersion, 10)]));
       return json_({ ok: true, id: id });
     }
     if (body.type === 'quiz_report') {
@@ -436,6 +459,26 @@ function doPost(e) {
       const key = clientId + '/' + id, sh = sheet_('quiz_reports', QREPORT_COLS);
       if (!sh.getRange('A:A').createTextFinder(key).matchEntireCell(true).findNext()) sh.appendRow(cells_([key, id, str_(body.reason, 200), now.toISOString()]));
       return json_({ ok: true });
+    }
+    // チャレンジの記録を受け取る（今週・全期間の自己ベストより良いときだけ書き換える）→ 順位を返す
+    if (body.type === 'quiz_score' || body.type === 'quiz_rank') {
+      const mode = Number(body.mode);
+      if (QSCORE_MODES.indexOf(mode) < 0) return json_({ ok: false, error: 'bad mode' });
+      if (body.type === 'quiz_score') {
+        const right = body.right, ms = body.ms;
+        if (!Number.isInteger(right) || right < 0 || right > mode || !Number.isInteger(ms) || ms < mode * QSCORE_MIN_MS_PER_Q || ms > QSCORE_MAX_MS) return json_({ ok: false, error: 'bad score' });
+        const sh = sheet_('quiz_scores', QSCORE_COLS), t = now.getTime(), rec = { right: right, ms: ms };
+        const rows = [qWeek_(t), 'all'].map(period => { const key = clientId + '|' + mode + '|' + period, hit = sh.getRange('A:A').createTextFinder(key).matchEntireCell(true).findNext();
+          return { key: key, period: period, row: hit ? hit.getRow() : 0, v: hit ? sh.getRange(hit.getRow(), 1, 1, QSCORE_COLS.length).getValues()[0] : null }; });
+        // 前に送ってから、その記録の時間もたっていない（1回解き終える前にまた届いた）ものは受け付けない
+        if (rows.some(x => x.v && t - (Date.parse(x.v[7]) || 0) < ms)) return json_({ ok: false, error: 'too fast' });
+        rows.forEach(x => {
+          if (!x.row) sh.appendRow(cells_([x.key, clientId, mode, x.period, right, ms, now.toISOString(), now.toISOString()]));
+          else if (qBetter_(rec, { right: Number(x.v[4]) || 0, ms: Number(x.v[5]) || 0 })) sh.getRange(x.row, 5, 1, 4).setValues([[right, ms, now.toISOString(), now.toISOString()]]);
+          else sh.getRange(x.row, 8).setValue(now.toISOString());
+        });
+      }
+      return json_(qBoards_(mode, clientId));
     }
     // 管理人が問題を ok（公開）・ng（出さない）にする（合言葉は INBOX_KEY。tools/quiz_review.py から）
     if (body.type === 'quiz_judge') {
@@ -452,11 +495,28 @@ function doPost(e) {
         const nv = [fix.q != null ? str_(fix.q, QUIZ_MAX_Q) : cur[0], fix.ok != null ? str_(fix.ok, QUIZ_MAX_C) : cur[1],
           ng[0] != null ? str_(ng[0], QUIZ_MAX_C) : cur[2], ng[1] != null ? str_(ng[1], QUIZ_MAX_C) : cur[3], ng[2] != null ? str_(ng[2], QUIZ_MAX_C) : cur[4],
           fix.note != null ? str_(fix.note, QUIZ_MAX_NOTE) : cur[5]];
-        r.setValues([cells_(nv)]);
+        r.setValues([nv.map(x => qtxt_(String(x)))]);
       }
       sh.getRange(hit.getRow(), 10, 1, 2).setValues([[v, now.toISOString()]]);
       CacheService.getScriptCache().remove('quizzes');
       return json_({ ok: true });
+    }
+    // 戦績の表の整理（12/17 長期運営）：同じ戦績が何度も送られて行が増え続けるので、端末ID＋戦績IDごとに一番新しい行だけ残す（数え方は statsBase_ と同じなので、統計の数字は変わらない）
+    // 合言葉は INBOX_KEY。dry＝数えるだけ。tools/backup.py --compact から、手元に控えを取ったあとでだけ呼ぶ
+    if (body.type === 'runs_compact') {
+      const key = PropertiesService.getScriptProperties().getProperty('INBOX_KEY');
+      if (!key || String(body.key || '') !== key) return json_({ ok: false, error: 'forbidden' });
+      const sh = sheet_('runs', RUN_COLS), n = sh.getLastRow() - 1;
+      if (n < 1) return json_({ ok: true, rows: 0, keep: 0 });
+      const values = sh.getRange(2, 1, n, RUN_COLS.length).getValues(), latest = {};
+      values.forEach((v, i) => { const k = v[1] + '/' + v[2]; if (latest[k] == null || v[13] >= values[latest[k]][13]) latest[k] = i; });
+      const keepIdx = Object.keys(latest).map(k => latest[k]).sort((a, b) => a - b), keep = keepIdx.map(i => values[i]);
+      if (body.dry || keep.length === n) return json_({ ok: true, dry: !!body.dry, rows: n, keep: keep.length });
+      sh.getRange(2, 1, n, RUN_COLS.length).clearContent();
+      sh.getRange(2, 1, keep.length, RUN_COLS.length).setValues(keep);
+      if (n > keep.length) sh.deleteRows(keep.length + 2, n - keep.length);
+      CacheService.getScriptCache().remove('stats');
+      return json_({ ok: true, rows: n, keep: keep.length });
     }
     if (body.type === 'build_report') {
       const presetId = str_(body.id, 60);
@@ -497,6 +557,7 @@ function doGet(e) {
   if (type === 'rendalog') return rendaLogGet_(prm);
   if (type === 'runsaudit') return runsAudit_(prm);
   if (type === 'lordstyle') return lordStyle_(prm);
+  if (type === 'dump') return dump_(prm);
   if (type !== 'stats') return json_({ ok: true, app: 'yoru-no-konseki' });
   const ymd = x => (/^\d{4}-\d{2}-\d{2}$/.test(String(x || '')) ? String(x) : '');
   const from = ymd(prm.from), to = ymd(prm.to);
@@ -530,7 +591,7 @@ function statsOut_(latest, from, to, fMode, fDepth, fParty) {
   const out = { ok: true, updatedAt: Date.now(), range: { from: from, to: to }, filter: { mode: fMode, depth: fDepth, party: fParty || '' }, players: 0, total: { n: 0, w: 0 }, lord: {}, char: {}, lordChar: {}, style: {}, weapon: {}, depth: {}, party: {},
     byDate: {}, charStyle: {},  // 12/16：使っていない charDepth・charWeapon・charDepthW・charWeaponW・charParty・partyW・trend は数えるのをやめた（表には全部残っているので、要るときは戻せる）
     // 分析用（勝敗つき）：型・武器・深度・人数ごと、敗北した場所、夜の王／夜渡りごとの深度・人数・武器、日ごとの推移
-    styleW: {}, weaponW: {}, depthW: {}, loss: {}, lordLoss: {}, lordDepth: {}, lordStyleW: {}, lordWeaponW: {}, lordFoe: {}, lordCharStyleW: {}, unk: { lord: {}, lordChar: {}, lordDepth: {}, lordParty: {}, lordStyleW: {}, lordCharStyleW: {}, lordWeaponW: {}, lordLoss: {}, lordFoe: {}, real: {} }, styleWeaponW: {}, lordParty: {}, lordCharM: {}, matchW: {}, mateW: {}, lossBy: { d1: {}, d2: {} }, foeCharD: { d1: {}, d2: {} }, foeStyleD: { d1: {}, d2: {} }, foeChar: {}, foeStyle: {} };  // foeChar・foeStyle＝倒された夜の強敵ごとの、負けた夜渡り・型
+    styleW: {}, weaponW: {}, depthW: {}, loss: {}, lordLoss: {}, lordDepth: {}, lordFoe: {}, lordCharStyleW: {}, unk: { lord: {}, lordChar: {}, lordDepth: {}, lordParty: {}, lordCharStyleW: {}, lordLoss: {}, lordFoe: {}, real: {} }, styleWeaponW: {}, lordParty: {}, lordCharM: {}, matchW: {}, mateW: {}, lossBy: { d1: {}, d2: {} }, foeCharD: { d1: {}, d2: {} }, foeStyleD: { d1: {}, d2: {} }, foeChar: {}, foeStyle: {} };  // foeChar・foeStyle＝倒された夜の強敵ごとの、負けた夜渡り・型
   const add2 = (map, a, b, win) => add(map[a] || (map[a] = {}), b, win);
   const since = Utilities.formatDate(new Date(Date.now() - 14 * 864e5), 'Asia/Tokyo', 'yyyy-MM-dd');
   const inc = (map, a, b) => { const m = map[a] || (map[a] = {}); m[b] = (m[b] || 0) + 1; };
@@ -576,52 +637,70 @@ function statsOut_(latest, from, to, fMode, fDepth, fParty) {
         inc(out.foeCharD[la], String(v[16]), v[9]); if (v[14]) inc(out.foeStyleD[la], String(v[16]), v[14]); } }  // 1日目・2日目それぞれの、負けた夜渡り・型（12/1）
     add2(out.lordDepth, lord, dk, win);
     if (v[14] && v[15]) add2(out.styleWeaponW, v[14], v[15], win);
-    if (v[14]) { add2(out.lordStyleW, lord, v[14], win); add2(out.lordCharStyleW, lord + '/' + v[9], v[14], win); } if (v[15]) add2(out.lordWeaponW, lord, v[15], win);  // 夜の王ごとの型・武器（12/16 夜の王 分析）  // 型ごとのメイン武器（統計の型を開いたときの内訳）
+    if (v[14]) add2(out.lordCharStyleW, lord + '/' + v[9], v[14], win);  // 12/17：夜の王ごとの型・武器（lordStyleW・lordWeaponW）は「何で戦う？」を外したので数えない  // 夜の王ごとの型・武器（12/16 夜の王 分析）  // 型ごとのメイン武器（統計の型を開いたときの内訳）
     if (v[8]) add2(out.lordParty, lord, v[8], win);
     // ボス不明だった試合（12/16 夜の王 分析）：flags（Y列）に bossUnknown がある試合を、夜の王の代わりに unknown として unk に数える。real＝正体の夜の王
     if (String(v[24] || '').split(',').indexOf('bossUnknown') >= 0) { const U = out.unk, uk = 'unknown' + (v[5] === true || v[5] === 'TRUE' ? ':ever' : '');
       add(U.lord, uk, win); add(U.lordChar, uk + '/' + v[9], win); add2(U.lordDepth, uk, dk, win); if (v[8]) add2(U.lordParty, uk, v[8], win);
-      if (v[14]) { add2(U.lordStyleW, uk, v[14], win); add2(U.lordCharStyleW, uk + '/' + v[9], v[14], win); } if (v[15]) add2(U.lordWeaponW, uk, v[15], win); add2(U.real, uk, v[4], win);
+      if (v[14]) add2(U.lordCharStyleW, uk + '/' + v[9], v[14], win); add2(U.real, uk, v[4], win);
       if (!win) { const la2 = v[11] || 'unknown'; inc(U.lordLoss, uk, la2); if ((la2 === 'd1' || la2 === 'd2') && v[16]) inc(U.lordFoe[uk] || (U.lordFoe[uk] = {}), la2, String(v[16])); } }
   });
   out.players = Object.keys(players).length;
   // 夜の王ごとの型・武器は [回数, 勝ち] の短い形にする（前もって数えた結果は1つ100KBまでしか置けないため。12/16）
-  [out, out.unk].forEach(o => ['lordStyleW', 'lordWeaponW', 'lordCharStyleW'].forEach(key => Object.keys(o[key]).forEach(l => Object.keys(o[key][l]).forEach(k => { const x = o[key][l][k]; o[key][l][k] = [x.n, x.w]; }))));
+  [out, out.unk].forEach(o => ['lordCharStyleW'].forEach(key => Object.keys(o[key]).forEach(l => Object.keys(o[key][l]).forEach(k => { const x = o[key][l][k]; o[key][l][k] = [x.n, x.w]; }))));
   return out;
 }
 
 // 夜の王 分析の「誰で行く？」で夜渡りを開いたときの、型ごとの武器種・狙い・系統（12/17 てち）。みんなの統計に足すと大きすぎるので、開いたときにその夜の王×夜渡りの分だけ返す
 // lord＝夜の王の id か unknown（ボス不明）。通常と常夜の両方（:ever）を返す。期間（from・to）と人数（party）は stats と同じ絞り方。答え：{ x: { '夜の王[:ever]': { 型: { wt: {武器種: [回数,勝ち]}, tg: {狙い: […]}, sp: {系統: […]} } } } }（入れていないものは '' に数える）
+// 表を1回読んで、全部の夜の王×夜渡りをまとめて数え、作り置きに入れる（1つ数えるのも全部数えるのも、表を読む時間がほとんど。10分ごとの precomputeStats でも全期間・30日・7日・今日を前もって数える。12/17）
+const lsKey_ = (lordId, cid, from, to, fParty) => 'ls:' + lordId + '/' + cid + ':' + from + ':' + to + '#' + (fParty || '');
+function lordStyleAll_(latest, from, to, fParty) {
+  const by = {}, perDay = {}, dayKey = v => v[1] + '/' + String(v[3]).slice(0, 10);
+  Object.keys(latest).forEach(k => { const v = latest[k]; if (!(v[12] === true || v[12] === 'TRUE')) perDay[dayKey(v)] = (perDay[dayKey(v)] || 0) + 1; });
+  const add = (m, k, win) => { const a = m[k] || (m[k] = [0, 0]); a[0]++; if (win) a[1]++; };
+  const list = (s, sep) => String(s || '').split(sep).map(t => t.trim()).filter(Boolean);
+  Object.keys(latest).forEach(k => {
+    const v = latest[k];
+    if (v[12] === true || v[12] === 'TRUE' || perDay[dayKey(v)] > MAX_RUNS_PER_DAY || !v[9] || !v[14]) return;
+    const day = String(v[3]).slice(0, 10);
+    if ((from && day < from) || (to && day > to)) return;
+    if (fParty === 'multi' ? (!v[8] || v[8] === 'solo') : fParty ? v[8] !== fParty : false) return;
+    const ever = v[5] === true || v[5] === 'TRUE' ? ':ever' : '', win = v[10] === 'win';
+    const wts = list(v[32], ','), tgs = list(v[33], '／'), sps = list(v[31], ',');
+    const put = (lordId, key) => { const C = by[lordId + '/' + v[9]] || (by[lordId + '/' + v[9]] = {}), L = C[key] || (C[key] = {}), S = L[v[14]] || (L[v[14]] = { wt: {}, tg: {}, sp: {} });
+      (wts.length ? wts : v[15] && String(v[15]).indexOf('・') < 0 ? [String(v[15])] : ['']).forEach(t => add(S.wt, t, win));  // 武器種（前の記録はメイン武器。得意武器をつないだ名前は「入れていない」）
+      (tgs.length ? tgs : ['']).forEach(t => add(S.tg, t, win)); (sps.length ? sps : ['']).forEach(t => add(S.sp, t, win)); };
+    put(String(v[4]), String(v[4]) + ever);
+    if (String(v[24] || '').split(',').indexOf('bossUnknown') >= 0) put('unknown', 'unknown' + ever);
+  });
+  const out = {};
+  Object.keys(by).forEach(lc => { const i = lc.indexOf('/'), text = JSON.stringify({ ok: true, x: by[lc] }); if (text.length < 95000) out[lsKey_(lc.slice(0, i), lc.slice(i + 1), from, to, fParty)] = text; });
+  return out;
+}
 function lordStyle_(prm) {
   const lordId = /^[a-z0-9_]{1,30}$/.test(String(prm.lord || '')) ? String(prm.lord) : '', cid = /^[a-z0-9_]{1,30}$/.test(String(prm.char || '')) ? String(prm.char) : '';
   if (!lordId || !cid) return json_({ ok: false, error: 'bad' });
   const ymd = x => (/^\d{4}-\d{2}-\d{2}$/.test(String(x || '')) ? String(x) : ''), from = ymd(prm.from), to = ymd(prm.to);
   const fParty = ['solo', 'duo', 'trio', 'multi'].indexOf(prm.party) >= 0 ? prm.party : '';
-  const cacheKey = 'ls:' + lordId + '/' + cid + ':' + from + ':' + to + '#' + fParty, cache = CacheService.getScriptCache(), hit = cache.get(cacheKey);
+  const key = lsKey_(lordId, cid, from, to, fParty), cache = CacheService.getScriptCache(), hit = cache.get(key);
   if (hit) return ContentService.createTextOutput(hit).setMimeType(ContentService.MimeType.JSON);
-  const latest = statsBase_(), x = {}, perDay = {};
-  const dayKey = v => v[1] + '/' + String(v[3]).slice(0, 10);
-  Object.keys(latest).forEach(k => { const v = latest[k]; if (!(v[12] === true || v[12] === 'TRUE')) perDay[dayKey(v)] = (perDay[dayKey(v)] || 0) + 1; });
-  const add = (m, k, win) => { const a = m[k] || (m[k] = [0, 0]); a[0]++; if (win) a[1]++; };
-  Object.keys(latest).forEach(k => {
-    const v = latest[k];
-    if (v[12] === true || v[12] === 'TRUE' || perDay[dayKey(v)] > MAX_RUNS_PER_DAY || String(v[9]) !== cid || !v[14]) return;
-    const day = String(v[3]).slice(0, 10);
-    if ((from && day < from) || (to && day > to)) return;
-    if (fParty === 'multi' ? (!v[8] || v[8] === 'solo') : fParty ? v[8] !== fParty : false) return;
-    const ever = v[5] === true || v[5] === 'TRUE' ? ':ever' : '';
-    const key = lordId === 'unknown' ? (String(v[24] || '').split(',').indexOf('bossUnknown') >= 0 ? 'unknown' + ever : '') : (String(v[4]) === lordId ? lordId + ever : '');
-    if (!key) return;
-    const win = v[10] === 'win', L = x[key] || (x[key] = {}), S = L[v[14]] || (L[v[14]] = { wt: {}, tg: {}, sp: {} });
-    const list = (s, sep) => String(s || '').split(sep).map(t => t.trim()).filter(Boolean);
-    const wts = list(v[32], ','), tgs = list(v[33], '／'), sps = list(v[31], ',');
-    (wts.length ? wts : v[15] && String(v[15]).indexOf('・') < 0 ? [String(v[15])] : ['']).forEach(t => add(S.wt, t, win));  // 武器種（前の記録はメイン武器。得意武器をつないだ名前は「入れていない」）
-    (tgs.length ? tgs : ['']).forEach(t => add(S.tg, t, win));
-    (sps.length ? sps : ['']).forEach(t => add(S.sp, t, win));
-  });
-  const text = JSON.stringify({ ok: true, x: x });
-  if (text.length < 95000) cache.put(cacheKey, text, 600);
-  return ContentService.createTextOutput(text).setMimeType(ContentService.MimeType.JSON);
+  const all = lordStyleAll_(statsBase_(), from, to, fParty);
+  try { cache.putAll(all, 600); } catch (err) { /* 置けなくても答えは返す */ }
+  return ContentService.createTextOutput(all[key] || JSON.stringify({ ok: true, x: {} })).setMimeType(ContentService.MimeType.JSON);
+}
+
+// 控え（12/17 長期運営）：合言葉（INBOX_KEY）が合うときだけ、表の中身をそのまま返す。tools/backup.py が手元のパソコンに月ごとに保存する
+function dump_(prm) {
+  const key = PropertiesService.getScriptProperties().getProperty('INBOX_KEY');
+  if (!key || String(prm.key || '') !== key) return json_({ ok: false, error: 'forbidden' });
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!prm.sheet) return json_({ ok: true, sheets: ss.getSheets().map(sh => sh.getName()) });
+  const sh = ss.getSheetByName(String(prm.sheet));
+  if (!sh) return json_({ ok: false, error: 'no sheet' });
+  const start = Math.max(1, Number(prm.start) || 1), n = Math.min(Math.max(0, sh.getLastRow() - start + 1), 20000), w = sh.getLastColumn();
+  const rows = n > 0 && w > 0 ? sh.getRange(start, 1, n, w).getValues().map(r => r.map(c => (c instanceof Date ? c.toISOString() : c))) : [];
+  return json_({ ok: true, sheet: sh.getName(), start: start, last: sh.getLastRow(), rows: rows });
 }
 
 // 前もって数えておく（12/5 ユーザーが決めた：期間を変えるたびに全部を数え直すと10秒かかるため）
@@ -644,7 +723,10 @@ function precomputeStats() {
     const text = JSON.stringify(statsOut_(latest, f, t, m, d, p));
     if (text.length < 95000) put[statsKey_(f, t, m, d, p)] = text;
   })));
+  // 夜の王 分析の型の内訳（武器種・狙い・系統）も、全人数で4つの期間を前もって数える（開いたときの待ち時間をなくす。12/17）
+  // 別に置く（こちらが置けなくても、みんなの統計の作り置きは壊さない）
   CacheService.getScriptCache().putAll(put, 1200);
+  periods.forEach(([f, t]) => { if (Date.now() - now > 280e3) return; try { CacheService.getScriptCache().putAll(lordStyleAll_(latest, f, t, ''), 1200); } catch (err) { /* 置けなかったら開いたときに数える */ } });
 }
 const statsKey_ = (from, to, fMode, fDepth, fParty) => 'stats' + (from || to ? ':' + from + ':' + to : '') + (fMode || fDepth ? '|' + fMode + ':' + fDepth : '') + (fParty ? '#' + fParty : '');
 // 時間の引き金をつける（エディタで1回だけ実行する。もう付いていれば何もしない）

@@ -14,7 +14,7 @@ const KINDS = ['武器', '戦技', '祈祷', '魔術'];
 const STAT = 'ステ';  // 相対表の条件だけにある「ステ」（12/16）：夜渡りごとのステータスの表。S.kind は変えず S.relStat で覚える
 const statMode = () => S.view === 'table' && !!S.relStat;  // 武器は 12/12 から（基礎攻撃力・補正の強さ・伸びの曲線・MV から計算）
 const DEF = { cid: 'revenant', lv: 15, swaps: [], kind: '祈祷', spell: '獣爪', charge: false,
-  cat: { '祈祷': '指の聖印', '魔術': '隠者の杖' }, rar: 'コモン', hits: {}, dot: true, enemyHp: 360, effs: [], killMode: 'add', wtype: '刀', wname: '打刀', wrar: 0, two: false, atk: null, art: null, view: 'one', relSw: {} };
+  cat: { '祈祷': '指の聖印', '魔術': '隠者の杖' }, rar: 'コモン', hits: {}, dot: true, enemyHp: 360, effs: [], killMode: 'add', wtype: '刀', wname: '打刀', wrar: 0, two: false, atk: null, art: null, view: 'one', relSw: {}, relFx: {} };
 const LS = 'yowatari-nikki-calc';
 let S = (() => { try { const s = { ...DEF, ...JSON.parse(localStorage.getItem(LS) || '{}') }; if (!KINDS.includes(s.kind)) s.kind = DEF.kind; return s; } catch { return { ...DEF }; } })();
 const save = () => { try { localStorage.setItem(LS, JSON.stringify(S)); } catch { /* 残せない環境でも動く */ } };
@@ -31,6 +31,33 @@ const IDX = Object.fromEntries(D.stats.map((k, i) => [k, i]));
 if (!D.effects.some(e => e.id === 'hm1')) D.effects.push(
   { id: 'hm1', fid: 'hm1', name: '近接攻撃力上昇（ハルモニアの遺物）', tier: '', kind: '通常', what: '近接攻撃力', v: 6, stack: 'できる', cond: '常時', kill: false },
   { id: 'hm2', fid: 'hm2', name: '戦技攻撃力上昇（ハルモニアの遺物）', tier: '', kind: '通常', what: '戦技攻撃力', v: 15, stack: 'できる', cond: '常時', kill: false });
+// アーツ・スキル・道具・敵への弱体（12/17 おたより）。数字は神攻略wiki（夜渡りの各ページ・「道具」の表）。道具の段は学者のアイテムLv（ほかの夜渡りは Lv1）
+// 1つの効果は1回だけ（stack: できない）。【夜渡り】で始まるものは、その夜渡りだけ。味方からもらえるもの（トーテム・ステラなど）は誰でも選べる
+// grp：ピッカーの見出し。what '武器攻撃'＝魔術・祈祷には効かない（トーテム・ステラ）
+{ const A = (id, grp, name, what, tiers, cond = '常時') => tiers.map(([tier, v], i) => ({ id: `ax-${id}${tiers.length > 1 ? '-' + i : ''}`, fid: `ax-${id}`, name, tier, kind: '通常', src: 'アーツ等', grp, what, v, stack: 'できない', cond, kill: false }));
+  if (!D.effects.some(e => e.src === 'アーツ等')) D.effects.push(
+    ...A('totem', 'アーツ・スキル', 'トーテム・ステラ（無頼漢のアーツ）', '武器攻撃', [['', 15]], '墓石を出したとき近くにいた味方も・30秒・魔術と祈祷には効かない'),
+    ...A('tousou', 'アーツ・スキル', '【無頼漢】闘争心（アビリティ）', '攻撃力（全体）', [['', 50]], 'HP25%以下で10秒'),
+    ...A('futou', 'アーツ・スキル', '【執行者】不撓（アビリティ）', '攻撃力（全体）', [['', 20]], '状態異常から回復して20秒'),
+    ...A('trance', 'アーツ・スキル', '【葬儀屋】トランス（スキル）', '攻撃力（全体）', [['スキル中', 10], ['命中を重ねたあと', 21]], '8秒（強化で15秒）・魔術・祈祷にも効く'),
+    ...A('meat', '道具（学者はLvで強くなる）', '勇者の肉塊', '物理攻撃力', [['Lv1', 20], ['Lv2', 30], ['Lv3', 30]], '30秒・味方にも'),
+    ...A('meat3', '道具（学者はLvで強くなる）', '勇者の肉塊（学者Lv3の属性の分）', '属性攻撃力', [['', 20]], '学者のLv3だけ'),
+    ...A('kyonetsu', '道具（学者はLvで強くなる）', '狂熱の香薬', '物理攻撃力', [['Lv1', 35], ['Lv2', 45], ['Lv3', 45]], '60秒・受けるダメージも1.25倍'),
+    ...A('kouyou', '道具（学者はLvで強くなる）', '高揚の香り', '物理攻撃力', [['Lv1', 10], ['Lv2', 20], ['Lv3', 20]], '40秒・香粉に触れた味方にも'),
+    ...[['mag', '魔力'], ['fire', '炎'], ['thun', '雷'], ['holy', '聖']].flatMap(([id, el]) => A('drop-' + id, '道具（学者はLvで強くなる）', `${el}纏いの割れ雫`, `${el}攻撃力`, [['Lv1', 20], ['Lv2', 30], ['Lv3', 30]], '120秒')),
+    ...A('renkyoku', '道具（学者はLvで強くなる）', '連棘の割れ雫（いちばん高いとき）', '攻撃力（全体）', [['', 49]], '攻撃が続くほど上がる・最大の値'),
+    ...A('ryusho', '道具（学者はLvで強くなる）', '竜傷脂', '物理攻撃力', [['Lv1', 10], ['Lv2', 10], ['Lv3', 15]], '竜への特効はこの計算に入れていない'),
+    ...A('mark', '敵への弱体', '弱点（鉄の目のマーキング）', '攻撃力（全体）', [['', 10]], '敵が受けるダメージ・約17秒'),
+    ...A('rakuin', '敵への弱体', '血の烙印（隠者のアーツ）', '攻撃力（全体）', [['', 15]], '敵が受けるダメージ（約）・約14秒'),
+    ...A('tankyu', '敵への弱体', '探究の進み100%（学者のスキル）', '攻撃力（全体）', [['', 60]], '敵が受けるダメージ・10秒の間に一度だけ')); }
+// 付帯効果には「+1」「+3」のような段階の名前がない（遺物だけ）。値は武器のレア度で決まる（12/17 てち：白・青・紫と金）
+// 3段階のものはレア度、レア度の分からない2段階のもの（深き夜）は値（6%など）を、段階の欄に出す。id（b82+1 など）は変えない
+{ const fam = {}; D.effects.filter(e => e.src === '付帯' && e.tier).forEach(e => (fam[e.kind + '|' + e.name] ||= []).push(e));
+  Object.values(fam).forEach(l => { l.sort((a, b) => Math.abs(a.v) - Math.abs(b.v)); l.forEach((e, i) => { e.tier = l.length === 3 ? ['白', '青', '紫・金'][i] : `${Math.abs(e.v)}%`; e.rar = true; }); }); }
+// 夜渡り専用の遺物など、wiki が「1.16倍」のように倍率で書いている効果は、v に 1.16 のまま入っていて +1.16% で計算されていた。+16% に直す
+// （12/18 管理人。神攻略wiki「遺物効果」で、7つとも「○倍」の表記と確認。ほかの効果は % の表記なので 1〜2 の値はない）
+D.effects.forEach(e => { if (e.v > 1 && e.v < 2 && /攻撃力/.test(e.what)) e.v = Math.round((e.v - 1) * 1000) / 10; });
+const tierTxt = m => m.rar ? `（${m.tier}）` : m.tier;  // 計算の内訳で名前のうしろに付ける形
 const EFF = Object.fromEntries(D.effects.map(e => [e.id, e]));
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const f1 = n => (Math.round(n * 10) / 10).toLocaleString('ja-JP', { maximumFractionDigits: 1 });
@@ -81,6 +108,7 @@ function whyNot(m, e, sp) {
   if (m.what === '祈祷のタメ') return S.kind === '祈祷' && sp.charge ? '' : '祈祷をためたときだけ';
   if (m.what === '魔術のタメ') return S.kind === '魔術' && sp.charge ? '' : '魔術をためたときだけ';
   if (m.what === '魔術・祈祷') return '';
+  if (m.what === '武器攻撃') return '魔術・祈祷には効かない';
   const clsNg = kind => m.name.includes('○○') && !(sp.cls || []).includes(e.variant) ? `「${e.variant}の${kind}」に入っていない` : '';
   if (m.what === '祈祷攻撃力') return S.kind !== '祈祷' ? '祈祷だけに効く' : clsNg('祈祷');
   if (m.what === '魔術攻撃力') return S.kind !== '魔術' ? '魔術だけに効く' : clsNg('魔術');
@@ -183,7 +211,7 @@ function whyNotW(m, e) {
   if (who && who !== charName(S.cid)) return `${who}だけの効果`;
   if (['祈祷のタメ', '魔術のタメ', '魔術攻撃力', '祈祷攻撃力', '魔術・祈祷'].includes(m.what)) return '魔術・祈祷だけに効く';
   if (m.name === '○○の攻撃力上昇') return atk.ex ? '妖刀には効かない（wiki）' : e.variant === w[1] ? '' : `${e.variant || '○○'}だけに効く`;
-  if (atk.ex && m.what === '両手持ち') return '妖刀には効かない';
+  if (atk.ex && m.what === '両手持ち') return '';  // 妖刀には両手持ちの攻撃力上昇が乗る（12/17 おたより・てちの確認。戦技でも妖刀だけは別）
   const k = atk.kind || '';
   const rule = { '近接攻撃力': [!BOWS.includes(w[1]), '近接武器だけ'], '射撃': [BOWS.includes(w[1]), '弓・クロスボウだけ'], '戦技攻撃力': [k === '戦技', '戦技だけに効く'],
     '両手持ち': [S.two && k !== '戦技', k === '戦技' ? '戦技には効かない' : '両手持ちのときだけ'], 'タメ攻撃': [k.includes('ため'), 'タメ攻撃だけ'], 'ジャンプ攻撃': [k.includes('ジャンプ'), 'ジャンプ攻撃だけ'], 'ダッシュ攻撃': [k.includes('ダッシュ'), 'ダッシュ攻撃だけ'],
@@ -225,7 +253,7 @@ function calcW() {
   let vars = null;
   if (S.kind === '戦技') { const L = atkList(w0).filter(m => m.kind === '戦技' && m.b === S.art); if (L.length > 1) vars = L.map(m => ({ label: varLabel(m), v: dmgFor(m) })); }
   if (!vars && atk.wave) vars = [{ label: '直当て', sub: `刃＋${atk.wave.name}`, v: total }, { label: '遠距離', sub: `${atk.wave.name}だけ`, v: waveOf(atk) * mulOf(0) }];
-  for (const r of rows) steps.push([`${r.m.name.replace('○○', r.e.variant || '○○')}${r.m.tier}${r.m.kill ? `（${r.n}体）` : r.n > 1 ? ` ×${r.n}` : ''}`, r.why || (r.el && A.els.length > 1 ? `${r.el.map(x => ELN[x]).join('・')}の分だけ` : ''), r.why ? '—' : fx(r.x), r.why ? 'off' : 'x']);
+  for (const r of rows) steps.push([`${r.m.name.replace('○○', r.e.variant || '○○')}${tierTxt(r.m)}${r.m.kill ? `（${r.n}体）` : r.n > 1 ? ` ×${r.n}` : ''}`, r.why || (r.el && A.els.length > 1 ? `${r.el.map(x => ELN[x]).join('・')}の分だけ` : ''), r.why ? '—' : fx(r.x), r.why ? 'off' : 'x']);
   if (st.unk.size) warn.push(st.unk.has('all') ? 'この Lv の遺物の値は wiki にない（遺物なしで計算）' : `${[...st.unk].join('・')}の変わる量は wiki にない`);
   if (atk.fb) warn.push(`${w[0]}の${atk.kind}のモーション値は wiki の表にないので、同じ武器種の${WPN.mv.rep[WPN.mv.byType[w[1]]] || '代表'}の値で計算`);
   else if (atk.kind !== '戦技' && WPN.mv.byName[w[0]] == null) warn.push(`${w[0]}のモーション値は wiki の表にないので、同じ武器種の${WPN.mv.rep[mvGroup(w)] || '代表'}の値で計算`);
@@ -247,7 +275,7 @@ function calc() {
   const rows = S.effs.map((e, i) => { const m = EFF[e.id]; if (!m || m.what === '能力値') return null; const why = whyNot(m, e, sp), { x, n } = factorOf(m, e); if (!why) mul *= x; return { e, m, n, x, why, i }; }).filter(Boolean);
   let base = one * hits, total = base * mul;
   if (sp.dot && S.dot) { extra = S.enemyHp * DOT_PCT / 100; warn.push('燃焼の量は推測（本編の「最大HPの2.5%」）。木人では約9だった'); }
-  for (const r of rows) steps.push([`${r.m.name.replace('○○', r.e.variant || '○○')}${r.m.tier}${r.m.kill ? `（${r.n}体）` : r.n > 1 ? ` ×${r.n}` : ''}`, r.why || '', r.why ? '—' : fx(r.x), r.why ? 'off' : 'x']);
+  for (const r of rows) steps.push([`${r.m.name.replace('○○', r.e.variant || '○○')}${tierTxt(r.m)}${r.m.kill ? `（${r.n}体）` : r.n > 1 ? ` ×${r.n}` : ''}`, r.why || '', r.why ? '—' : fx(r.x), r.why ? 'off' : 'x']);
   if (extra) { steps.push(['＋ 燃焼の1回目', `敵の最大HP ${S.enemyHp.toLocaleString('ja-JP')} × ${DOT_PCT}%（推測）`, f1(extra), 'x']); total += extra; base += extra; }
   if (st.unk.size) warn.push(st.unk.has('all') ? 'この Lv の遺物の値は wiki にない（遺物なしで計算）' : `${[...st.unk].join('・')}の変わる量は wiki にない`);
   return { st, sp, steps, warn: [...new Set(warn)], total, base, rows };
@@ -296,9 +324,9 @@ const PK = { open: false, tab: 'relic', q: '', ok: true, exp: '' };
 function families(c) {
   const fam = new Map();
   for (const e of D.effects) {
-    if ((isW() ? /投擲|輝石、重力石アイテム|調香/.test(e.name) : e.sp === false) || (PK.tab === 'buff') !== (e.src === '付帯')) continue;  // 武器のときは武器の効果も出す（アイテムだけの効果は出さない）  // sp: false＝武器・アイテムだけの効果（ビルドの合計用）
+    if ((isW() ? /投擲|輝石、重力石アイテム|調香/.test(e.name) : e.sp === false) || PK.tab !== (e.src === '付帯' ? 'buff' : e.src === 'アーツ等' ? 'act' : 'relic')) continue;  // 武器のときは武器の効果も出す（アイテムだけの効果は出さない）  // sp: false＝武器・アイテムだけの効果（ビルドの合計用）
     const k = `${e.name}|${e.kind === '付帯（デメリット）' ? 'd' : ''}`;  // 同じ名前は1行に（通常と深層も）。デメリットだけ別の行
-    if (!fam.has(k)) fam.set(k, { key: k, name: e.name, kind: e.kind, what: e.what, cond: e.cond, list: [] });
+    if (!fam.has(k)) fam.set(k, { key: k, name: e.name, kind: e.kind, what: e.what, cond: e.cond, grp: e.grp, list: [] });
     fam.get(k).list.push(e);
   }
   const q = PK.q.trim(), out = [];
@@ -330,13 +358,13 @@ function pickerList(c) {
   };
   // 並べ方：いつでも効く → 条件つき → 能力値
   const cond = f => f.list[0].kill || (f.cond && f.cond !== '常時') || (!f.cond && /時|度|中、|発生|状態|ると|毎|連続/.test(f.name.replace('強靭度', '')));
-  const grp = [['いつでも効く', f => f.what !== '能力値' && !cond(f)], ['条件つき', f => f.what !== '能力値' && cond(f)], ['能力値', f => f.what === '能力値']];
+  const grp = PK.tab === 'act' ? ['アーツ・スキル', '道具（学者はLvで強くなる）', '敵への弱体'].map(h => [h, f => f.grp === h]) : [['いつでも効く', f => f.what !== '能力値' && !cond(f)], ['条件つき', f => f.what !== '能力値' && cond(f)], ['能力値', f => f.what === '能力値']];
   return grp.map(([h, test]) => { const xs = fs.filter(test); return xs.length ? `<h3 class="pk-h">${h}<span>${xs.length}</span></h3>${xs.map(row).join('')}` : ''; }).join('');
 }
 const pickerHtml = c => `<button type="button" class="pk-back" data-ca="pk-close" aria-label="閉じる"></button>
   <div class="pk" role="dialog" aria-label="効果を探して足す">
     <div class="pk-head"><b>効果を探して足す</b><span class="pk-count">${S.effs.length ? `${S.effs.length}個 付けている` : ''}</span><button type="button" class="pk-done" data-ca="pk-close">閉じる</button></div>
-    ${seg('pk-tab', [['relic', '遺物'], ['buff', '付帯効果']], PK.tab)}
+    ${seg('pk-tab', [['relic', '遺物'], ['buff', '付帯効果'], ['act', 'アーツ・道具']], PK.tab)}
     <div class="pk-tools"><input type="search" data-ca="pk-q" placeholder="名前で探す（例：聖・タメ）" value="${esc(PK.q)}" enterkeyhint="search"><button type="button" class="tg" data-ca="pk-ok" aria-pressed="${PK.ok}">効くものだけ</button></div>
     <div class="pk-list" id="pk-list">${pickerList(c)}</div>
   </div>`;
@@ -366,9 +394,15 @@ function wSection(c) {
 // ---- 相対表（12/12）：列＝夜渡り10人、行＝「条件」で選んだもの（祈祷・魔術はその系統の全部、武器・戦技は選んだ攻撃・派生）。交わる所にダメージ ----
 // 計算はいつもの calc() を使い、夜渡りと技を1つずつ入れ替えて回す（終わったら元に戻す）。夜渡りごとの能力値の入れ替え（遺物）は列の絵を押して選ぶ
 const RS = { open: null };  // 能力値の入れ替えを選ぶ欄を開いている夜渡り
+// その夜渡りだけの効果（名前が【夜渡り】で始まるもの。能力値は除く）を、同じ効果の段階ごとにまとめて（12/18）
+const ownFx = cid => { const nm = charName(cid), fam = {}; D.effects.forEach(e => { if (e.what !== '能力値' && e.name.startsWith(`【${nm}】`)) (fam[e.fid || e.id] ||= []).push(e); }); return Object.values(fam); };
 function relTable() {
-  const keep = { cid: S.cid, swaps: S.swaps, spell: S.spell, charge: S.charge, atk: S.atk, wname: S.wname, wrar: S.wrar }, chars = D.chars.map(([id]) => id);
-  const runAs = (cid, f) => { S.cid = cid; S.swaps = (S.relSw || {})[cid] || []; try { return f(); } finally { Object.assign(S, keep); } };
+  const keep = { cid: S.cid, swaps: S.swaps, effs: S.effs, spell: S.spell, charge: S.charge, atk: S.atk, wname: S.wname, wrar: S.wrar }, chars = D.chars.map(([id]) => id);
+    // その夜渡りだけの効果（列の絵で選んだもの・12/18 てちの希望）は、その列のときだけ足す。上の「遺物・付帯効果」で同じ効果を付けていたら足さない
+  const runAs = (cid, f) => { S.cid = cid; S.swaps = (S.relSw || {})[cid] || [];
+    const own = ((S.relFx || {})[cid] || []).filter(id => EFF[id] && !keep.effs.some(e => EFF[e.id]?.fid === EFF[id].fid));
+    if (own.length) S.effs = [...keep.effs, ...own.map(id => ({ id, n: 1, variant: '' }))];
+    try { return f(); } finally { Object.assign(S, keep); } };
   let rows = [];
   if (statMode()) {  // ステ（12/16 てちの希望）：行＝HP・FP・スタミナ・生命力〜神秘。遺物・付帯効果は足さない（列の絵で選んだ能力値の入れ替えだけ）
     rows = D.stats.map((label, i) => ({ label, vals: chars.map(cid => runAs(cid, () => { const e = S.effs; S.effs = []; try { return stats().v[i] ?? null; } finally { S.effs = e; } })) }));
@@ -388,20 +422,22 @@ function relTable() {
     const ref = (yotoOnly ? runAs('executor', calc) : calc()), labels = ref.vars ? ref.vars.map(v => v.label) : [ref.atk ? atkName(ref.atk) : '—'];
     rows = labels.map((label, k) => ({ label, vals: per.map(v => v ? v[k] : null) }));
   }
-  const head = chars.map(cid => { const on = ((S.relSw || {})[cid] || []).length > 0, nm = D.chars.find(x => x[0] === cid)[1];
-    return `<th><button type="button" class="rel-char ${on ? 'on' : ''}" data-ca="rel-char" data-v="${cid}" aria-pressed="${RS.open === cid}" aria-label="${esc(nm)}の能力値の入れ替え${on ? '（設定あり）' : ''}" title="${esc(nm)}"><img src="icons/chars/${cid}.png" alt=""></button></th>`; }).join('');
+  const head = chars.map(cid => { const on = ((S.relSw || {})[cid] || []).length > 0 || (!statMode() && ((S.relFx || {})[cid] || []).length > 0), nm = D.chars.find(x => x[0] === cid)[1];
+    return `<th><button type="button" class="rel-char ${on ? 'on' : ''}" data-ca="rel-char" data-v="${cid}" aria-pressed="${RS.open === cid}" aria-label="${esc(nm)}の能力値の入れ替え・専用の効果${on ? '（設定あり）' : ''}" title="${esc(nm)}"><img src="icons/chars/${cid}.png" alt=""></button></th>`; }).join('');
   const body = rows.map(r => { const mx = Math.max(...r.vals.filter(v => v != null).map(Math.round)), mn = Math.min(...r.vals.filter(v => v != null).map(Math.round));  // いちばん低い所は青（12/12）  // 相対表は四捨五入した整数で出す（12/12 てちの決め）
     return `<tr><th>${esc(r.label)}</th>${r.vals.map(v => `<td class="${v == null || r.vals.filter(x => x != null).length < 2 || mx === mn ? '' : Math.round(v) === mx ? 'top' : Math.round(v) === mn ? 'low' : ''}">${v == null ? '—' : Math.round(v).toLocaleString('ja-JP')}</td>`).join('')}</tr>`; }).join('');
   // 夜渡りの絵を押したとき：下から出る小さな画面。入れ替えの遺物ごとに、いまの Lv で何がどれだけ変わるかを出す（12/12 見た目を作り直し）
   let pick = '';
   if (RS.open) {
     const cid = RS.open, nm = D.chars.find(x => x[0] === cid)[1], sw = Object.entries(D.swap[cid] || {}), cur = (S.relSw || {})[cid] || [];
+    const fx = statMode() ? [] : ownFx(cid), curFx = (S.relFx || {})[cid] || [];
+    const fxList = fx.length ? `<div class="rs-sub">${esc(nm)}だけの効果</div><div class="rs-list">${fx.flat().map(x => `<button type="button" class="rs-item" data-ca="rel-fx" data-v="${esc(x.id)}" aria-pressed="${curFx.includes(x.id)}"><i class="rs-check" aria-hidden="true"></i><span class="rs-txt"><b>${esc(x.name.replace(/^【[^】]+】/, ''))}${x.tier ? `<small>・${esc(x.tier)}</small>` : ''}</b><span class="rs-diff"><span class="up">${esc(x.what)} +${x.v}%</span>${x.cond && x.cond !== '常時' ? `<span class="dim">${esc(x.cond)}</span>` : ''}</span></span></button>`).join('')}</div>` : '';
     const diff = x => (x.d?.[S.lv] || []).map((v, k) => v ? `<span class="${v > 0 ? 'up' : 'dn'}">${esc(D.stats[k])} ${v > 0 ? '+' : '−'}${Math.abs(v)}</span>` : '').join('') || '<span class="dim">この Lv の値は wiki にありません</span>';
     pick = `<button type="button" class="pk-back" data-ca="rel-close" aria-label="閉じる"></button>
-      <div class="rs" role="dialog" aria-label="${esc(nm)}の能力値の入れ替え">
-        <div class="rs-head"><img src="icons/chars/${cid}.png" alt=""><div><b>${esc(nm)}</b><small>能力値の入れ替え・Lv${S.lv}</small></div><button type="button" class="pk-done" data-ca="rel-close">閉じる</button></div>
-        <div class="rs-list">${sw.length ? sw.map(([fid, x]) => `<button type="button" class="rs-item" data-ca="rel-sw" data-v="${esc(fid)}" aria-pressed="${cur.includes(fid)}"><i class="rs-check" aria-hidden="true"></i><span class="rs-txt"><b>${esc(x.name)}</b><span class="rs-diff">${diff(x)}</span></span></button>`).join('') : '<p class="calc-empty">入れ替えの遺物はありません</p>'}</div>
-        ${cur.length ? '<button type="button" class="calc-link rs-clear" data-ca="rel-sw-clear">すべて外す</button>' : ''}
+      <div class="rs" role="dialog" aria-label="${esc(nm)}の${fx.length ? '専用の効果と' : ''}能力値の入れ替え">
+        <div class="rs-head"><img src="icons/chars/${cid}.png" alt=""><div><b>${esc(nm)}</b><small>${fx.length ? '' : '能力値の入れ替え・'}Lv${S.lv}</small></div><button type="button" class="pk-done" data-ca="rel-close">閉じる</button></div>
+        ${fxList}${fxList ? '<div class="rs-sub">能力値の入れ替え</div>' : ''}<div class="rs-list">${sw.length ? sw.map(([fid, x]) => `<button type="button" class="rs-item" data-ca="rel-sw" data-v="${esc(fid)}" aria-pressed="${cur.includes(fid)}"><i class="rs-check" aria-hidden="true"></i><span class="rs-txt"><b>${esc(x.name)}</b><span class="rs-diff">${diff(x)}</span></span></button>`).join('') : '<p class="calc-empty">入れ替えの遺物はありません</p>'}</div>
+        ${cur.length || curFx.length ? '<button type="button" class="calc-link rs-clear" data-ca="rel-sw-clear">すべて外す</button>' : ''}
       </div>`;
   }
   return `${pick}<div class="rel-wrap"><table class="rel"><thead><tr><th class="rel-corner">Lv<select data-ca="lv" aria-label="レベル">${opt(Array.from({ length: 15 }, (_, i) => [i + 1, i + 1]), S.lv)}</select></th>${head}</tr></thead><tbody>${body || '<tr><th>—</th></tr>'}</tbody></table></div>`;
@@ -419,7 +455,7 @@ export function calcInner() {
   const deepOf = x => x.kind.includes('深');
   const tierSel = m => m.tier ? `<span class="eff-tier">${esc(m.tier)}</span>` : '';  // 段階は「よく使う」か「効果を探して足す」で選ぶので、行では変えない（12/12 てちの決め）
   const cntBox = (i, txt) => `<div class="cnt"><button type="button" data-ca="dec" data-i="${i}" aria-label="減らす">－</button><b>${txt}</b><button type="button" data-ca="inc" data-i="${i}" aria-label="増やす">＋</button></div>`;
-  const tag = m => m.src === '付帯' ? '<em class="tag">付帯</em>' : sameName(m).some(deepOf) && sameName(m).some(x => !deepOf(x)) ? `<em class="tag">${deepOf(m) ? '裏' : '表'}</em>` : m.kind === '深層' ? '<em class="tag">裏</em>' : '';  // 表＝通常の遺物・裏＝深層の遺物
+  const tag = m => m.src === '付帯' ? '<em class="tag">付帯</em>' : m.src === 'アーツ等' ? `<em class="tag">${m.grp === '敵への弱体' ? '弱体' : m.grp.startsWith('道具') ? '道具' : 'アーツ'}</em>` : sameName(m).some(deepOf) && sameName(m).some(x => !deepOf(x)) ? `<em class="tag">${deepOf(m) ? '裏' : '表'}</em>` : m.kind === '深層' ? '<em class="tag">裏</em>' : '';  // 表＝通常の遺物・裏＝深層の遺物
   const effRows = c.rows.map(r => {
     const vs = VAR(r.m), name = { '夜の侵入者を倒す度、攻撃力上昇': '夜侵入（倒した数）', '封牢の囚を倒す度、攻撃力上昇': '封牢（倒した数）', '近接攻撃力上昇（ハルモニアの遺物）': '近接攻撃力上昇（ハル）', '戦技攻撃力上昇（ハルモニアの遺物）': '戦技攻撃力上昇（ハル）' }[r.m.name] || r.m.name.replace(/^○○の?/, vs ? '' : '○○の');  // 長い名前は短く（元の名前は title）
     return `<div class="eff ${r.why ? 'ng' : ''}"><div class="eff-line">
@@ -454,7 +490,8 @@ export function calcInner() {
     <button type="button" class="add-open" data-ca="pk-open">＋ 効果を探して足す</button>
    `}
   </section>`}
-  ${T ? `<section class="card-sec"><h2 class="calc-h"><i>${ST ? 2 : 3}</i>相対表<button type="button" class="info-btn" data-ca="rel-info" aria-expanded="${!!RS.info}" aria-label="相対表の説明">!</button>${!ST && S.kind === '戦技' ? `<select class="rel-rar" data-ca="relRar" aria-label="レア度">${opt(RORD.map(r => [r, RARN[r]]), S.relRar || 'C')}</select>` : ''}</h2>${RS.info && ST ? '<div class="calc-info rel-info"><p>夜渡りごとの HP・FP・スタミナと能力値です（神攻略wiki のステータス表。遺物なし）。左上でレベルを選べます。</p><p>列の夜渡りの絵を押すと、その夜渡りの能力値の入れ替え（遺物）を反映できます。</p></div>' : ''}${RS.info && !ST ? `<div class="calc-info rel-info">
+  ${T ? `<section class="card-sec"><h2 class="calc-h"><i>${ST ? 2 : 3}</i>相対表<button type="button" class="info-btn" data-ca="rel-info" aria-expanded="${!!RS.info}" aria-label="相対表の説明">!</button>${!ST && S.kind === '戦技' ? `<select class="rel-rar" data-ca="relRar" aria-label="レア度">${opt(RORD.map(r => [r, RARN[r]]), S.relRar || 'C')}</select>` : ''}${(() => { const any = [S.relSw, S.relFx].some(m => Object.values(m || {}).some(l => l.length)); return `<button type="button" class="ghost rel-reset" data-ca="rel-reset"${any ? '' : ' disabled'} aria-label="夜渡りごとに選んだ能力値の入れ替え・専用の効果をすべて戻す">リセット</button>`; })()}</h2>${RS.info && ST ? '<div class="calc-info rel-info"><p>夜渡りごとの HP・FP・スタミナと能力値です（神攻略wiki のステータス表。遺物なし）。左上でレベルを選べます。</p><p>列の夜渡りの絵を押すと、その夜渡りの能力値の入れ替え（遺物）を反映できます。</p></div>' : ''}${RS.info && !ST ? `<div class="calc-info rel-info">
+      <p>列の夜渡りの絵を押すと、その夜渡りだけの効果（トランスなど）と能力値の入れ替えを選べます。</p>
       <p>訓練所でご自身で確かめた場合、数値が若干ずれることがあります。理由は次のとおりです。</p>
       <p>・ゲームの中では、攻撃力やダメージの端数が切り捨てられ、誤差によって、1%前後の差が出ることがあります。（この表は四捨五入）</p>
       <p>・敵の防御やカット率は考慮されていません。（そのうち追加する予定です。お楽しみに。）</p></div>` : ''}${relTable()}</section>` : `<section class="card-sec" id="calc-detail"><h2 class="calc-h"><i>4</i>計算の内訳</h2>
@@ -519,7 +556,9 @@ function on(a, el) {
   if (a === 'rel-info') RS.info = !RS.info;
   if (a === 'rel-char') RS.open = RS.open === v ? null : v;
   if (a === 'rel-close') RS.open = null;
-  if (a === 'rel-sw-clear' && RS.open && S.relSw) S.relSw[RS.open] = [];
+  if (a === 'rel-reset') { S.relSw = {}; S.relFx = {}; RS.open = null; }  // 相対表のリセット（12/18 てち）：列ごとに選んだものを一度に戻す
+  if (a === 'rel-sw-clear' && RS.open) { if (S.relSw) S.relSw[RS.open] = []; if (S.relFx) S.relFx[RS.open] = []; }
+  if (a === 'rel-fx' && RS.open && EFF[v]) { const m = S.relFx || (S.relFx = {}), l = m[RS.open] || [], f = EFF[v].fid; m[RS.open] = l.includes(v) ? l.filter(x => x !== v) : [...l.filter(x => EFF[x]?.fid !== f), v]; }  // 同じ効果の段階は1つだけ
   if (a === 'rel-sw' && RS.open) { const m = S.relSw || (S.relSw = {}), l = m[RS.open] || []; m[RS.open] = l.includes(v) ? l.filter(x => x !== v) : [...l, v]; }
   if (a === 'cid') { S.cid = v; S.swaps = []; if (v !== 'executor' && S.wtype === YOTO) { S.wtype = '刀'; S.wname = null; S.atk = null; } }
   if (a === 'lv') S.lv = +v;
