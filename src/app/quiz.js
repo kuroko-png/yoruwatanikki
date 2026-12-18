@@ -232,15 +232,19 @@ const PRACTICAL = {
     return make('statusEff', L(`${name}に、いちばん効きやすい状態異常は？`, `Which status ailment builds up fastest on ${name}?`), sn(s[0]), s.slice(1).map(sn), line);
   },
   // ボス不明の推理：1日目と2日目の夜ボスから夜の王を当てる（答えが1人に決まる組み合わせだけ）
+  // 12/18 X でのご指摘：ナメレスはDLC以外の夜ボスが全種類出ることがあり、組み合わせも全部は分かっていない（神攻略wiki「夜の王」）。
+  // そのためDLC以外の組み合わせではナメレスを消せない →「ナメレスではないとき」と条件を付ける。1日目がDLCの夜ボスならナメレスはないので条件なし。答えがナメレスの問題は作らない
   bossGuess() {
     const lordName = id => tr('lord', D.LO.find(l => l.id === id)?.name), combos = new Map();
     const add = (lid, d1, d2) => { const k = d1 + '→' + d2; if (!combos.has(k)) combos.set(k, { d1, d2, lords: new Set() }); combos.get(k).lords.add(lid); };
     for (const [lid, a, b, c] of D.BC.NIGHT_PAIRS) for (const d1 of a) for (const d2 of [...b, ...(c || [])]) add(lid, d1, d2);
-    for (const [d1, b] of D.BC.NAMELESS_PAIRS) for (const d2 of b) add('final', d1, d2);
     const one = [...combos.values()].filter(x => x.lords.size === 1), x = pick(one), lid = [...x.lords][0];
-    const d1 = tr('nightboss', x.d1), d2 = tr('nightboss', x.d2);
-    return make('bossGuess', L(`ボス不明。1日目の夜ボスが「${d1}」、2日目が「${d2}」。夜の王は？`, `Unknown boss. Night 1 boss: "${d1}", Night 2 boss: "${d2}". Which Nightlord is it?`), lordName(lid), trs('lord', D.LO.map(l => l.name)),
-      L(`この組み合わせは${lordName(lid)}だけ（ボス不明チェッカーの表から）`, `Only ${lordName(lid)} has this combination`));
+    const dlc = (D.BC.DLC_BOSSES || []).includes(x.d1), d1 = tr('nightboss', x.d1), d2 = tr('nightboss', x.d2);
+    const fin = D.LO.find(l => l.id === 'final')?.name, pool = D.LO.filter(l => dlc || l.id !== 'final').map(l => l.name);
+    const cond = dlc ? '' : L('（ナメレスではないとき）', ' (assuming it is not Heolstor)');
+    return make('bossGuess', L(`ボス不明${cond}。1日目の夜ボスが「${d1}」、2日目が「${d2}」。夜の王は？`, `Unknown boss${cond}. Night 1 boss: "${d1}", Night 2 boss: "${d2}". Which Nightlord is it?`), lordName(lid), trs('lord', pool),
+      dlc ? L(`1日目がDLCの夜ボスなのでナメレスではなく、この組み合わせは${lordName(lid)}だけ`, `Night 1 is a DLC boss, so not ${tr('lord', fin)}; only ${lordName(lid)} has this combination`)
+        : L(`ナメレス以外では、この組み合わせは${lordName(lid)}だけ（ナメレスはDLC以外の夜ボスが全種類出ることがあるので、ナメレスの可能性は残る）`, `Apart from ${tr('lord', fin)}, only ${lordName(lid)} has this combination (${tr('lord', fin)} can have any non-DLC night boss)`));
   },
   // 襲撃イベント：起きる夜の王（DLCの深き夜ではどの王でも起きるものは外す）／撃退したときの恩寵
   raid() {
