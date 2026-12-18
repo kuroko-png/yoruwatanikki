@@ -295,8 +295,8 @@ function chalList(n) {
   const ms = mine.map(x => { const choices = shuffle([x.ok, ...x.ng]); return { kind: 'mine', id: x.id, q: x.q, choices, ans: choices.indexOf(x.ok), note: x.note || `正解は「${x.ok}」` }; });
   return shuffle([...newList(n - ms.length), ...ms]);
 }
-// 称号（12/17 てち）：正解率で決まる。リンクカード（tools/card の TITLES）と同じ並び・同じ名前にする
-const TITLES = [[1, '夜を統べる者'], [0.95, '夜渡りの賢者'], [0.9, '歴戦の夜渡り'], [0.8, '熟練の夜渡り'], [0.7, '一人前の夜渡り'], [0.5, '駆け出しの夜渡り'], [0.3, '迷える夜渡り'], [0, '円卓で修行中']];
+// 称号（12/17 てち）：正解率で決まる。12/18 てち「50問で駆け出しは失礼」→ 一人前は50問から（駆け出し30・迷える10）。リンクカード（tools/card の TITLES）と同じ並び・同じ名前にする
+const TITLES = [[1, '夜を統べる者'], [0.95, '夜渡りの賢者'], [0.9, '歴戦の夜渡り'], [0.8, '熟練の夜渡り'], [0.5, '一人前の夜渡り'], [0.3, '駆け出しの夜渡り'], [0.1, '迷える夜渡り'], [0, '円卓で修行中']];
 // 称号の一覧と条件（12/18 てち）。知識王の「!」の中に出す。100問の自己ベストで届いている称号に印
 const ttlT = t => t && isEn() ? (ENG?.title?.[t] || t) : t;  // 称号の名前（英語のときは訳）
 const titleList = () => { const b = chalBest(100), mine = b ? titleOf(b.right, 100, 100) : null;
