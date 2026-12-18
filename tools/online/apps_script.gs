@@ -171,10 +171,12 @@ const QSCORE_COLS = ['key', 'clientId', 'mode', 'period', 'right', 'ms', 'at', '
 const QSCORE_MODES = [50, 100], QSCORE_MIN_MS_PER_Q = 1000, QSCORE_MAX_MS = 4 * 3600e3, QSCORE_TOP = 10;
 // 週の始まり（日本の月曜0:00）の日付 yyyy-mm-dd
 const qWeek_ = t => { const d = jstDay_(t), mon = d - ((d + 3) % 7); return new Date(mon * 864e5).toISOString().slice(0, 10); };
+// 期間の欄：「2026-12-14」はシートが日付に変えてしまう（12/18 今週のランキングが空になっていた）。日付になっていても文字に戻して比べる。書くときは文字のまま入れる（先頭に '）
+const qPeriod_ = v => v instanceof Date ? Utilities.formatDate(v, SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone(), 'yyyy-MM-dd') : String(v);
 const qBetter_ = (a, b) => a.right !== b.right ? a.right > b.right : a.ms < b.ms;  // a のほうが良いか
 function qBoard_(mode, period, clientId) {
   const sh = sheet_('quiz_scores', QSCORE_COLS), n = sh.getLastRow() - 1;
-  const all = (n > 0 ? sh.getRange(2, 1, n, QSCORE_COLS.length).getValues() : []).filter(v => Number(v[2]) === mode && String(v[3]) === period)
+  const all = (n > 0 ? sh.getRange(2, 1, n, QSCORE_COLS.length).getValues() : []).filter(v => Number(v[2]) === mode && qPeriod_(v[3]) === period)
     .map(v => ({ id: String(v[1]), right: Number(v[4]) || 0, ms: Number(v[5]) || 0 })).sort((a, b) => b.right - a.right || a.ms - b.ms);
   const meAt = all.findIndex(x => x.id === clientId);
   return { top: all.slice(0, QSCORE_TOP).map(x => ({ right: x.right, ms: x.ms, me: x.id === clientId })), me: meAt >= 0 ? { rank: meAt + 1, right: all[meAt].right, ms: all[meAt].ms } : null };
@@ -473,7 +475,7 @@ function doPost(e) {
         // 前に送ってから、その記録の時間もたっていない（1回解き終える前にまた届いた）ものは受け付けない
         if (rows.some(x => x.v && t - (Date.parse(x.v[7]) || 0) < ms)) return json_({ ok: false, error: 'too fast' });
         rows.forEach(x => {
-          if (!x.row) sh.appendRow(cells_([x.key, clientId, mode, x.period, right, ms, now.toISOString(), now.toISOString()]));
+          if (!x.row) sh.appendRow(cells_([x.key, clientId, mode, x.period === 'all' ? 'all' : "'" + x.period, right, ms, now.toISOString(), now.toISOString()]));
           else if (qBetter_(rec, { right: Number(x.v[4]) || 0, ms: Number(x.v[5]) || 0 })) sh.getRange(x.row, 5, 1, 4).setValues([[right, ms, now.toISOString(), now.toISOString()]]);
           else sh.getRange(x.row, 8).setValue(now.toISOString());
         });
