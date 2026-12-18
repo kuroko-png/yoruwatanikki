@@ -268,6 +268,9 @@ function chalList(n) {
 }
 // 称号（12/17 てち）：正解率で決まる。リンクカード（tools/card の TITLES）と同じ並び・同じ名前にする
 const TITLES = [[1, '夜を統べる者'], [0.95, '夜渡りの賢者'], [0.9, '歴戦の夜渡り'], [0.8, '熟練の夜渡り'], [0.7, '一人前の夜渡り'], [0.5, '駆け出しの夜渡り'], [0.3, '迷える夜渡り'], [0, '円卓で修行中']];
+// 称号の一覧と条件（12/18 てち）。知識王の「!」の中に出す。100問の自己ベストで届いている称号に印
+const titleList = () => { const b = chalBest(100), mine = b ? titleOf(b.right, 100, 100) : null;
+  return `<ul class="quiz-titles info-text" aria-label="称号の一覧">${TITLES.map(([r, t], i) => `<li${t === mine ? ' aria-current="true"' : ''}><b>${t}</b><span>${i === 0 ? '100問全問正解' : i === TITLES.length - 1 ? `${Math.round(TITLES[i - 1][0] * 100) - 1}問まで` : `${Math.round(r * 100)}問以上`}</span>${t === mine ? '<i>いまの称号</i>' : ''}</li>`).join('')}</ul>`; };
 // 称号は100問チャレンジを終えた人だけ（12/17 てち）。それ以外は null（出さない）
 const titleOf = (right, n, chal) => chal === 100 ? TITLES[Math.max(0, TITLES.findIndex(([r]) => right / n >= r))][1] : null;
 const CARD = location.hostname === 'localhost' ? 'http://localhost:8787' : 'https://yoruwatanikki-card.yoruwatari-card.workers.dev';
@@ -339,7 +342,7 @@ function viewTop() {
     <div class="quiz-btns">${n ? `<button class="ghost" data-qa="startMine">はじめる（${Math.min(N, n)}問）</button>` : ''}<button class="ghost" data-qa="make">問題を作る</button></div>
   </section>
   </div>
-  ${Q.info4 ? `<p class="hint info-text quiz-duo-info">${CHAL.join('問・')}問を続けて解きます。夜渡りクイズに、みんなの問題も混ざります。正解数が多い順、同じなら速い順に、自己ベストでランキングへ載ります（週ごとは月曜0時に新しくなります）。名前は出ません。途中でやめたときは記録されません。100問をやりきると、正解数に応じた称号がもらえます。</p>` : ''}
+  ${Q.info4 ? `<p class="hint info-text quiz-duo-info">${CHAL.join('問・')}問を続けて解きます。夜渡りクイズに、みんなの問題も混ざります。正解数が多い順、同じなら速い順に、自己ベストでランキングへ載ります（週ごとは月曜0時に新しくなります）。名前は出ません。途中でやめたときは記録されません。100問をやりきると、正解数に応じた称号がもらえます。</p>${titleList()}` : ''}
   ${Q.info2 ? `<p class="hint info-text quiz-duo-info">だれかが作った4択の問題です。管理人が確かめたものだけが出ます。作った人の名前は出ません。おかしな問題は、答えたあとの「この問題おかしい？」から知らせてください。</p>` : ''}`;
 }
 function viewMake() {
