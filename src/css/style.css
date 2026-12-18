@@ -2567,3 +2567,11 @@ textarea.quiz-in { resize: none; line-height: 1.5; }
 
 /* ■ クイズのはじめの画面：知識王とみんなの問題のボタンを同じ高さから並べる（下に寄せない。12/18 てち） */
 .quiz-duo .quiz-btns { margin-top: 0; }
+
+/* ■ クイズ：日本語／English の切り替え（はじめの画面の右上）と、英語のときの知識王だけの1列（12/18） */
+#quiz-root .quiz-lang { display: flex; width: max-content; margin: 0 0 10px auto; gap: 0; padding: 3px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); }
+#quiz-root .quiz-lang button { min-height: 36px; padding: 0 14px; font-size: 13px; border: 0; border-radius: 9px; background: none; color: var(--dim); }
+#quiz-root .quiz-lang button[aria-pressed="true"] { background: var(--panel-2); color: var(--accent); font-weight: 700; }
+#quiz-root .quiz-lang button::after { content: ""; position: absolute; inset: -4px 0; }
+#quiz-root .quiz-lang button { position: relative; }
+.quiz-duo.solo { grid-template-columns: 1fr; }

@@ -10,6 +10,15 @@ let H;  // knowledge.js から受け取る道具（esc・post・getJSON・toast�
 export function initQuiz(helpers) { H = helpers; }
 
 let D = null, loading = null, failed = false;  // 読み込んだデータ
+// 英語（12/18 てち：クイズだけ英語に切り替えられる）。端末の言語が日本語でなければ最初から英語。名前の対訳は src/data/quiz_en.js
+let LANG = (() => { try { return localStorage.getItem('yowatari-quiz-lang') || (/^ja/i.test(navigator.language || 'ja') ? 'ja' : 'en'); } catch { return 'ja'; } })();
+let ENG = null;  // 対訳（英語のときだけ読む）
+const isEn = () => LANG === 'en';
+const L = (ja, en) => isEn() ? en : ja;
+class NoTr extends Error {}  // 訳のない名前が出た（英語のときはその問題を作らない）
+const tr = (cat, t) => { if (!isEn()) return t; const v = ENG?.[cat]?.[t]; if (v == null) throw new NoTr(cat + ':' + t); return v; };
+const trs = (cat, a) => isEn() ? a.map(t => ENG?.[cat]?.[t]).filter(Boolean) : a;  // まちがいの候補：訳のないものは外す
+const enOnly = () => { if (isEn()) throw new NoTr('ja only'); };  // 英語では出さない種類（長い効果の文など）
 const Q = { stage: 'top', mode: 'app', chal: 0, t0: 0, ms: 0, info4: false, list: [], i: 0, picked: null, right: 0, info: false, info2: false, info3: false, draft: { q: '', ok: '', ng: ['', '', ''], note: '' }, sending: false, rep: null, reported: {} };
 // みんなの問題（12/16）：だれかが作って、管理人が OK したものだけ。受け取り口から読む（開いたときに1回）
 const KEY2 = 'yowatari-nikki-quiz-m';  // みんなの問題の成績と、今日送った数（この端末だけ）
@@ -30,8 +39,9 @@ export function loadQuiz() {
     import('../data/dex_weapons.js'), import('../data/dex_skills.js'), import('../data/dex_sorceries.js'), import('../data/dex_incantations.js'),
     import('../data/dex_buffs.js'), import('../data/dex_relics.js'), import('../data/dex_bases.js'), import('../data/night_bosses.js'),
     import('../data/characters.js'), import('../data/lords.js'), import('../data/calc.js'),
-    import('../data/dex_items.js'), import('../data/enemies.js'), import('../data/boss_clues.js'), import('../data/dex_events.js'),
-  ]).then(([w, s, so, inc, bu, re, ba, nb, ch, lo, ca, it, en, bc, ev]) => {
+    import('../data/dex_items.js'), import('../data/enemies.js'), import('../data/boss_clues.js'), import('../data/dex_events.js'), import('../data/quiz_en.js'),
+  ]).then(([w, s, so, inc, bu, re, ba, nb, ch, lo, ca, it, en, bc, ev, qe]) => {
+    ENG = qe.EN;
     D = { W: w.ROWS, S: s.ROWS, SO: so.ROWS, INC: inc.ROWS, BU: bu.ROWS, RE: re.ROWS, BA: ba.ROWS, NB: nb.NIGHT_BOSSES, CH: ch, LO: lo.LORDS, CA: ca.CALC, IL: it.LV, EN: en.ENEMIES,
       BC: bc, EV: ev.ROWS };
     paint();
@@ -62,53 +72,61 @@ function makeNum(kind, q, ans, pool, unit, note) {
 const MAKERS = {
   // 武器 → 武器種
   wtype() {
-    const w = pick(D.W);
-    return make('wtype', `「${w[0]}」の武器種は？`, w[1], D.W.map(r => r[1]), `${w[0]}は${w[1]}`);
+    const w = pick(D.W), wn = tr('weapon', w[0]), wt = tr('wtype', w[1]);
+    return make('wtype', L(`「${w[0]}」の武器種は？`, `What weapon type is "${wn}"?`), wt, trs('wtype', D.W.map(r => r[1])), L(`${w[0]}は${w[1]}`, `${wn} is a ${wt}`));
   },
   // 専用戦技 → 武器
   artWeapon() {
     const U = D.S.filter(r => r[0] === 'unique'), s = pick(U), ws = splitW(s[4]);
     if (!ws.length) return null;
-    return make('artWeapon', `専用戦技「${s[1]}」が付く武器は？`, pick(ws), U.flatMap(r => splitW(r[4])), `${s[1]}は${ws.join('・')}の専用戦技`, ws);
+    const an = tr('art', s[1]), wsT = ws.map(x => tr('weapon', x));
+    return make('artWeapon', L(`専用戦技「${s[1]}」が付く武器は？`, `Which weapon has the unique skill "${an}"?`), pick(wsT), trs('weapon', U.flatMap(r => splitW(r[4]))),
+      L(`${s[1]}は${ws.join('・')}の専用戦技`, `${an} is the unique skill of ${wsT.join(', ')}`), wsT);
   },
   // 武器 → 専用戦技
   weaponArt() {
     const U = D.S.filter(r => r[0] === 'unique'), s = pick(U), ws = splitW(s[4]);
     if (!ws.length) return null;
-    const w = pick(ws), same = U.filter(r => splitW(r[4]).includes(w)).map(r => r[1]);
-    return make('weaponArt', `「${w}」の専用戦技は？`, s[1], U.map(r => r[1]), `${w}の専用戦技は${same.join('・')}`, same);
+    const w = pick(ws), same = U.filter(r => splitW(r[4]).includes(w)).map(r => r[1]), wn = tr('weapon', w), sameT = same.map(x => tr('art', x));
+    return make('weaponArt', L(`「${w}」の専用戦技は？`, `What is the unique skill of "${wn}"?`), tr('art', s[1]), trs('art', U.map(r => r[1])),
+      L(`${w}の専用戦技は${same.join('・')}`, `${wn}'s unique skill: ${sameT.join(', ')}`), sameT);
   },
   // 祈祷の属性
   incAttr() {
-    const L = D.INC.filter(r => r[2] && r[2] !== '-'), s = pick(L);
-    return make('incAttr', `祈祷「${s[0]}」の属性は？`, s[2], L.map(r => r[2]), `${s[0]}の属性は${s[2]}`);
+    const Ls = D.INC.filter(r => r[2] && r[2] !== '-'), s = pick(Ls), n = tr('incant', s[0]), at = tr('attr', s[2]);
+    return make('incAttr', L(`祈祷「${s[0]}」の属性は？`, `What damage type is the incantation "${n}"?`), at, trs('attr', Ls.map(r => r[2])), L(`${s[0]}の属性は${s[2]}`, `${n}: ${at}`));
   },
   // 夜の王 → 1日目・2日目の夜の強敵
   nightBoss() {
     const lo = pick(D.LO.filter(l => D.NB[l.id])), nb = D.NB[lo.id], day = rnd(2) ? 'd1' : 'd2', ok = nb[day] || [];
     if (!ok.length) return null;
-    const all = Object.values(D.NB).filter(Boolean).flatMap(x => x[day] || []), dn = day === 'd1' ? '1日目' : '2日目';
-    return make('nightBoss', `${lo.name}のときに、${dn}の夜に出ることがある夜の強敵は？`, pick(ok), all, `${lo.name}の${dn}の夜：${ok.join('・')}`, ok);
+    const all = Object.values(D.NB).filter(Boolean).flatMap(x => x[day] || []), dn = day === 'd1' ? '1日目' : '2日目', ln = tr('lord', lo.name), okT = ok.map(x => tr('nightboss', x));
+    return make('nightBoss', L(`${lo.name}のときに、${dn}の夜に出ることがある夜の強敵は？`, `Which night boss can appear on Night ${day === 'd1' ? 1 : 2} against ${ln}?`), pick(okT), trs('nightboss', all),
+      L(`${lo.name}の${dn}の夜：${ok.join('・')}`, `${ln}, Night ${day === 'd1' ? 1 : 2}: ${okT.join(', ')}`), okT);
   },
   // 夜渡り → 得意武器
   favWeapon() {
-    const F = D.CH.FAV_WEAPONS, c = pick(D.CH.CHARS.filter(c => (F[c.id] || []).length)), ok = F[c.id];
-    return make('favWeapon', `${c.name}の得意武器は？`, pick(ok), Object.values(F).flat().concat(D.W.map(r => r[1])), `${c.name}の得意武器：${ok.join('・')}`, ok);
+    const F = D.CH.FAV_WEAPONS, c = pick(D.CH.CHARS.filter(c => (F[c.id] || []).length)), ok = F[c.id], cn = tr('char', c.name), okT = ok.map(x => tr('wtype', x));
+    return make('favWeapon', L(`${c.name}の得意武器は？`, `Which weapon type is ${cn}'s specialty?`), pick(okT), trs('wtype', Object.values(F).flat().concat(D.W.map(r => r[1]))),
+      L(`${c.name}の得意武器：${ok.join('・')}`, `${cn}'s specialty: ${okT.join(', ')}`), okT);
   },
   // 固有効果（○○の加護）→ 武器
   buffWeapon() {
-    const U = D.BU.filter(r => r[0] === 'unique' && r[6]), b = pick(U), ws = splitW(b[6]);
-    return make('buffWeapon', `固有効果「${b[1]}」が付く武器は？`, pick(ws), U.flatMap(r => splitW(r[6])), `${b[1]}：${b[2]}（${ws.join('・')}）`, ws);
+    const U = D.BU.filter(r => r[0] === 'unique' && r[6]), b = pick(U), ws = splitW(b[6]), bn = tr('buff', b[1]), wsT = ws.map(x => tr('weapon', x));
+    return make('buffWeapon', L(`固有効果「${b[1]}」が付く武器は？`, `Which weapon has the unique effect "${bn}"?`), pick(wsT), trs('weapon', U.flatMap(r => splitW(r[6]))),
+      L(`${b[1]}：${b[2]}（${ws.join('・')}）`, `${bn}: ${wsT.join(', ')}`), wsT);
   },
-  // 夜渡り固有の遺物効果 → 夜渡り
+  // 夜渡り固有の遺物効果 → 夜渡り（効果の文が長いので英語では出さない）
   relicChar() {
-    const L = D.RE.filter(r => r[2]), r = pick(L), same = L.filter(x => x[3] === r[3]).map(x => x[2]);
+    enOnly();
+    const Ls = D.RE.filter(r => r[2]), r = pick(Ls), same = Ls.filter(x => x[3] === r[3]).map(x => x[2]);
     return make('relicChar', `遺物効果「${r[3]}」はどの夜渡りの効果？`, r[2], D.CH.CHARS.map(c => c.name), `${r[2]}の固有の遺物効果`, same);
   },
   // 拠点 → 出るボス
   baseBoss() {
-    const L = D.BA.filter(r => (r[7] || []).length), b = pick(L), ok = uniq(b[7].map(x => x[0]));
-    return make('baseBoss', `拠点「${b[1]}」に出ることがあるボスは？`, pick(ok), L.flatMap(r => r[7].map(x => x[0])), `${b[1]}に出ることがあるボス：${ok.slice(0, 8).join('・')}${ok.length > 8 ? ' など' : ''}`, ok);
+    const Ls = D.BA.filter(r => (r[7] || []).length), b = pick(Ls), ok = uniq(b[7].map(x => x[0])), bn = tr('base', b[1]), okT = ok.map(x => tr('boss', x));
+    return make('baseBoss', L(`拠点「${b[1]}」に出ることがあるボスは？`, `Which boss can appear at the ${bn}?`), pick(okT), trs('boss', Ls.flatMap(r => r[7].map(x => x[0]))),
+      L(`${b[1]}に出ることがあるボス：${ok.join('・')}`, `Bosses at the ${bn}: ${okT.join(', ')}`), okT);
   },
 };
 
@@ -116,26 +134,29 @@ const MAKERS = {
 const ATTR = [3, 4, 5, 6, 7, 8, 9, 10];  // 生命力〜神秘（能力値）
 const lvRow = (id, lv) => D.CA.base[id]?.[lv];
 const charsCA = () => D.CA.chars.filter(([id]) => lvRow(id, 15));
+const stN = i => tr('stat', D.CA.stats[i]);  // 能力値の名前（英語のときは訳）
 Object.assign(MAKERS, {
   // 能力値・HP などが、Lv15でいちばん高い（低い）夜渡り
   statBestChar() {
-    const si = rnd(D.CA.stats.length), st = D.CA.stats[si], hi = rnd(3) > 0, cs = charsCA();
+    const si = rnd(D.CA.stats.length), st = stN(si), hi = rnd(3) > 0, cs = charsCA();
     const v = ([id]) => lvRow(id, 15)[si], sorted = [...cs].sort((a, b) => hi ? v(b) - v(a) : v(a) - v(b));
     if (v(sorted[0]) === v(sorted[1])) return null;  // 同じ値が並ぶときは作らない
-    const top3 = sorted.slice(0, 3).map(c => `${c[1]} ${v(c)}`).join('・');
-    return make('statBestChar', `Lv15で${st}がいちばん${hi ? '高い' : '低い'}夜渡りは？`, sorted[0][1], cs.map(c => c[1]), `Lv15の${st}（${hi ? '高い' : '低い'}順）：${top3}`);
+    const cn = c => tr('char', c[1]), top3 = sorted.slice(0, 3).map(c => `${cn(c)} ${v(c)}`).join(L('・', ', '));
+    return make('statBestChar', L(`Lv15で${st}がいちばん${hi ? '高い' : '低い'}夜渡りは？`, `At Lv15, which Nightfarer has the ${hi ? 'highest' : 'lowest'} ${st}?`), cn(sorted[0]), cs.map(cn),
+      L(`Lv15の${st}（${hi ? '高い' : '低い'}順）：${top3}`, `Lv15 ${st} (${hi ? 'highest' : 'lowest'} first): ${top3}`));
   },
   // その夜渡りの、Lv15でいちばん高い能力値
   charStatBest() {
     const [id, name] = pick(charsCA()), row = lvRow(id, 15), sorted = [...ATTR].sort((a, b) => row[b] - row[a]);
     if (row[sorted[0]] === row[sorted[1]]) return null;
-    const st = i => D.CA.stats[i];
-    return make('charStatBest', `Lv15の${name}で、いちばん高い能力値は？`, st(sorted[0]), ATTR.map(st), `Lv15の${name}：${sorted.slice(0, 3).map(i => `${st(i)} ${row[i]}`).join('・')}`);
+    const cn = tr('char', name);
+    return make('charStatBest', L(`Lv15の${name}で、いちばん高い能力値は？`, `At Lv15, what is ${cn}'s highest attribute?`), stN(sorted[0]), ATTR.map(stN),
+      L(`Lv15の${name}：`, `${cn} at Lv15: `) + sorted.slice(0, 3).map(i => `${stN(i)} ${row[i]}`).join(L('・', ', ')));
   },
   // HP・FP・スタミナの数（Lv1 と Lv15）
   charStatNum() {
-    const [id, name] = pick(charsCA()), si = rnd(3), lv = rnd(2) ? 15 : 1, st = D.CA.stats[si], ans = lvRow(id, lv)[si];
-    return makeNum('charStatNum', `Lv${lv}の${name}の${st}は？`, ans, charsCA().map(([c]) => lvRow(c, lv)[si]).concat([1, 5, 15].flatMap(l => lvRow(id, l)?.[si])), '', `Lv1 → Lv15：${lvRow(id, 1)[si]} → ${lvRow(id, 15)[si]}`);
+    const [id, name] = pick(charsCA()), si = rnd(3), lv = rnd(2) ? 15 : 1, st = stN(si), ans = lvRow(id, lv)[si], cn = tr('char', name);
+    return makeNum('charStatNum', L(`Lv${lv}の${name}の${st}は？`, `What is ${cn}'s ${st} at Lv${lv}?`), ans, charsCA().map(([c]) => lvRow(c, lv)[si]).concat([1, 5, 15].flatMap(l => lvRow(id, l)?.[si])), '', `Lv1 → Lv15${L('：', ': ')}${lvRow(id, 1)[si]} → ${lvRow(id, 15)[si]}`);
   },
 });
 
@@ -145,7 +166,8 @@ const CUT = ['物理（標準）', '斬撃', '打撃', '刺突', '魔力', '炎'
 // 夜の王と夜の強敵（本体だけ。取り巻き・前哨戦は外す）。同じ名前は1つに
 const bossesCut = () => uniq(D.EN.filter(r => (r[0] === 0 || (r[0] === 1 && !r[2])) && /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー、・（）()＆&\w]+$/u.test(r[1])).map(r => r[1]))
   .map(n => D.EN.find(r => r[1] === n));
-const cutLine = c => CUT.map((n, i) => `${n.replace('物理（標準）', '標準')}${c[i]}`).join('・');
+const cutN = i => isEn() ? tr('cut', CUT[i]) : CUT[i];
+const cutLine = c => isEn() ? CUT.map((n, i) => `${tr('cut', n)} ${c[i]}`).join(', ') : CUT.map((n, i) => `${n.replace('物理（標準）', '標準')}${c[i]}`).join('・');
 const EFF_LABEL = { '通常': '遺物', '深層': '深層の遺物', '付帯': '付帯効果', '付帯（深き夜）': '深き夜の付帯効果' };
 const effLabel = e => EFF_LABEL[e.kind] || (e.kind.startsWith('通常（') ? '遺物' : null);
 const effName = e => `${e.name}${e.tier && e.tier !== '+0' ? ' ' + e.tier : ''}`;
@@ -154,6 +176,7 @@ const mult = v => '×' + String(Math.round((v < 2 ? v : 1 + v / 100) * 1000) / 1
 const PRACTICAL = {
   // 学者のアイテムLv3で増える効果
   itemLv3() {
+    enOnly();  // 効果の文が長いので英語では出さない
     const ok = r => r[4] && !['-', '効果量上昇', '2分間全能力値+5上昇'].includes(r[4]) && !/要検証|？/.test(r[4]);
     const L = D.IL.filter(ok), r = pick(L), ans = firstSeg(r[4]);
     const same = L.filter(x => firstSeg(x[4]) === ans).map(x => firstSeg(x[4]));
@@ -161,6 +184,7 @@ const PRACTICAL = {
   },
   // 重ね掛けできる・できない（遺物効果・付帯効果）
   stackable() {
+    enOnly();
     const relic = rnd(2) === 0;
     const rows = relic ? D.RE.filter(r => r[0] !== 'demerit').map(r => [r[3], r[4], r[6]]) : D.BU.filter(r => r[0] === 'normal' || r[0] === 'deep').map(r => [r[1], r[4], r[5]]);
     const L = rows.filter(r => (r[1] === '◯' || r[1] === '✕') && String(r[0]).length >= 4);
@@ -172,17 +196,19 @@ const PRACTICAL = {
   },
   // 敵のカット率：いちばん効く・効きにくい属性（6割）／その属性のカット率（4割）
   enemyCut() {
-    const r = pick(bossesCut()), c = r[6], name = r[1];
+    const r = pick(bossesCut()), c = r[6], name = tr('boss', r[1]);
     if (rnd(5) < 3) {
       const low = rnd(3) > 0, s = [...c.keys()].sort((a, b) => low ? c[a] - c[b] : c[b] - c[a]);
       if (c[s[0]] === c[s[1]]) return null;  // いちばんが2つ以上あるときは作らない
-      return make('enemyCut', `${name}に、いちばん${low ? '効きやすい' : '効きにくい'}攻撃の種類は？（カット率）`, CUT[s[0]], CUT, `${name}のカット率：${cutLine(c)}（マイナスは効きやすい）`);
+      return make('enemyCut', L(`${name}に、いちばん${low ? '効きやすい' : '効きにくい'}攻撃の種類は？（カット率）`, `Which damage type is ${low ? 'most' : 'least'} effective against ${name}? (damage negation)`), cutN(s[0]), CUT.map((_, i) => cutN(i)),
+        L(`${name}のカット率：${cutLine(c)}（マイナスは効きやすい）`, `Damage negation of ${name}: ${cutLine(c)} (negative = weak)`));
     }
     const i = rnd(8), others = bossesCut().map(x => x[6][i]).concat([-40, -20, -10, 0, 10, 20, 35, 40, 50]);
-    return makeNum('enemyCut', `${name}の${CUT[i]}カット率は？`, c[i], others, '%', `${name}のカット率：${cutLine(c)}`);
+    return makeNum('enemyCut', L(`${name}の${CUT[i]}カット率は？`, `What is the ${cutN(i)} damage negation of ${name}?`), c[i], others, '%', L(`${name}のカット率：${cutLine(c)}`, `Damage negation of ${name}: ${cutLine(c)}`));
   },
   // 遺物効果・付帯効果の倍率
   effMult() {
+    enOnly();
     const E = D.CA.effects.filter(e => effLabel(e) && e.what !== '能力値' && !e.kill && !e.name.includes('○○') && typeof e.v === 'number' && e.v > 1);
     let e = pick(E); const lab = effLabel(e), F = E.filter(x => x.name === e.name && effLabel(x) === lab).sort((a, b) => a.v - b.v);
     // 付帯効果には「+1」「+3」のような段階の名前がない。値は武器のレア度で決まる（12/17 てち：白・青・紫と金の3段階）
@@ -196,30 +222,33 @@ const PRACTICAL = {
   },
   // 効く状態異常（夜の王・夜の強敵）。耐性の数字が小さいほど早くたまる。null は効かない
   statusEff() {
-    const L = bossesCut().filter(r => r[7] && ST.filter((_, i) => r[7][i] != null).length >= 2), r = pick(L), v = r[7], name = r[1];
+    const Ls = bossesCut().filter(r => r[7] && ST.filter((_, i) => r[7][i] != null).length >= 2), r = pick(Ls), v = r[7], name = tr('boss', r[1]), sn = i => tr('status', ST[i]);
     const on = ST.map((_, i) => i).filter(i => v[i] != null), off = ST.map((_, i) => i).filter(i => v[i] == null);
-    const line = `${name}の状態異常の耐性：${ST.map((n, i) => `${n}${v[i] ?? '効かない'}`).join('・')}（小さいほど効きやすい）`;
-    if (off.length && rnd(3) === 0) return make('statusEff', `${name}に、効かない状態異常は？`, ST[pick(off)], on.map(i => ST[i]), line, off.map(i => ST[i]));
+    const line = L(`${name}の状態異常の耐性：${ST.map((n, i) => `${n}${v[i] ?? '効かない'}`).join('・')}（小さいほど効きやすい）`,
+      `Status resistance of ${name}: ${ST.map((n, i) => `${sn(i)} ${v[i] ?? 'immune'}`).join(', ')} (lower = builds up faster)`);
+    if (off.length && rnd(3) === 0) return make('statusEff', L(`${name}に、効かない状態異常は？`, `Which status ailment does NOT work on ${name}?`), sn(pick(off)), on.map(sn), line, off.map(sn));
     const s = [...on].sort((a, b) => v[a] - v[b]);
     if (s.length < 4 || v[s[0]] === v[s[1]]) return null;  // いちばんが2つ以上・選択肢が足りないときは作らない
-    return make('statusEff', `${name}に、いちばん効きやすい状態異常は？`, ST[s[0]], s.slice(1).map(i => ST[i]), line);
+    return make('statusEff', L(`${name}に、いちばん効きやすい状態異常は？`, `Which status ailment builds up fastest on ${name}?`), sn(s[0]), s.slice(1).map(sn), line);
   },
   // ボス不明の推理：1日目と2日目の夜ボスから夜の王を当てる（答えが1人に決まる組み合わせだけ）
   bossGuess() {
-    const lordName = id => D.LO.find(l => l.id === id)?.name, combos = new Map();
+    const lordName = id => tr('lord', D.LO.find(l => l.id === id)?.name), combos = new Map();
     const add = (lid, d1, d2) => { const k = d1 + '→' + d2; if (!combos.has(k)) combos.set(k, { d1, d2, lords: new Set() }); combos.get(k).lords.add(lid); };
     for (const [lid, a, b, c] of D.BC.NIGHT_PAIRS) for (const d1 of a) for (const d2 of [...b, ...(c || [])]) add(lid, d1, d2);
     for (const [d1, b] of D.BC.NAMELESS_PAIRS) for (const d2 of b) add('final', d1, d2);
     const one = [...combos.values()].filter(x => x.lords.size === 1), x = pick(one), lid = [...x.lords][0];
-    return make('bossGuess', `ボス不明。1日目の夜ボスが「${x.d1}」、2日目が「${x.d2}」。夜の王は？`, lordName(lid), D.LO.map(l => l.name),
-      `この組み合わせは${lordName(lid)}だけ（ボス不明チェッカーの表から）`);
+    const d1 = tr('nightboss', x.d1), d2 = tr('nightboss', x.d2);
+    return make('bossGuess', L(`ボス不明。1日目の夜ボスが「${d1}」、2日目が「${d2}」。夜の王は？`, `Unknown boss. Night 1 boss: "${d1}", Night 2 boss: "${d2}". Which Nightlord is it?`), lordName(lid), trs('lord', D.LO.map(l => l.name)),
+      L(`この組み合わせは${lordName(lid)}だけ（ボス不明チェッカーの表から）`, `Only ${lordName(lid)} has this combination`));
   },
   // 襲撃イベント：起きる夜の王（DLCの深き夜ではどの王でも起きるものは外す）／撃退したときの恩寵
   raid() {
     const R = D.EV.filter(r => r[0] === 'raid'), eff = r => String(r[4]).split('。')[0];
-    if (rnd(2) === 0) {
-      const L = R.filter(r => !r[2] && r[5].length), r = pick(L);
-      return make('raid', `襲撃イベント「${r[1]}」が起きることがある夜の王は？`, pick(r[5]), D.LO.map(l => l.name), `${r[1]}が起きる夜の王：${r[5].join('・')}`, [...r[5], ...r[6]]);
+    if (isEn() || rnd(2) === 0) {  // 恩寵の効果の文は長いので、英語では夜の王の問題だけ
+      const Ls = R.filter(r => !r[2] && r[5].length), r = pick(Ls), rn = tr('raid', r[1]), okT = r[5].map(x => tr('lord', x));
+      return make('raid', L(`襲撃イベント「${r[1]}」が起きることがある夜の王は？`, `Which Nightlord can the raid event "${rn}" occur with?`), pick(okT), trs('lord', D.LO.map(l => l.name)),
+        L(`${r[1]}が起きる夜の王：${r[5].join('・')}`, `"${rn}" occurs with: ${okT.join(', ')}`), [...okT, ...trs('lord', r[6])]);
     }
     const r = pick(R);
     return make('raid', `襲撃イベント「${r[1]}」を撃退して得られる恩寵の効果は？`, eff(r), R.map(eff), `${r[1]}の恩寵「${r[3]}」：${r[4]}`);
@@ -234,7 +263,7 @@ function newList(n = N) {
   const kinds = Object.keys(MAKERS).flatMap(k => k in PRACTICAL ? Array(6).fill(k) : [k]), cnt = {}, seen = new Set(), list = [], x = Math.ceil(n / N);
   for (let t = 0; list.length < n && t < n * 60; t++) {
     const k = pick(kinds); if ((cnt[k] || 0) >= PER(k) * x) continue;
-    let q = null; try { q = MAKERS[k](); } catch (e) { console.error(e); }
+    let q = null; try { q = MAKERS[k](); } catch (e) { if (!(e instanceof NoTr)) console.error(e); }
     if (!q || seen.has(q.q)) continue;
     seen.add(q.q); cnt[k] = (cnt[k] || 0) + 1; list.push(q);
   }
@@ -248,7 +277,7 @@ function addStats(right, total) {
   const k = keyOf(), s = stats(k); s.plays = (s.plays || 0) + 1; s.right = (s.right || 0) + right; s.total = (s.total || 0) + total; s.best = Math.max(s.best || 0, right);
   try { localStorage.setItem(k, JSON.stringify(s)); } catch { /* 保存できなくても遊べる */ }
 }
-const recLine = (s, n) => s.plays ? `<p class="quiz-rec">これまで ${s.plays}回・正解率 ${Math.round(s.right / s.total * 100)}%・最高 ${s.best}/${n}</p>` : '';
+const recLine = (s, n) => s.plays ? `<p class="quiz-rec">${L(`これまで ${s.plays}回・正解率 ${Math.round(s.right / s.total * 100)}%・最高 ${s.best}/${n}`, `${s.plays} plays · ${Math.round(s.right / s.total * 100)}% correct · best ${s.best}/${n}`)}</p>` : '';
 // 今日送った数（端末でも数える。受け取り口でも1日10問まで）
 const today = () => new Date().toLocaleDateString('ja-JP');
 const sentToday = () => { const s = stats(KEY2); return s.sentDay === today() ? s.sent || 0 : 0; };
@@ -262,15 +291,16 @@ function mineList() {
 const CHAL = [50, 100];
 const KEY3 = 'yowatari-nikki-quiz-c';  // チャレンジの自己ベスト（この端末だけ）
 function chalList(n) {
-  const mine = M.list?.length ? shuffle(M.list).slice(0, Math.round(n * 0.2)) : [];
+  const mine = M.list?.length && !isEn() ? shuffle(M.list).slice(0, Math.round(n * 0.2)) : [];
   const ms = mine.map(x => { const choices = shuffle([x.ok, ...x.ng]); return { kind: 'mine', id: x.id, q: x.q, choices, ans: choices.indexOf(x.ok), note: x.note || `正解は「${x.ok}」` }; });
   return shuffle([...newList(n - ms.length), ...ms]);
 }
 // 称号（12/17 てち）：正解率で決まる。リンクカード（tools/card の TITLES）と同じ並び・同じ名前にする
 const TITLES = [[1, '夜を統べる者'], [0.95, '夜渡りの賢者'], [0.9, '歴戦の夜渡り'], [0.8, '熟練の夜渡り'], [0.7, '一人前の夜渡り'], [0.5, '駆け出しの夜渡り'], [0.3, '迷える夜渡り'], [0, '円卓で修行中']];
 // 称号の一覧と条件（12/18 てち）。知識王の「!」の中に出す。100問の自己ベストで届いている称号に印
+const ttlT = t => t && isEn() ? (ENG?.title?.[t] || t) : t;  // 称号の名前（英語のときは訳）
 const titleList = () => { const b = chalBest(100), mine = b ? titleOf(b.right, 100, 100) : null;
-  return `<ul class="quiz-titles info-text" aria-label="称号の一覧">${TITLES.map(([r, t], i) => `<li${t === mine ? ' aria-current="true"' : ''}><b>${t}</b><span>${i === 0 ? '100問全問正解' : i === TITLES.length - 1 ? `${Math.round(TITLES[i - 1][0] * 100) - 1}問まで` : `${Math.round(r * 100)}問以上`}</span>${t === mine ? '<i>いまの称号</i>' : ''}</li>`).join('')}</ul>`; };
+  return `<ul class="quiz-titles info-text" aria-label="${L('称号の一覧', 'Titles')}">${TITLES.map(([r, t], i) => `<li${t === mine ? ' aria-current="true"' : ''}><b>${ttlT(t)}</b><span>${i === 0 ? L('100問全問正解', '100 / 100') : i === TITLES.length - 1 ? L(`${Math.round(TITLES[i - 1][0] * 100) - 1}問まで`, `${Math.round(TITLES[i - 1][0] * 100) - 1} or less`) : L(`${Math.round(r * 100)}問以上`, `${Math.round(r * 100)}+`)}</span>${t === mine ? `<i>${L('いまの称号', 'Your title')}</i>` : ''}</li>`).join('')}</ul>`; };
 // 称号は100問チャレンジを終えた人だけ（12/17 てち）。それ以外は null（出さない）
 const titleOf = (right, n, chal) => chal === 100 ? TITLES[Math.max(0, TITLES.findIndex(([r]) => right / n >= r))][1] : null;
 const CARD = location.hostname === 'localhost' ? 'http://localhost:8787' : 'https://yoruwatanikki-card.yoruwatari-card.workers.dev';
@@ -278,10 +308,12 @@ const CARD = location.hostname === 'localhost' ? 'http://localhost:8787' : 'http
 function shareX() {
   const n = Q.list.length, kind = Q.chal ? 'c' : Q.mode === 'mine' ? 'm' : 'a', t = Math.round((Q.ms || 0) / 1000), b = Q.chal ? R.data[Q.chal]?.boards : null;
   const q = { k: kind, n, r: Q.right }; if (Q.chal) { q.t = t; if (b?.week?.me) q.w = b.week.me.rank; if (b?.all?.me) q.a = b.all.me.rank; }
-  const head = Q.chal ? `夜渡り知識王 ${n}問` : Q.mode === 'mine' ? 'みんなの問題' : '夜渡りクイズ';
-  const rank = q.w || q.a ? `\n今週 ${q.w ? q.w + '位' : '-'}・全期間 ${q.a ? q.a + '位' : '-'}` : '';
-  const ttl = titleOf(Q.right, n, Q.chal);
-  const text = `夜渡り日記のクイズ（${head}）\n${Q.right}/${n}問正解${Q.chal ? `・${mmss(Q.ms)}` : ''}${ttl ? `\n称号「${ttl}」` : ''}${rank}\n#夜渡り日記 #ナイトレイン\n${CARD}/q?${new URLSearchParams(q)}`;
+  if (isEn()) q.l = 'e';  // 英語のカード（12/18）
+  const head = Q.chal ? L(`夜渡り知識王 ${n}問`, `Lore Master ${n}`) : Q.mode === 'mine' ? 'みんなの問題' : L('夜渡りクイズ', 'Nightfarer Quiz');
+  const rank = q.w || q.a ? L(`\n今週 ${q.w ? q.w + '位' : '-'}・全期間 ${q.a ? q.a + '位' : '-'}`, `\nThis week #${q.w || '-'} / All time #${q.a || '-'}`) : '';
+  const ttl = ttlT(titleOf(Q.right, n, Q.chal));
+  const text = isEn() ? `Yoruwatari Nikki Quiz (${head})\n${Q.right}/${n} correct${Q.chal ? ` in ${mmss(Q.ms)}` : ''}${ttl ? `\nTitle: ${ttl}` : ''}${rank}\n#夜渡り日記 #NIGHTREIGN\n${CARD}/q?${new URLSearchParams(q)}`
+    : `夜渡り日記のクイズ（${head}）\n${Q.right}/${n}問正解${Q.chal ? `・${mmss(Q.ms)}` : ''}${ttl ? `\n称号「${ttl}」` : ''}${rank}\n#夜渡り日記 #ナイトレイン\n${CARD}/q?${new URLSearchParams(q)}`;
   H.countEvent?.('act:share_quiz');  // サイトビューで数える（12/18 てち：クイズの共有が広がりにどれだけ効いているか見たい）
   const a = document.createElement('a'); a.href = `https://x.com/intent/post?text=${encodeURIComponent(text)}`; a.target = '_blank'; a.rel = 'noopener';
   document.body.append(a); a.click(); a.remove();  // 新しい画面で X を開く（この画面は残す）
@@ -299,12 +331,13 @@ function rankLoad(body) {
 }
 // 100問のランキングは、正解数から決まる称号も出す（12/17 てち）。名前は出さないまま
 const rankRow = (x, i) => { const t = titleOf(x.right, R.mode, R.mode);
-  return `<li class="qr-row${x.me ? ' me' : ''}"><span class="qr-no">${i + 1}</span><span class="qr-who">${x.me ? '<em>あなた</em>' : ''}${t ? `<small>${t}</small>` : ''}</span><b>${x.right}問</b><span class="qr-t">${mmss(x.ms)}</span></li>`; };
+  return `<li class="qr-row${x.me ? ' me' : ''}"><span class="qr-no">${i + 1}</span><span class="qr-who">${x.me ? `<em>${L('あなた', 'You')}</em>` : ''}${t ? `<small>${ttlT(t)}</small>` : ''}</span><b>${x.right}${L('問', '')}</b><span class="qr-t">${mmss(x.ms)}</span></li>`; };
 function rankHtml(n, period) {
   const d = R.data[n], b = d?.boards?.[period];
-  if (!b) return R.loading ? '<p class="quiz-rec">読み込み中…</p>' : R.err ? '<p class="quiz-rec">順位を受け取れませんでした（通信できる所で）。<button class="link-btn" data-qa="rankReload">もう一度</button></p>' : '';
-  if (!b.top.length) return '<p class="quiz-rec">まだ記録がありません。最初の1人になろう</p>';
-  const meOut = b.me && b.me.rank > b.top.length ? `<p class="qr-me">あなたは ${b.me.rank}位（${b.me.right}問・${mmss(b.me.ms)}${titleOf(b.me.right, n, n) ? `・${titleOf(b.me.right, n, n)}` : ''}）</p>` : '';
+  if (!b) return R.loading ? `<p class="quiz-rec">${L('読み込み中…', 'Loading…')}</p>` : R.err ? `<p class="quiz-rec">${L('順位を受け取れませんでした（通信できる所で）。', 'Could not load the ranking. ')}<button class="link-btn" data-qa="rankReload">${L('もう一度', 'Retry')}</button></p>` : '';
+  if (!b.top.length) return `<p class="quiz-rec">${L('まだ記録がありません。最初の1人になろう', 'No records yet. Be the first!')}</p>`;
+  const myT = ttlT(titleOf(b.me?.right, n, n));
+  const meOut = b.me && b.me.rank > b.top.length ? `<p class="qr-me">${L(`あなたは ${b.me.rank}位（${b.me.right}問・${mmss(b.me.ms)}${myT ? `・${myT}` : ''}）`, `You are #${b.me.rank} (${b.me.right} correct, ${mmss(b.me.ms)}${myT ? `, ${myT}` : ''})`)}</p>` : '';
   return `<ol class="qr-list">${b.top.map(rankRow).join('')}</ol>${meOut}`;
 }
 
@@ -319,32 +352,37 @@ export function quizInner() {
   if (Q.stage === 'rank') return viewRank();
   return viewTop();
 }
+// 言葉の切り替え（12/18）：クイズのはじめの画面の右上
+const langSeg = () => `<div class="quiz-lang seg" role="group" aria-label="Language">${[['ja', '日本語'], ['en', 'English']].map(([v, t]) => `<button data-qa="lang" data-v="${v}" aria-pressed="${LANG === v}">${t}</button>`).join('')}</div>`;
 function viewTop() {
   const n = M.list?.length || 0;
   const mineBody = M.list ? (n ? `<p class="quiz-rec">いま ${n}問</p>${recLine(stats(KEY2), Math.min(N, n))}` : '<p class="quiz-rec">まだ問題がありません。最初の1問を作ってみませんか？</p>')
     : M.err ? '<p class="quiz-rec">問題を受け取れませんでした（通信できる所で）。<button class="link-btn" data-qa="reload">もう一度</button></p>' : '<p class="quiz-rec">読み込み中…</p>';
-  return `<section class="card-sec quiz-top quiz-hero">
+  const best = CHAL.map(n => chalBest(n)).some(Boolean) ? `<p class="quiz-rec">${L('自己ベスト', 'Personal best')}<br>${CHAL.map(n => { const b = chalBest(n); return b ? `${n}${L('問', '')} ${b.right}・${mmss(b.ms)}` : ''; }).filter(Boolean).join('<br>')}</p>` : `<p class="quiz-rec">${L('50問・100問で腕だめし', 'Test yourself with 50 or 100')}</p>`;
+  return `${langSeg()}<section class="card-sec quiz-top quiz-hero">
     <img class="quiz-emblem" src="icons/know/quiz.svg" alt="">
-    <div class="sec-head"><h2>夜渡りクイズ<button class="info-btn" data-qa="info" aria-label="夜渡りクイズの説明" aria-expanded="${Q.info}">!</button></h2></div>
-    ${Q.info ? `<p class="hint info-text">アプリに入っているデータ（神攻略wiki の武器・戦技・魔術・祈祷・遺物効果・付帯効果・道具・拠点・夜の王・襲撃イベント・夜渡りのステータス、敵のカット率・状態異常の耐性は PvE Stats）から、4択の問題を自動で作ります。1回${N}問。毎回ちがう問題が出ます。おかしな問題は、答えたあとの「この問題おかしい？」から知らせてください。</p>` : ''}
+    <div class="sec-head"><h2>${L('夜渡りクイズ', 'Nightfarer Quiz')}<button class="info-btn" data-qa="info" aria-label="${L('夜渡りクイズの説明', 'About the quiz')}" aria-expanded="${Q.info}">!</button></h2></div>
+    ${Q.info ? `<p class="hint info-text">${L(`アプリに入っているデータ（神攻略wiki の武器・戦技・魔術・祈祷・遺物効果・付帯効果・道具・拠点・夜の王・襲撃イベント・夜渡りのステータス、敵のカット率・状態異常の耐性は PvE Stats）から、4択の問題を自動で作ります。1回${N}問。毎回ちがう問題が出ます。おかしな問題は、答えたあとの「この問題おかしい？」から知らせてください。`,
+      `Multiple-choice questions are made automatically from the app's data (weapons, skills, incantations, Nightlords, raids, Nightfarer stats, enemy damage negation and status resistance). ${N} questions per round, different every time. English names are translated by the app and may differ slightly from the in-game text.`)}</p>` : ''}
     ${recLine(stats(), N)}
-    <button class="primary" data-qa="start">はじめる（${N}問）</button>
+    <button class="primary" data-qa="start">${L(`はじめる（${N}問）`, `Start (${N} questions)`)}</button>
   </section>
-  <div class="quiz-duo">
+  <div class="quiz-duo${isEn() ? ' solo' : ''}">
   <section class="card-sec quiz-top">
-    <div class="sec-head"><h2>夜渡り知識王<button class="info-btn" data-qa="info4" aria-label="夜渡り知識王の説明" aria-expanded="${Q.info4}">!</button></h2></div>
-    ${CHAL.map(n => chalBest(n)).some(Boolean) ? `<p class="quiz-rec">自己ベスト<br>${CHAL.map(n => { const b = chalBest(n); return b ? `${n}問 ${b.right}・${mmss(b.ms)}` : ''; }).filter(Boolean).join('<br>')}</p>` : '<p class="quiz-rec">50問・100問で腕だめし</p>'}
-    <div class="quiz-btns">${CHAL.map(n => `<button class="ghost" data-qa="chal" data-v="${n}">${n}問</button>`).join('')}</div>
-    <button class="link-btn quiz-rank-btn" data-qa="rank">ランキングを見る</button>
+    <div class="sec-head"><h2>${L('夜渡り知識王', 'Lore Master')}<button class="info-btn" data-qa="info4" aria-label="${L('夜渡り知識王の説明', 'About Lore Master')}" aria-expanded="${Q.info4}">!</button></h2></div>
+    ${best}
+    <div class="quiz-btns">${CHAL.map(n => `<button class="ghost" data-qa="chal" data-v="${n}">${n}${L('問', ' questions')}</button>`).join('')}</div>
+    <button class="link-btn quiz-rank-btn" data-qa="rank">${L('ランキングを見る', 'View ranking')}</button>
   </section>
-  <section class="card-sec quiz-top">
+  ${isEn() ? '' : `<section class="card-sec quiz-top">
     <div class="sec-head"><h2>みんなの問題<button class="info-btn" data-qa="info2" aria-label="みんなの問題の説明" aria-expanded="${Q.info2}">!</button></h2></div>
     ${mineBody}
     <div class="quiz-btns">${n ? `<button class="ghost" data-qa="startMine">はじめる（${Math.min(N, n)}問）</button>` : ''}<button class="ghost" data-qa="make">問題を作る</button></div>
-  </section>
+  </section>`}
   </div>
-  ${Q.info4 ? `<p class="hint info-text quiz-duo-info">${CHAL.join('問・')}問を続けて解きます。夜渡りクイズに、みんなの問題も混ざります。正解数が多い順、同じなら速い順に、自己ベストでランキングへ載ります（週ごとは月曜0時に新しくなります）。名前は出ません。途中でやめたときは記録されません。100問をやりきると、正解数に応じた称号がもらえます。</p>${titleList()}` : ''}
-  ${Q.info2 ? `<p class="hint info-text quiz-duo-info">だれかが作った4択の問題です。管理人が確かめたものだけが出ます。作った人の名前は出ません。おかしな問題は、答えたあとの「この問題おかしい？」から知らせてください。</p>` : ''}`;
+  ${Q.info4 ? `<p class="hint info-text quiz-duo-info">${L(`${CHAL.join('問・')}問を続けて解きます。夜渡りクイズに、みんなの問題も混ざります。正解数が多い順、同じなら速い順に、自己ベストでランキングへ載ります（週ごとは月曜0時に新しくなります）。名前は出ません。途中でやめたときは記録されません。100問をやりきると、正解数に応じた称号がもらえます。`,
+    `Answer ${CHAL.join(' or ')} questions in a row. Your best run goes on the ranking (most correct, then fastest; the weekly board resets Monday 0:00 JST). No names are shown. Quitting midway is not recorded. Finish 100 questions to earn a title based on your score.`)}</p>${titleList()}` : ''}
+  ${Q.info2 && !isEn() ? `<p class="hint info-text quiz-duo-info">だれかが作った4択の問題です。管理人が確かめたものだけが出ます。作った人の名前は出ません。おかしな問題は、答えたあとの「この問題おかしい？」から知らせてください。</p>` : ''}`;
 }
 function viewMake() {
   const d = Q.draft, left = LIM.day - sentToday(), f = (k, v, max, ph, i) => `<input type="text" class="quiz-in" data-qf="${k}"${i != null ? ` data-i="${i}"` : ''} maxlength="${max}" value="${esc(v)}" placeholder="${ph}" autocomplete="off">`;
@@ -363,8 +401,10 @@ function viewMake() {
 const CAT = { artWeapon: '武器', buffWeapon: '武器', favWeapon: '武器', weaponArt: '武器', wtype: '武器', incAttr: '魔術・祈祷',
   relicChar: '遺物', effMult: '遺物・付帯', stackable: '遺物・付帯', charStatBest: '夜渡り', statBestChar: '夜渡り', charStatNum: '夜渡り',
   nightBoss: '夜の王', bossGuess: 'ボス不明', raid: '襲撃', enemyCut: '敵', statusEff: '敵', baseBoss: '拠点', itemLv3: '道具', mine: 'みんなの問題' };
-const artOf = q => { const l = D.LO.find(x => q.q.includes(x.name)); if (l) return `icons/lords/${l.id}.png`;
-  const c = D.CH.CHARS.find(x => q.q.includes(x.name)); return c ? `icons/chars/${c.id}.png` : ''; };
+const nmOf = (cat, ja) => isEn() ? (ENG?.[cat]?.[ja] || '\u0000') : ja;  // 問題文に名前が入っているかを見るとき用（訳がなければ当たらない文字）
+const artOf = q => { const l = D.LO.find(x => q.q.includes(nmOf('lord', x.name))); if (l) return `icons/lords/${l.id}.png`;
+  const c = D.CH.CHARS.find(x => q.q.includes(nmOf('char', x.name))); return c ? `icons/chars/${c.id}.png` : ''; };
+const catOf = k => { const c = CAT[k] || ''; return isEn() ? (ENG?.cat?.[c] || '') : c; };
 const MARK = ['A', 'B', 'C', 'D'];
 // 進み具合の星（案1）：正解は金、まちがいは消えた星、いまの問題は輪。20問より多いときは棒
 function stars(list, i, done) {
@@ -372,59 +412,59 @@ function stars(list, i, done) {
   return `<div class="quiz-stars" aria-hidden="true">${list.map((q, k) => `<span class="${q.picked == null || (k === i && !done) ? (k === i ? 'now' : '') : q.picked === q.ans ? 'ok' : 'ng'}">★</span>`).join('')}</div>`;
 }
 function viewPlay() {
-  const q = Q.list[Q.i], done = Q.picked != null, last = Q.i === Q.list.length - 1, art = artOf(q), cat = CAT[q.kind] || '';
+  const q = Q.list[Q.i], done = Q.picked != null, last = Q.i === Q.list.length - 1, art = artOf(q), cat = catOf(q.kind);
   return `<section class="card-sec quiz-play">
-    <div class="sec-head"><span class="quiz-no">${Q.i + 1} / ${Q.list.length}</span>${Q.chal ? `<span class="quiz-clock" aria-label="経過時間">${mmss(Math.floor((Date.now() - Q.t0) / 1000) * 1000)}</span>` : `<span class="val">正解 ${Q.right}</span>`}</div>
+    <div class="sec-head"><span class="quiz-no">${Q.i + 1} / ${Q.list.length}</span>${Q.chal ? `<span class="quiz-clock" aria-label="${L('経過時間', 'Elapsed time')}">${mmss(Math.floor((Date.now() - Q.t0) / 1000) * 1000)}</span>` : `<span class="val">${L('正解', 'Correct')} ${Q.right}</span>`}</div>
     ${stars(Q.list, Q.i, done)}
     <div class="quiz-qbox">${cat ? `<span class="quiz-cat">${cat}</span>` : ''}${art ? `<img class="quiz-art" src="${art}" alt="">` : ''}<p class="quiz-q">${esc(q.q)}</p></div>
     <div class="quiz-choices">${q.choices.map((c, i) => {
       const st = !done ? '' : i === q.ans ? 'ok' : i === Q.picked ? 'ng' : 'off';
       return `<button class="quiz-choice ${st}" data-qa="ans" data-v="${i}" ${done ? 'aria-disabled="true"' : ''}><i class="quiz-mark" aria-hidden="true">${MARK[i]}</i><span>${esc(c)}</span></button>`;
     }).join('')}</div>
-    ${done ? `<button class="primary quiz-next" data-qa="next">${last ? '結果を見る' : '次へ'}</button>
-      <div class="quiz-note ${Q.picked === q.ans ? 'ok' : 'ng'}" role="status"><b>${Q.picked === q.ans ? '正解！' : 'ざんねん'}</b><span>${esc(q.note)}</span></div>
+    ${done ? `<button class="primary quiz-next" data-qa="next">${last ? L('結果を見る', 'See results') : L('次へ', 'Next')}</button>
+      <div class="quiz-note ${Q.picked === q.ans ? 'ok' : 'ng'}" role="status"><b>${Q.picked === q.ans ? L('正解！', 'Correct!') : L('ざんねん', 'Not quite')}</b><span>${esc(q.note)}</span></div>
       ${repRow(q)}` : ''}
-    <button class="link-btn quiz-quit" data-qa="quit">やめる</button>
+    <button class="link-btn quiz-quit" data-qa="quit">${L('やめる', 'Quit')}</button>
   </section>`;
 }
 // 答えたあとの「次へ」は説明より上に置く（12/18 てち：説明の下だと下のタブに隠れて、スクロールしないと押せなかった）
 // 「この問題おかしい？」：押すと確かめてから、管理人に知らせる（1問に1回）
 // アプリの問題（12/18 てち）は番号がないので、問題文で覚えて「誤りの報告」としておたよりに届ける
 const repKey = q => q.kind === 'mine' ? q.id : 'app:' + q.q;
-const repRow = q => Q.reported[repKey(q)] ? '<p class="quiz-rep done">管理人に知らせました</p>'
-  : Q.rep === repKey(q) ? `<div class="quiz-rep ask"><span>管理人に知らせますか？</span><button class="ghost small" data-qa="repSend">知らせる</button><button class="link-btn" data-qa="repNo">やめる</button></div>`
-  : '<button class="link-btn quiz-rep" data-qa="rep">この問題おかしい？</button>';
+const repRow = q => Q.reported[repKey(q)] ? `<p class="quiz-rep done">${L('管理人に知らせました', 'Reported. Thank you!')}</p>`
+  : Q.rep === repKey(q) ? `<div class="quiz-rep ask"><span>${L('管理人に知らせますか？', 'Report this question?')}</span><button class="ghost small" data-qa="repSend">${L('知らせる', 'Report')}</button><button class="link-btn" data-qa="repNo">${L('やめる', 'Cancel')}</button></div>`
+  : `<button class="link-btn quiz-rep" data-qa="rep">${L('この問題おかしい？', 'Something wrong?')}</button>`;
 function viewResult() {
-  const miss = Q.list.filter(q => q.picked !== q.ans), n = Q.list.length, ttl = titleOf(Q.right, n, Q.chal), pct = Math.round(Q.right / n * 100);
+  const miss = Q.list.filter(q => q.picked !== q.ans), n = Q.list.length, ttl = ttlT(titleOf(Q.right, n, Q.chal)), pct = Math.round(Q.right / n * 100);
   return `<section class="card-sec quiz-result">
-    <div class="quiz-banner" role="img" aria-label="${n}問中${Q.right}問正解（${pct}%）"><small>${Q.chal ? `夜渡り知識王 ${Q.chal}問` : Q.mode === 'mine' ? 'みんなの問題' : '夜渡りクイズ'}</small>
-      <p class="quiz-score"><b>${Q.right}</b><span>/ ${n}</span></p><small>正解率 ${pct}%</small></div>
+    <div class="quiz-banner" role="img" aria-label="${L(`${n}問中${Q.right}問正解（${pct}%）`, `${Q.right} of ${n} correct (${pct}%)`)}"><small>${Q.chal ? L(`夜渡り知識王 ${Q.chal}問`, `Lore Master ${Q.chal}`) : Q.mode === 'mine' ? 'みんなの問題' : L('夜渡りクイズ', 'Nightfarer Quiz')}</small>
+      <p class="quiz-score"><b>${Q.right}</b><span>/ ${n}</span></p><small>${L('正解率', 'Accuracy')} ${pct}%</small></div>
     ${n <= 20 ? stars(Q.list, -1, true) : ''}
-    ${ttl ? `<p class="quiz-title"><small>称号</small><b>${ttl}</b></p>` : ''}
+    ${ttl ? `<p class="quiz-title"><small>${L('称号', 'Title')}</small><b>${ttl}</b></p>` : ''}
     ${Q.chal ? chalResult() : ''}
-    <div class="quiz-btns">${Q.chal ? `<button class="ghost" data-qa="rank" data-v="${Q.chal}">ランキング</button>` : ''}<button class="ghost" data-qa="shareX">Xで共有</button></div>
-    ${miss.length ? `<details class="opt quiz-miss"><summary>まちがえた問題（${miss.length}）</summary><div class="inner">${miss.map(q => `<div class="quiz-miss-row"><p>${esc(q.q)}</p><b>${esc(q.choices[q.ans])}</b></div>`).join('')}</div></details>` : '<p class="quiz-msg">全問正解！</p>'}
-    <button class="primary" data-qa="${Q.chal ? 'chal' : Q.mode === 'mine' ? 'startMine' : 'start'}"${Q.chal ? ` data-v="${Q.chal}"` : ''}>もう一度</button>
-    <button class="ghost quiz-back" data-qa="quit">はじめの画面へ</button>
+    <div class="quiz-btns">${Q.chal ? `<button class="ghost" data-qa="rank" data-v="${Q.chal}">${L('ランキング', 'Ranking')}</button>` : ''}<button class="ghost" data-qa="shareX">${L('Xで共有', 'Share on X')}</button></div>
+    ${miss.length ? `<details class="opt quiz-miss"><summary>${L(`まちがえた問題（${miss.length}）`, `Missed questions (${miss.length})`)}</summary><div class="inner">${miss.map(q => `<div class="quiz-miss-row"><p>${esc(q.q)}</p><b>${esc(q.choices[q.ans])}</b></div>`).join('')}</div></details>` : `<p class="quiz-msg">${L('全問正解！', 'Perfect score!')}</p>`}
+    <button class="primary" data-qa="${Q.chal ? 'chal' : Q.mode === 'mine' ? 'startMine' : 'start'}"${Q.chal ? ` data-v="${Q.chal}"` : ''}>${L('もう一度', 'Play again')}</button>
+    <button class="ghost quiz-back" data-qa="quit">${L('はじめの画面へ', 'Back to quiz top')}</button>
   </section>`;
 }
 
 // チャレンジの結果：かかった時間と、今週・全期間の順位
 function chalResult() {
-  const d = R.data[Q.chal], b = d?.boards, place = k => b?.[k]?.me ? `${b[k].me.rank}位` : '-';
-  const st = R.loading ? '順位を確かめています…' : R.err ? '順位を受け取れませんでした（記録はこの端末に残っています）' : b ? `今週 ${place('week')}・全期間 ${place('all')}` : '';
-  return `<p class="quiz-time">${Q.chal}問・${mmss(Q.ms)}</p>
+  const d = R.data[Q.chal], b = d?.boards, place = k => b?.[k]?.me ? L(`${b[k].me.rank}位`, `#${b[k].me.rank}`) : '-';
+  const st = R.loading ? L('順位を確かめています…', 'Checking your rank…') : R.err ? L('順位を受け取れませんでした（記録はこの端末に残っています）', 'Could not load your rank (your record is saved on this device)') : b ? L(`今週 ${place('week')}・全期間 ${place('all')}`, `This week ${place('week')} · All time ${place('all')}`) : '';
+  return `<p class="quiz-time">${L(`${Q.chal}問・${mmss(Q.ms)}`, `${Q.chal} questions · ${mmss(Q.ms)}`)}</p>
     ${st ? `<p class="quiz-rec qr-place">${st}</p>` : ''}`;
 }
 function viewRank() {
   const seg = (qa, list, cur) => `<div class="seg">${list.map(([v, t]) => `<button data-qa="${qa}" data-v="${v}" aria-pressed="${String(cur) === String(v)}">${t}</button>`).join('')}</div>`;
   return `<section class="card-sec quiz-rank">
-    <div class="sec-head"><h2>夜渡り知識王のランキング<button class="info-btn" data-qa="info5" aria-label="称号の一覧" aria-expanded="${!!Q.info5}">!</button></h2></div>
+    <div class="sec-head"><h2>${L('夜渡り知識王のランキング', 'Lore Master Ranking')}<button class="info-btn" data-qa="info5" aria-label="${L('称号の一覧', 'Titles')}" aria-expanded="${!!Q.info5}">!</button></h2></div>
     ${Q.info5 ? titleList() : ''}
-    ${seg('rankMode', CHAL.map(n => [n, `${n}問`]), R.mode)}
-    ${seg('rankPeriod', [['week', '今週'], ['all', '全期間']], R.period)}
+    ${seg('rankMode', CHAL.map(n => [n, `${n}${L('問', ' questions')}`]), R.mode)}
+    ${seg('rankPeriod', [['week', L('今週', 'This week')], ['all', L('全期間', 'All time')]], R.period)}
     ${rankHtml(R.mode, R.period)}
-    <button class="ghost quiz-back" data-qa="quit">はじめの画面へ</button>
+    <button class="ghost quiz-back" data-qa="quit">${L('はじめの画面へ', 'Back to quiz top')}</button>
   </section>`;
 }
 let clock = 0;
@@ -444,6 +484,7 @@ function act(a, v) {
   if (a === 'rankMode' && CHAL.includes(+v)) { R.mode = +v; R.err = false; if (!R.data[R.mode]) rankLoad({ type: 'quiz_rank', mode: R.mode }); }
   if (a === 'rankPeriod' && (v === 'week' || v === 'all')) R.period = v;
   if (a === 'shareX') return shareX();
+  if (a === 'lang' && (v === 'ja' || v === 'en') && v !== LANG) { LANG = v; try { localStorage.setItem('yowatari-quiz-lang', v); } catch { /* 覚えられなくても切り替わる */ } }
   if (a === 'rankReload') rankLoad({ type: 'quiz_rank', mode: R.mode });
   if (a === 'reload') loadMine(true);
   if (a === 'make') Q.stage = 'make';
