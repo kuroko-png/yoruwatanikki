@@ -159,7 +159,7 @@ const qL = (d, ja, en) => d.en ? en : ja;
 const qHead = d => d.k === 'c' ? qL(d, `夜渡り知識王 ${d.n}問`, `Lore Master ${d.n}`) : d.k === 'm' ? 'みんなの問題' : qL(d, '夜渡りクイズ', 'Nightfarer Quiz');
 const qTtl = d => d.title && d.en ? TITLE_EN[d.title] || d.title : d.title;
 const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-const qTitle = d => qL(d, `夜渡り日記のクイズ（${qHead(d)}）`, `Yoruwatari Nikki Quiz (${qHead(d)})`);
+const qTitle = d => qL(d, `${qHead(d)}に挑戦！`, `I took the ${qHead(d)} challenge!`);  // 12/18 てち：かっこでくくらない（アプリの共有文の1行目と同じ）
 const qSummary = d => d.en ? `${d.r}/${d.n} correct${d.k === 'c' ? ` in ${mmss(d.t)}` : ''}${d.title ? ` · Title: ${qTtl(d)}` : ''}` : `${d.r}/${d.n}問正解${d.k === 'c' ? `・${mmss(d.t)}` : ''}${d.title ? `・称号「${d.title}」` : ''}`;
 // 12/18 てち「中央揃えになってない・見てやりたい！ってならない」→ 作り直し：全部を真ん中にそろえ、アプリのクイズと同じ「両はしが消える金のふち」と星空。
 // 結果を大きく1つ（称号か正解数）、その下に10問は星の列・50/100問は金の棒、数字は1行に。いちばん下に「あなたは何問わかる？」と挑戦の金のボタン

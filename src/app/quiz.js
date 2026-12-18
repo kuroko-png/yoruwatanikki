@@ -310,10 +310,11 @@ function shareX() {
   const q = { k: kind, n, r: Q.right }; if (Q.chal) { q.t = t; if (b?.week?.me) q.w = b.week.me.rank; if (b?.all?.me) q.a = b.all.me.rank; }
   if (isEn()) q.l = 'e';  // 英語のカード（12/18）
   const head = Q.chal ? L(`夜渡り知識王 ${n}問`, `Lore Master ${n}`) : Q.mode === 'mine' ? 'みんなの問題' : L('夜渡りクイズ', 'Nightfarer Quiz');
-  const rank = q.w || q.a ? L(`\n今週 ${q.w ? q.w + '位' : '-'}・全期間 ${q.a ? q.a + '位' : '-'}`, `\nThis week #${q.w || '-'} / All time #${q.a || '-'}`) : '';
+  const rank = q.w || q.a ? L(`\n今週${q.w ? q.w + '位' : '-'}・全期間${q.a ? q.a + '位' : '-'}`, `\nThis week #${q.w || '-'} / All time #${q.a || '-'}`) : '';
   const ttl = ttlT(titleOf(Q.right, n, Q.chal));
-  const text = isEn() ? `Yoruwatari Nikki Quiz (${head})\n${Q.right}/${n} correct${Q.chal ? ` in ${mmss(Q.ms)}` : ''}${ttl ? `\nTitle: ${ttl}` : ''}${rank}\n#夜渡り日記 #NIGHTREIGN\n${CARD}/q?${new URLSearchParams(q)}`
-    : `夜渡り日記のクイズ（${head}）\n${Q.right}/${n}問正解${Q.chal ? `・${mmss(Q.ms)}` : ''}${ttl ? `\n称号「${ttl}」` : ''}${rank}\n#夜渡り日記 #ナイトレイン\n${CARD}/q?${new URLSearchParams(q)}`;
+  // 1行目は「○○に挑戦！」（12/18 てち：かっこでくくる形はやめる）
+  const text = isEn() ? `I took the ${head} challenge!\n${Q.right}/${n} correct${Q.chal ? ` in ${mmss(Q.ms)}` : ''}${ttl ? `\nTitle: ${ttl}` : ''}${rank}\n#夜渡り日記 #NIGHTREIGN\n${CARD}/q?${new URLSearchParams(q)}`
+    : `${head}に挑戦！\n${Q.right}/${n}問正解${Q.chal ? `・${mmss(Q.ms)}` : ''}${ttl ? `\n称号「${ttl}」` : ''}${rank}\n#夜渡り日記 #ナイトレイン\n${CARD}/q?${new URLSearchParams(q)}`;
   H.countEvent?.('act:share_quiz');  // サイトビューで数える（12/18 てち：クイズの共有が広がりにどれだけ効いているか見たい）
   const a = document.createElement('a'); a.href = `https://x.com/intent/post?text=${encodeURIComponent(text)}`; a.target = '_blank'; a.rel = 'noopener';
   document.body.append(a); a.click(); a.remove();  // 新しい画面で X を開く（この画面は残す）
