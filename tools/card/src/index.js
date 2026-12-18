@@ -146,7 +146,7 @@ async function kcard(d) {
 
 // ── クイズ（12/17 管理人）：k＝a アプリの問題／m みんなの問題／c チャレンジ、n＝問題数、r＝正解数、t＝かかった秒（チャレンジ）、w・a＝今週・全期間の順位 ──
 // 称号は正解率で決める（アプリの quiz.js の TITLES と同じ並び・同じ名前）。受け取るのは数字だけ
-const TITLES = [[1, '夜を統べる者'], [0.95, '夜渡りの賢者'], [0.9, '歴戦の夜渡り'], [0.8, '熟練の夜渡り'], [0.5, '一人前の夜渡り'], [0.3, '駆け出しの夜渡り'], [0.1, '迷える夜渡り'], [0, '円卓で修行中']];
+const TITLES = [[1, '夜を統べる者'], [0.95, '夜渡りの賢者'], [0.9, '古の夜渡り'], [0.8, '歴戦の夜渡り'], [0.7, '熟練の夜渡り'], [0.5, '一人前の夜渡り'], [0.3, '駆け出しの夜渡り'], [0.1, '迷える夜渡り'], [0, '円卓で修行中']];
 function parseQ(sp) {
   const int = (k, max) => Math.min(Math.max(0, Math.floor(Number(sp.get(k))) || 0), max);
   const k = ['a', 'm', 'c'].includes(sp.get('k')) ? sp.get('k') : 'a', n = Math.max(1, int('n', 100)), r = Math.min(int('r', 100), n);
@@ -154,7 +154,7 @@ function parseQ(sp) {
   return { k, n, r, t: int('t', 4 * 3600), w: int('w', 1e6), a: int('a', 1e6), title, en: sp.get('l') === 'e' };  // l=e：英語のクイズから（12/18）
 }
 // 英語のカード（12/18 てち：クイズの英語化）。称号の訳はアプリの src/data/quiz_en.js と同じ
-const TITLE_EN = { '夜を統べる者': 'Ruler of the Night', '夜渡りの賢者': 'Sage of the Night', '歴戦の夜渡り': 'Veteran Nightfarer', '熟練の夜渡り': 'Seasoned Nightfarer', '一人前の夜渡り': 'Capable Nightfarer', '駆け出しの夜渡り': 'Fledgling Nightfarer', '迷える夜渡り': 'Lost Nightfarer', '円卓で修行中': 'Training at the Roundtable' };
+const TITLE_EN = { '夜を統べる者': 'Ruler of the Night', '夜渡りの賢者': 'Sage of the Night', '古の夜渡り': 'Elder Nightfarer', '歴戦の夜渡り': 'Veteran Nightfarer', '熟練の夜渡り': 'Seasoned Nightfarer', '一人前の夜渡り': 'Capable Nightfarer', '駆け出しの夜渡り': 'Fledgling Nightfarer', '迷える夜渡り': 'Lost Nightfarer', '円卓で修行中': 'Training at the Roundtable' };
 const qL = (d, ja, en) => d.en ? en : ja;
 const qHead = d => d.k === 'c' ? qL(d, `夜渡り知識王 ${d.n}問`, `Lore Master ${d.n}`) : d.k === 'm' ? 'みんなの問題' : qL(d, '夜渡りクイズ', 'Nightfarer Quiz');
 const qTtl = d => d.title && d.en ? TITLE_EN[d.title] || d.title : d.title;
@@ -224,7 +224,7 @@ export default {
     if (url.pathname === '/q') { const d = parseQ(url.searchParams); return new Response(page(url, '/qimg', qTitle(d), qSummary(d)), { headers: html }); }
     if (url.pathname === '/img' || url.pathname === '/kimg' || url.pathname === '/qimg') {
       const make = url.pathname === '/img' ? () => card(parse(url.searchParams)) : url.pathname === '/qimg' ? () => qcard(parseQ(url.searchParams)) : () => kcard(parseK(url.searchParams));
-      const cache = caches.default, key = new Request(url.toString() + (url.search ? '&' : '?') + '_v=12');  // 見た目を変えたら v を上げる（前の画像が残らないように）
+      const cache = caches.default, key = new Request(url.toString() + (url.search ? '&' : '?') + '_v=13');  // 見た目を変えたら v を上げる（前の画像が残らないように）
       const hit = await cache.match(key); if (hit) return hit;
       try {
         // 画像を作る部品は、最初の1回だけ準備する作り。同時に2つ来ると準備が重なって失敗するので、1つずつ順に作る

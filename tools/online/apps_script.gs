@@ -189,7 +189,7 @@ function qBoardFrom_(list, clientId) {
   return { top: list.slice(0, QSCORE_TOP).map(x => ({ right: x[1], ms: x[2], me: x[0] === clientId })), me: meAt >= 0 ? { rank: meAt + 1, right: list[meAt][1], ms: list[meAt][2] } : null };
 }
 // 称号ごとの割合（12/18 てち「分布も見える化」）。100問だけ。人数（分母）は返さず、%だけ。並びと境目はアプリの TITLES と同じ
-const QTITLE_TH = [1, 0.95, 0.9, 0.8, 0.5, 0.3, 0.1, 0];
+const QTITLE_TH = [1, 0.95, 0.9, 0.8, 0.7, 0.5, 0.3, 0.1, 0];  // 12/18 ゆるめた（賢者95・古の夜渡り90〔新設〕・歴戦80・熟練70）
 const qDist_ = (list, mode) => { if (mode !== 100 || !list.length) return null; const c = QTITLE_TH.map(() => 0);
   list.forEach(x => { c[Math.max(0, QTITLE_TH.findIndex(t => x[1] / mode >= t))]++; }); return c.map(n => Math.round(n / list.length * 1000) / 10); };  // 小数1けたの%（いても0%と出ないように）
 function qBoards_(mode, clientId, fresh) {
