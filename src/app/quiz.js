@@ -465,6 +465,10 @@ function act(a, v) {
   // 答えたときも含めて、画面はページのいちばん上に（12/17 てち）。クイズの枠に合わせると、解説で縦に伸びたときに「‹ 知識」が隠れる所まで少し下がっていた
   if (['start', 'startMine', 'chal', 'rank', 'next', 'quit', 'make', 'ans'].includes(a)) window.scrollTo({ top: 0, behavior: 'auto' });
 }
+// 左上の「知識」で出たあと、もう一度クイズを開いたら、ランキング・結果ではなくはじめの画面から（12/18 てち）。解いている途中と、作りかけの問題はそのまま
+document.addEventListener('click', e => {
+  if (e.target.closest?.('.know-back') && (Q.stage === 'rank' || Q.stage === 'result')) { Q.stage = 'top'; loadMine(); }
+}, true);
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-qa]');
   if (t && t.closest('#quiz-root')) act(t.dataset.qa, t.dataset.v);
