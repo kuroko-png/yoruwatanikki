@@ -322,7 +322,7 @@ function viewTop() {
   return `<section class="card-sec quiz-top quiz-hero">
     <img class="quiz-emblem" src="icons/know/quiz.svg" alt="">
     <div class="sec-head"><h2>夜渡りクイズ<button class="info-btn" data-qa="info" aria-label="夜渡りクイズの説明" aria-expanded="${Q.info}">!</button></h2></div>
-    ${Q.info ? `<p class="hint info-text">アプリに入っているデータ（神攻略wiki の武器・戦技・魔術・祈祷・遺物効果・付帯効果・道具・拠点・夜の王・襲撃イベント・夜渡りのステータス、敵のカット率・状態異常の耐性は PvE Stats）から、4択の問題を自動で作ります。1回${N}問。毎回ちがう問題が出ます。</p>` : ''}
+    ${Q.info ? `<p class="hint info-text">アプリに入っているデータ（神攻略wiki の武器・戦技・魔術・祈祷・遺物効果・付帯効果・道具・拠点・夜の王・襲撃イベント・夜渡りのステータス、敵のカット率・状態異常の耐性は PvE Stats）から、4択の問題を自動で作ります。1回${N}問。毎回ちがう問題が出ます。おかしな問題は、答えたあとの「この問題おかしい？」から知らせてください。</p>` : ''}
     ${recLine(stats(), N)}
     <button class="primary" data-qa="start">はじめる（${N}問）</button>
   </section>
@@ -378,14 +378,16 @@ function viewPlay() {
       return `<button class="quiz-choice ${st}" data-qa="ans" data-v="${i}" ${done ? 'aria-disabled="true"' : ''}><i class="quiz-mark" aria-hidden="true">${MARK[i]}</i><span>${esc(c)}</span></button>`;
     }).join('')}</div>
     ${done ? `<div class="quiz-note ${Q.picked === q.ans ? 'ok' : 'ng'}" role="status"><b>${Q.picked === q.ans ? '正解！' : 'ざんねん'}</b><span>${esc(q.note)}</span></div>
-      ${q.kind === 'mine' ? repRow(q) : ''}
+      ${repRow(q)}
       <button class="primary" data-qa="next">${last ? '結果を見る' : '次へ'}</button>` : ''}
     <button class="link-btn quiz-quit" data-qa="quit">やめる</button>
   </section>`;
 }
 // 「この問題おかしい？」：押すと確かめてから、管理人に知らせる（1問に1回）
-const repRow = q => Q.reported[q.id] ? '<p class="quiz-rep done">管理人に知らせました</p>'
-  : Q.rep === q.id ? `<div class="quiz-rep ask"><span>管理人に知らせますか？</span><button class="ghost small" data-qa="repSend">知らせる</button><button class="link-btn" data-qa="repNo">やめる</button></div>`
+// アプリの問題（12/18 てち）は番号がないので、問題文で覚えて「誤りの報告」としておたよりに届ける
+const repKey = q => q.kind === 'mine' ? q.id : 'app:' + q.q;
+const repRow = q => Q.reported[repKey(q)] ? '<p class="quiz-rep done">管理人に知らせました</p>'
+  : Q.rep === repKey(q) ? `<div class="quiz-rep ask"><span>管理人に知らせますか？</span><button class="ghost small" data-qa="repSend">知らせる</button><button class="link-btn" data-qa="repNo">やめる</button></div>`
   : '<button class="link-btn quiz-rep" data-qa="rep">この問題おかしい？</button>';
 function viewResult() {
   const miss = Q.list.filter(q => q.picked !== q.ans), n = Q.list.length, ttl = titleOf(Q.right, n, Q.chal), pct = Math.round(Q.right / n * 100);
@@ -440,10 +442,12 @@ function act(a, v) {
   if (a === 'reload') loadMine(true);
   if (a === 'make') Q.stage = 'make';
   if (a === 'send') return send();
-  if (a === 'rep') Q.rep = Q.list[Q.i].id;
+  if (a === 'rep') Q.rep = repKey(Q.list[Q.i]);
   if (a === 'repNo') Q.rep = null;
-  if (a === 'repSend') { const id = Q.list[Q.i].id; Q.rep = null;
-    H.post({ type: 'quiz_report', id, reason: 'odd' }).then(r => { if (!r?.ok) throw new Error(); Q.reported[id] = true; paint(); }, () => H.toast('送れませんでした。通信できる所でもう一度お試しください')); }
+  if (a === 'repSend') { const q = Q.list[Q.i], id = repKey(q); Q.rep = null;
+    const body = q.kind === 'mine' ? { type: 'quiz_report', id, reason: 'odd' }
+      : { type: 'report', enemy: `クイズ（${CAT[q.kind] || q.kind}）`, text: `この問題おかしい？：${q.q}　正解とされた答え「${q.choices[q.ans]}」　選択肢：${q.choices.join('／')}` };
+    H.post(body).then(r => { if (!r?.ok) throw new Error(); Q.reported[id] = true; paint(); }, () => H.toast('送れませんでした。通信できる所でもう一度お試しください')); }
   if (a === 'ans' && Q.picked == null) { const q = Q.list[Q.i]; Q.picked = +v; q.picked = +v; if (+v === q.ans) Q.right++;
     if (Q.chal && Q.i === Q.list.length - 1) Q.ms = Date.now() - Q.t0; }  // チャレンジの時間は、最後の問題に答えたところまで
   if (a === 'next') {
