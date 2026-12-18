@@ -236,6 +236,12 @@ function doPost(e) {
   try { body = JSON.parse(e.postData.contents); } catch (err) { return json_({ ok: false, error: 'bad json' }); }
   const clientId = str_(body.clientId, 40);
   if (!clientId) return json_({ ok: false, error: 'no client' });
+  // 知識王のランキングを見るだけ（quiz_rank）は、表を書き換えないので順番待ち（ロック）をしない（12/18：人が多いと、記録やサイトビューの送信の後ろで最大20秒待たされ、ランキングが出なかった）
+  if (body.type === 'quiz_rank') {
+    const mode = Number(body.mode);
+    if (QSCORE_MODES.indexOf(mode) < 0) return json_({ ok: false, error: 'bad mode' });
+    return json_(qBoards_(mode, clientId, false));
+  }
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
