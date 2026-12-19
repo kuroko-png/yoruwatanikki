@@ -2589,3 +2589,6 @@ textarea.quiz-in { resize: none; line-height: 1.5; }
 #quiz-root .qr-dist b { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
 #quiz-root .qr-dist-h small { margin-left: 8px; font-size: 12px; font-weight: 400; color: var(--accent); }
 #quiz-root .qr-dist li[aria-current="true"] .qr-dn, #quiz-root .qr-dist li[aria-current="true"] b { color: var(--accent); font-weight: 700; }
+
+/* ■ 統計：みんなの統計の参加の説明（短い1行＋「!」） */
+.join-lead .info-btn { margin-left: 6px; vertical-align: middle; }

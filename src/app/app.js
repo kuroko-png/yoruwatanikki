@@ -417,6 +417,10 @@ function saveRecord() {
   db.runs.push({ id: newId, ...fields, presetRev: p ? presetRev(p) : null, createdAt: Date.now(), updatedAt: Date.now(), deleted: false });
   S.undo = { type: 'add', id: newId }; countEvent('act:record');  // 記録した（回数と、記録した端末の数）
   toast(`${LORD[f.lordId].name}戦の${f.result === 'win' ? '勝利' : '敗北'}を記録しました`, { act: 'undo', label: '取り消す' });
+  if (joinNoticeDue() && !onlinePrefs().asked) {  // 参加の案内を一度だけ（取り消すのお知らせが消えてから）
+    onlinePrefs().asked = true;
+    setTimeout(() => { if (joinNoticeDue() && !document.querySelector('#toast .toast')) toast('みんなの統計に参加しませんか？名前なしで送ります', { act: 'onlineJoin', label: '参加する' }); }, 6300);
+  }
   // 日付は、過去の日を選んでいたら、続けて記録しやすいようにそのまま残す（「今日」のままなら次も今日）
   // 夜の王はグラディウスに戻す。夜渡り・ビルド・型・最終レベルは前回のまま（12/17 おたより。前は「未選択」に戻していた）
   S.noteOpen = false; S.moreOpen = false;
@@ -575,8 +579,12 @@ function backupState() {
   return { n, last, days, added, due };
 }
 const backupAgo = b => !b.last ? 'まだ一度も保存していません' : b.days === 0 ? '今日' : `${b.days}日前`;
+// みんなの統計への参加の案内（12/19 てち：記録だけしている人の多くが参加していない）。5戦以上記録していて、まだ参加していない人に。「閉じる」かやめた人には二度と出さない
+const joinNoticeDue = () => { const o = onlinePrefs(); return !o.join && !o.noAsk && liveRuns().length >= 5; };
 function backupNotice() {
   if (codeNoticeDue()) return codeNotice();
+  if (joinNoticeDue()) return `<div class="backup-note"><span>みんなの統計に参加しませんか？名前なしで戦績を送ります</span>
+    <button class="ghost small" data-act="onlineJoin">参加する</button><button class="note-x" data-act="joinNo" aria-label="閉じる">閉じる</button></div>`;
   const b = backupState();
   if (!b.due || (prefs().backupSnoozeUntil || 0) > Date.now()) return '';
   return `<div class="backup-note"><span>${b.last ? `前回のバックアップから戦績が${b.added}件増えています` : `まだバックアップをしていません（戦績${b.n}件）`}</span>
@@ -952,7 +960,8 @@ function globalStats() {
     ? `<p class="hint caution">⚠ まだ集まった戦績が少ない（${g.players}人・${g.total.n}戦）ので、割合や勝率は参考程度に見てください。5戦未満の行は薄く表示しています。匿名で集計しているため、正確さは保証できません。</p>` : '';
   const join = o.join
     ? `<div class="online-join on"><span>参加中：あなたの戦績も集計に入っています</span><button class="ghost small-btn ${S.confirmDel === 'onlineLeave' ? 'danger' : ''}" data-act="onlineLeave">${S.confirmDel === 'onlineLeave' ? 'もう一度押すとやめる' : 'やめる'}</button></div>`
-    : `<div class="online-join"><p class="hint">参加すると、あなたの戦績（夜の王・夜渡り・勝敗など）を名前なしで送り、みんなの統計に加えます（ビルドの遺物効果なども、今後の分析のために送ります）。メモと味方の名前は送りません。これまでの戦績も送ります。</p>
+    : `<div class="online-join"><p class="hint join-lead">名前なしで戦績を送り、みんなの統計に加えます。メモと味方の名前は送りません<button class="info-btn" data-act="joinInfo" aria-label="参加の説明" aria-expanded="${!!S.joinInfo}">!</button></p>
+       ${S.joinInfo ? `<p class="hint info-text">送るのは夜の王・夜渡り・勝敗などの戦績です。ビルドの遺物効果なども、今後の分析のために送ります。参加すると、これまでの戦績も送ります。やめると、送った戦績は集計から外れます。</p>` : ''}
        <button class="primary" data-act="onlineJoin">参加する</button></div>`;
   if (!g || !g.total.n) return gPeriodBar() + card('みんなの統計', `<p class="hint">${!gRangeOk(gRange()) ? '期間を選ぶと表示されます。'
       : G.unsupported ? 'この絞り込み（期間・人数）は、スプレッドシート側の更新後に使えます。今は「全期間・全人数」だけ見られます。'
@@ -3039,13 +3048,15 @@ document.addEventListener('click', e => {
     case 'codeLater': cloud().snoozeUntil = Date.now() + 7 * 864e5; toast('7日後にまたお知らせします'); break;
     case 'cloudOn': Object.assign(cloud(), { on: true, sig: '' }); scheduleCloud(500); toast('自動バックアップをオンにしました'); break;
     case 'cloudOff': if (S.confirmDel !== 'cloudOff') { S.confirmDel = 'cloudOff'; break; } S.confirmDel = null; cloud().on = false; toast('自動バックアップをオフにしました'); break;
-    case 'onlineJoin': onlinePrefs().join = true; toast('参加しました。戦績を送ります'); scheduleSync(); break;
+    case 'onlineJoin': onlinePrefs().join = true; countEvent('act:join'); toast('参加しました。戦績を送ります'); scheduleSync(); break;
+    case 'joinNo': onlinePrefs().noAsk = true; toast('統計の「みんなの統計」から、いつでも参加できます'); break;
+    case 'joinInfo': S.joinInfo = !S.joinInfo; break;
     case 'onlineLeave': {
       if (S.confirmDel !== 'onlineLeave') { S.confirmDel = 'onlineLeave'; break; }
       S.confirmDel = null;
       // やめるときは、送った戦績を「消した」扱いで送り直して、集計から外す
       const o = onlinePrefs(), ids = Object.keys(o.sent), now = Date.now();
-      const done = () => { o.join = false; o.sent = {}; resetGlobal(); toast('参加をやめました。送った戦績は集計から外れます'); render(); };
+      const done = () => { o.join = false; o.noAsk = true; o.sent = {}; resetGlobal(); toast('参加をやめました。送った戦績は集計から外れます'); render(); };
       if (!ids.length) { done(); return; }
       postOnline({ type: 'runs', runs: ids.map(id => ({ id, deleted: true, updatedAt: now })) })
         .then(res => res?.ok ? done() : Promise.reject(), () => toast('通信できませんでした。通信できる所でもう一度押してください'));
