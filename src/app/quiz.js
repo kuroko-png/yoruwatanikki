@@ -77,8 +77,10 @@ const MAKERS = {
   },
   // 専用戦技 → 武器
   artWeapon() {
-    const U = D.S.filter(r => r[0] === 'unique'), s = pick(U), ws = splitW(s[4]);
-    if (!ws.length) return null;
+    const U = D.S.filter(r => r[0] === 'unique'), s = pick(U), ws0 = splitW(s[4]);
+    if (!ws0.length) return null;
+    // 同じ名前の戦技が別の行にもある（星雲＝アステールの薄羽・落とし子の星々）。どれも正解にして、まちがいの選択肢に入れない（12/19 おたより）
+    const ws = uniq(U.filter(r => r[1] === s[1]).flatMap(r => splitW(r[4])));
     const an = tr('art', s[1]), wsT = ws.map(x => tr('weapon', x));
     return make('artWeapon', L(`専用戦技「${s[1]}」が付く武器は？`, `Which weapon has the unique skill "${an}"?`), pick(wsT), trs('weapon', U.flatMap(r => splitW(r[4]))),
       L(`${s[1]}は${ws.join('・')}の専用戦技`, `${an} is the unique skill of ${wsT.join(', ')}`), wsT);
@@ -98,9 +100,11 @@ const MAKERS = {
   },
   // 夜の王 → 1日目・2日目の夜の強敵
   nightBoss() {
-    const lo = pick(D.LO.filter(l => D.NB[l.id])), nb = D.NB[lo.id], day = rnd(2) ? 'd1' : 'd2', ok = nb[day] || [];
+    // 降る星の成獣（ハルモニアの2日目）は連戦の特別な出方で、まちがいと思われやすいので出さない（12/19 てち・おたより9件）
+    const NB_SKIP = ['降る星の成獣'], keep = x => !NB_SKIP.includes(x);
+    const lo = pick(D.LO.filter(l => D.NB[l.id])), nb = D.NB[lo.id], day = rnd(2) ? 'd1' : 'd2', ok = (nb[day] || []).filter(keep);
     if (!ok.length) return null;
-    const all = Object.values(D.NB).filter(Boolean).flatMap(x => x[day] || []), dn = day === 'd1' ? '1日目' : '2日目', ln = tr('lord', lo.name), okT = ok.map(x => tr('nightboss', x));
+    const all = Object.values(D.NB).filter(Boolean).flatMap(x => x[day] || []).filter(keep), dn = day === 'd1' ? '1日目' : '2日目', ln = tr('lord', lo.name), okT = ok.map(x => tr('nightboss', x));
     return make('nightBoss', L(`${lo.name}のときに、${dn}の夜に出ることがある夜の強敵は？`, `Which night boss can appear on Night ${day === 'd1' ? 1 : 2} against ${ln}?`), pick(okT), trs('nightboss', all),
       L(`${lo.name}の${dn}の夜：${ok.join('・')}`, `${ln}, Night ${day === 'd1' ? 1 : 2}: ${okT.join(', ')}`), okT);
   },
@@ -187,7 +191,8 @@ const PRACTICAL = {
     enOnly();
     const relic = rnd(2) === 0;
     const rows = relic ? D.RE.filter(r => r[0] !== 'demerit').map(r => [r[3], r[4], r[6]]) : D.BU.filter(r => r[0] === 'normal' || r[0] === 'deep').map(r => [r[1], r[4], r[5]]);
-    const L = rows.filter(r => (r[1] === '◯' || r[1] === '✕') && String(r[0]).length >= 4);
+    const NAME_NG = ['ガード継続時、魔術'];  // 名前が途中で切れている（wiki で確かめるまで出さない。12/19 おたより）
+    const L = rows.filter(r => (r[1] === '◯' || r[1] === '✕') && String(r[0]).length >= 4 && !NAME_NG.includes(r[0]));
     const yes = uniq(L.filter(r => r[1] === '◯').map(r => r[0])), no = uniq(L.filter(r => r[1] === '✕').map(r => r[0]));
     const both = yes.filter(n => no.includes(n)), Y = yes.filter(n => !both.includes(n)), Nn = no.filter(n => !both.includes(n));
     const want = rnd(2) === 0, ans = pick(want ? Y : Nn), what = relic ? '遺物効果' : '付帯効果', row = L.find(r => r[0] === ans);
@@ -209,7 +214,7 @@ const PRACTICAL = {
   // 遺物効果・付帯効果の倍率
   effMult() {
     enOnly();
-    const E = D.CA.effects.filter(e => effLabel(e) && e.what !== '能力値' && !e.kill && !e.name.includes('○○') && typeof e.v === 'number' && e.v > 1);
+    const E = D.CA.effects.filter(e => effLabel(e) && e.src !== 'アーツ等' && e.what !== '能力値' && !e.kill && !e.name.includes('○○') && typeof e.v === 'number' && e.v > 1);
     let e = pick(E); const lab = effLabel(e), F = E.filter(x => x.name === e.name && effLabel(x) === lab).sort((a, b) => a.v - b.v);
     // 付帯効果には「+1」「+3」のような段階の名前がない。値は武器のレア度で決まる（12/17 てち：白・青・紫と金の3段階）
     // 3段階の付帯効果は「○の武器の」で聞く。深き夜の付帯効果（2段階）はレア度が分からないので、いちばん高い値を聞く。遺物は「+1」「+2」が名前に付くのでそのまま
