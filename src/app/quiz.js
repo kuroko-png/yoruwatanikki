@@ -243,7 +243,9 @@ const PRACTICAL = {
     const lordName = id => tr('lord', D.LO.find(l => l.id === id)?.name), combos = new Map();
     const add = (lid, d1, d2) => { const k = d1 + '→' + d2; if (!combos.has(k)) combos.set(k, { d1, d2, lords: new Set() }); combos.get(k).lords.add(lid); };
     for (const [lid, a, b, c] of D.BC.NIGHT_PAIRS) for (const d1 of a) for (const d2 of [...b, ...(c || [])]) add(lid, d1, d2);
-    const one = [...combos.values()].filter(x => x.lords.size === 1), x = pick(one), lid = [...x.lords][0];
+    // 答えがハルモニアの問題は出さない（DLCの組み合わせはまだ知られておらず、まちがいと思われやすい。12/19 てち・おたより16件）
+    const harm = D.LO.find(l => l.name === 'ハルモニア')?.id;
+    const one = [...combos.values()].filter(x => x.lords.size === 1 && !x.lords.has(harm)), x = pick(one), lid = [...x.lords][0];
     const dlc = (D.BC.DLC_BOSSES || []).includes(x.d1), d1 = tr('nightboss', x.d1), d2 = tr('nightboss', x.d2);
     const fin = D.LO.find(l => l.id === 'final')?.name, pool = D.LO.filter(l => dlc || l.id !== 'final').map(l => l.name);
     const cond = dlc ? '' : L('（ナメレスではないとき）', ' (assuming it is not Heolstor)');
