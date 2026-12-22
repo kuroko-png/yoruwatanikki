@@ -2416,7 +2416,16 @@ textarea.quiz-in { resize: none; line-height: 1.5; }
 .quiz-duo .quiz-rec { line-height: 1.5; min-height: 3em; }
 .quiz-duo .quiz-btns { flex-direction: column; margin-top: auto; }
 .quiz-duo .quiz-btns .ghost { padding: 0 6px; }
-.quiz-duo .quiz-rank-btn { margin-top: -4px; }
+.quiz-duo .quiz-rank-btn { margin: -8px 0 -6px; align-self: flex-start; padding-inline: 0; }
+#quiz-root .quiz-duo .quiz-btns { margin-top: auto; }  /* ボタンはカードの下にそろえる（ほかの所の margin で効いていなかった）。12/22 ランキングをボタンの上へ移した（てち：知識王とみんなの問題のボタンの高さをそろえる） */
+/* 12/22 知識王・みんなの問題のボタンも「はじめる（10問）」と同じ両はしのとがった形に（てち「統一しよう」）。金は上の主ボタンだけなので、こちらは金のふちだけ
+   ふちは「金の面（ボタン）の上に、1px 内側の暗い面（::before）」を重ねて作る（clip-path では border が切れるため） */
+#quiz-root .quiz-duo .quiz-btns .ghost { --tip: 12px; position: relative; isolation: isolate; border: 0; border-radius: 0; color: var(--fg); letter-spacing: .06em; padding-inline: 14px;
+  background: color-mix(in srgb, var(--accent) 55%, transparent); clip-path: polygon(var(--tip) 0, calc(100% - var(--tip)) 0, 100% 50%, calc(100% - var(--tip)) 100%, var(--tip) 100%, 0 50%); }
+#quiz-root .quiz-duo .quiz-btns .ghost::before { content: ''; position: absolute; inset: 1px; z-index: -1; background: var(--panel-2);
+  clip-path: polygon(calc(var(--tip) - .5px) 0, calc(100% - var(--tip) + .5px) 0, 100% 50%, calc(100% - var(--tip) + .5px) 100%, calc(var(--tip) - .5px) 100%, 0 50%); }
+#quiz-root .quiz-duo .quiz-btns .ghost:active::before { background: color-mix(in srgb, var(--accent) 16%, var(--panel-2)); }
+@media (max-width: 360px) { #quiz-root .quiz-duo .quiz-btns .ghost { --tip: 10px; padding-inline: 10px; font-size: 13px; letter-spacing: 0; } }  /* 320px で「はじめる（10問）」が入らなかったため */
 @media (prefers-reduced-motion: reduce) {
   .quiz-choice.ok::after, .quiz-choice.ng, .quiz-note { animation: none; }
 }
@@ -2529,18 +2538,6 @@ textarea.quiz-in { resize: none; line-height: 1.5; }
 
 /* ■ 知識・商人：品ぞろえのパターン（12/18 おたより） */
 .shop .sec-head h2 { display: flex; align-items: center; }
-.shop-q { width: 100%; min-height: 44px; margin-top: 10px; padding: 0 12px; font-size: 16px; border-radius: var(--radius); border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--fg); }
-.shop-cap { margin: 14px 0 8px; font-size: 13px; font-weight: 700; color: var(--dim); }
-.shop-nums { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
-.shop-nums .chip { min-height: 44px; padding: 0; justify-content: center; font-variant-numeric: tabular-nums; }
-#shop-res .hint { margin: 10px 0 8px; }
-.shop-hits { display: grid; gap: 8px; }
-.shop-hitrow { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 12px; text-align: left; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); color: var(--fg); font-size: 14px; transition: transform .12s; }
-.shop-hitrow:active { transform: scale(.97); }
-.shop-hitrow[aria-pressed="true"] { border-color: var(--accent); }
-.shop-no { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--accent-bg, color-mix(in srgb, var(--accent) 18%, transparent)); color: var(--accent); font-weight: 800; font-variant-numeric: tabular-nums; }
-.shop-names { min-width: 0; }
-.shop-hit { color: var(--accent); font-weight: 700; }
 .shop-pat .sec-head .dim { font-size: 13px; color: var(--dim); }
 .shop-list { list-style: none; margin: 0; padding: 0; display: grid; }
 .shop-list li { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
@@ -2550,9 +2547,6 @@ textarea.quiz-in { resize: none; line-height: 1.5; }
 .shop-list li b { font-variant-numeric: tabular-nums; font-weight: 700; text-align: right; }
 .shop-list li i { grid-column: 2; font-style: normal; font-size: 12px; color: var(--dim); text-align: right; font-variant-numeric: tabular-nums; }
 .shop-list li i:empty { display: none; }
-.shop-rar.r { color: var(--accent) !important; }
-.shop-rar.u { color: var(--r-blue) !important; }
-.shop-rar.l { color: var(--deep) !important; }
 .shop-pat details.opt { margin-top: 10px; }
 .shop-pat details.opt .inner { padding: 0 14px 12px; }
 
@@ -2592,3 +2586,121 @@ textarea.quiz-in { resize: none; line-height: 1.5; }
 
 /* ■ 統計：みんなの統計の参加の説明（短い1行＋「!」） */
 .join-lead .info-btn { margin-left: 6px; vertical-align: middle; }
+/* ■知識・ボス不明チェッカー：夜の王ごとのボス一覧（12/19） */
+.bj-list .bj-detail { border-top: 0; padding-top: 0; }
+.bj-list-row { gap: 6px; }
+.bj-list-lord { display: flex; align-items: center; gap: 4px; margin: 0; font-size: 15px; font-weight: 700; }
+.bj-list-row .flag-label { margin: 2px 0 0; }
+.bj-foes { display: flex; flex-wrap: wrap; gap: 6px; }
+.bj-foes span { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); font-size: 13px; }
+/* ■知識・クイズ：10問のクイズの問題の種類（12/19） */
+/* 12/22 出題範囲（てち「大枠左・中枠右のスライド式・さりげなくオシャレに」）：左右2列のスライド。真ん中の行に金の細い線を2本、上下はうすく消える */
+#quiz-root .quiz-cat-head { display: flex; align-items: center; gap: 10px; margin-top: 2px; font-size: 12px; letter-spacing: .25em; color: var(--dim); }
+#quiz-root .quiz-cat-head::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, var(--line-strong), transparent); }
+#quiz-root .qz-wheels { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 12px minmax(0, 1fr); align-items: center; }
+#quiz-root .qz-wheel { height: 120px; overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-y;
+  -webkit-mask-image: linear-gradient(180deg, transparent, black 30%, black 70%, transparent); mask-image: linear-gradient(180deg, transparent, black 30%, black 70%, transparent); }
+#quiz-root .qz-wheel::-webkit-scrollbar { display: none; }
+#quiz-root .qzw-pad { height: 40px; }
+#quiz-root .qzw-item { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 40px; padding: 0 4px; scroll-snap-align: center; border: 0; background: none;
+  color: var(--dim); font: inherit; font-size: 14px; letter-spacing: .06em; white-space: nowrap; cursor: pointer; transition: color .15s; -webkit-tap-highlight-color: transparent; }
+#quiz-root .qzw-item.center { color: var(--accent); font-weight: 700; font-size: 15px; }
+#quiz-root .qzw-ico { flex: none; width: 18px; height: 18px; background: currentColor; -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat; opacity: .7; }
+#quiz-root .qzw-item.center .qzw-ico { background: var(--grad-gold); opacity: 1; }
+#quiz-root .qzw-sep { align-self: center; justify-self: center; width: 6px; height: 6px; border-top: 1px solid var(--accent); border-right: 1px solid var(--accent); transform: rotate(45deg); opacity: .8; }
+#quiz-root .qzw-band { position: absolute; left: 0; right: 0; top: 40px; height: 40px; pointer-events: none; border-block: 1px solid; border-image: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 55%, transparent) 15%, color-mix(in srgb, var(--accent) 55%, transparent) 85%, transparent) 1;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 7%, transparent) 30%, color-mix(in srgb, var(--accent) 7%, transparent) 70%, transparent); }
+#quiz-root .qz-wheels.only .qz-wheel[data-qw="s"] { opacity: .45; }  /* 「すべて」のときは右は「全部」だけ */
+/* 履歴の「エラー落ち」は途中で折り返さない（12/22） */
+.res small .nw { white-space: nowrap; }
+/* ■知識タブ：一覧を大枠（使う・遊ぶ・知る）に分ける（12/22 てち）。見出しは小さな字間広めの金の字＋右へ消える線。行どうしは近く、大枠の間は少しあける */
+.know-menu { gap: 18px; }
+.know-group { display: grid; gap: 8px; }
+.know-group-head { display: flex; align-items: center; gap: 10px; margin: 0 0 0 2px; font-size: 13px; font-weight: 700; letter-spacing: .3em; color: var(--accent); }
+.know-group-head::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 45%, transparent), transparent); }
+
+
+
+.shop-note { margin: 10px 0 0; line-height: 1.6; }
+
+
+/* ■知識・商人：商人村とレジェンド商人の一覧（12/22 てちの希望をまとめて書き直し）。深き夜が基本。1行＝名前（色でレア度）と付帯効果、変異武器だけ2行。押すと値段など */
+.shop-pat .sec-head { margin-bottom: 2px; }
+.shop-vhead { flex-wrap: wrap; justify-content: flex-start; gap: 6px; }
+.shop-fire { min-height: 36px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); color: var(--fg); font: inherit; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; position: relative; }
+.shop-fire::after { content: ''; position: absolute; inset: -4px 0; }  /* 押せる高さは44px */
+.shop-chosen { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; margin-left: auto; padding: 4px 8px; border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent); border-radius: 14px;
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface)); color: var(--accent); font: inherit; font-size: 12px; font-weight: 700; text-align: right; cursor: pointer; }
+.shop-chosen span { display: grid; line-height: 1.3; white-space: nowrap; }
+.shop-chosen small { font-size: 12px; font-weight: 400; }
+.shop-chosen::after { content: ''; flex: none; width: 6px; height: 6px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); margin-top: -3px; }
+.shop-fire:active, .shop-chosen:active { transform: scale(.97); }
+@media (min-width: 360px) {  /* 「火力付帯だけ表示」と長い武器名でも1段に収める。入りきらない分は「…」 */
+  .shop-vhead { flex-wrap: nowrap; gap: 5px; }
+  .shop-vhead h2, .shop-fire { flex: none; }
+  .shop-fire, .shop-chosen { padding-inline: 5px; }
+  .shop-chosen { min-width: 0; gap: 4px; }
+  .shop-chosen span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .shop-chosen small { overflow: hidden; text-overflow: ellipsis; }
+}
+#shop-pat { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+#shop-pat:empty { display: none; }
+.shop-list.shop-wl { display: block; min-width: 0; }  /* 長い行に合わせて一覧が広がり、カードからはみ出すのを防ぐ */
+.shop-list.shop-wl li { display: block; padding: 0; }
+.shop-cons { margin-top: 6px; border-top: 1px solid var(--line); }
+.shop-w summary { display: block; padding: 7px 0; list-style: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.shop-w summary::-webkit-details-marker { display: none; }
+.shop-w .sw-l { display: flex; align-items: center; gap: 8px; }  /* 左に武器名、右に付帯効果（2つなら縦に並べ、武器名はその真ん中） */
+.shop-list .shop-w .sw-l b { flex: none; font-size: 14px; font-weight: 700; line-height: 1.4; text-align: left; }
+.shop-w .sw-e { flex: 1; min-width: 0; display: grid; gap: 1px; text-align: right; }
+.shop-list .shop-w .sw-e small { display: block; min-width: 0; margin: 0; font-size: 12px; font-weight: 400; line-height: 1.5; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shop-list .shop-w[open] .sw-e small { white-space: normal; }
+.shop-w.r-U .sw-l b { color: color-mix(in srgb, var(--r-blue) 85%, var(--fg)); }
+.shop-w.r-R .sw-l b { color: var(--deep); }
+.shop-w.r-L .sw-l b { color: var(--accent); }
+.shop-list .shop-w.r-C .sw-l b { font-weight: 400; }
+.shop-w[open] .sw-l b { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.shop-w .sw-more { display: grid; gap: 4px; padding: 0 0 8px 12px; }
+.shop-w .sw-more p { margin: 0; font-size: 13px; line-height: 1.5; }
+.shop-w .sw-more p > span { display: inline-block; min-width: 3em; margin-right: 6px; font-size: 12px; color: var(--dim); }
+.shop-list .shop-w .sw-tag { margin-left: 8px; font-size: 12px; color: var(--accent); }
+.shop-w .sw-bad { color: var(--loss); }
+.shop-w .sw-norm { color: var(--dim); }
+.shop-list .shop-w .sw-e small.sw-fire { color: var(--fg); font-weight: 700; }  /* 火力付帯だけ明るく（商人村だけ） */
+.shop-list .shop-w .sw-e small.sw-fire.top { color: var(--accent); }  /* 戦技・最大時は黄色（12/22 てち） */
+/* ■知識・商人：武器を選ぶ表（12/22 てち：武器ボタンとパターン一覧を1つに） */
+.card-sec.shop-find { gap: 2px; }
+.shop-ask { margin: 8px 0 0; font-size: 15px; font-weight: 700; }
+.shop-row { display: grid; grid-template-columns: minmax(0, 1fr) repeat(6, 27px); align-items: center; width: 100%; min-height: 40px; padding: 4px 0; border: 0; border-top: 1px solid var(--line); background: none; color: var(--fg); font: inherit; font-size: 14px; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.shop-row:active { transform: scale(.98); }
+.shop-row b { min-width: 0; line-height: 1.35; }
+.shop-row b small { display: block; font-size: 12px; font-weight: 400; color: var(--dim); }
+.shop-row span { text-align: center; font-variant-numeric: tabular-nums; }
+.shop-row .sum { font-weight: 700; color: var(--accent); }
+.shop-row .zero { color: var(--dim); }
+.shop-th { min-height: 24px; padding: 0; border-top: 0; font-size: 12px; color: var(--dim); cursor: default; }
+/* 表の見出し（火力・戦技・最大・他）は、下へ送っても上の帯のすぐ下に残す（12/22 てち）。60px＝上の帯の高さ。左右はカードのふちまで塗る */
+.shop-tbl { min-width: 0; }
+.shop-th { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 60px); z-index: 2; width: auto; min-height: 30px; margin: 0 -14px; padding: 0 14px; background: var(--panel-2); border-bottom: 1px solid var(--line); }
+#shop-rows .shop-row:first-child { border-top: 0; }
+@media (max-width: 359px) { .shop-ask { font-size: 13px; } .shop-row { grid-template-columns: minmax(0, 1fr) repeat(6, 20px); font-size: 13px; } }
+/* ■知識・商人：「ここの使い方」（12/22 てち）。初めての人には開いて見せる */
+.shop-helpbtn { flex: none; display: inline-flex; align-items: center; gap: 4px; position: relative; min-height: 30px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); color: var(--fg); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.shop-helpbtn::after { content: ''; position: absolute; inset: -7px 0; }  /* 押せる高さは44px */
+.shop-helpbtn .chev { width: 6px; height: 6px; margin-right: 0; margin-left: 2px; }
+.shop-helpbtn[aria-expanded="true"] .chev { transform: rotate(-135deg); margin-top: 4px; }
+.shop-helpbody { margin: 8px 0 6px; padding: 10px 12px 12px; border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius: var(--radius); background: color-mix(in srgb, var(--accent) 6%, transparent); font-size: 13px; line-height: 1.6; word-break: keep-all; overflow-wrap: anywhere; }
+.shop-helpbody p, .shop-helpbody dl { margin: 0; }
+.shop-helpbody .lead { font-size: 14px; }
+.shop-helpbody ol { margin: 8px 0; padding: 0; list-style: none; counter-reset: h; display: grid; gap: 4px; font-size: 14px; }
+.shop-helpbody li { counter-increment: h; display: block; position: relative; padding-left: 28px; font-weight: 700; }
+.shop-helpbody li::before { content: counter(h); position: absolute; left: 0; top: 1px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 12px; }
+.shop-helpbody dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+.shop-helpbody dt { color: var(--dim); white-space: nowrap; }
+.shop-helpbody dd { margin: 0; }
+.shop-helpbody dd i { display: inline-block; margin-right: 10px; font-style: normal; }
+.shop-helpbody dd b { display: inline-block; margin-right: 8px; }
+.shop-helpbody .u { color: color-mix(in srgb, var(--r-blue) 85%, var(--fg)); }
+.shop-helpbody .r { color: var(--deep); }
+.shop-helpbody .l { color: var(--accent); }
+.shop-helpbody .src { margin-top: 8px; font-size: 12px; color: var(--dim); }

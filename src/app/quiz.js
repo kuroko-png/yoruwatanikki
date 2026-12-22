@@ -95,7 +95,8 @@ const MAKERS = {
   },
   // 祈祷の属性
   incAttr() {
-    const Ls = D.INC.filter(r => r[2] && r[2] !== '-'), s = pick(Ls), n = tr('incant', s[0]), at = tr('attr', s[2]);
+    // 回復系（属性の欄が「回復」）は出さない。「回復は属性じゃない」と思われる（12/21 てち・おたより）
+    const Ls = D.INC.filter(r => r[2] && r[2] !== '-' && r[2] !== '回復'), s = pick(Ls), n = tr('incant', s[0]), at = tr('attr', s[2]);
     return make('incAttr', L(`祈祷「${s[0]}」の属性は？`, `What damage type is the incantation "${n}"?`), at, trs('attr', Ls.map(r => r[2])), L(`${s[0]}の属性は${s[2]}`, `${n}: ${at}`));
   },
   // 夜の王 → 1日目・2日目の夜の強敵
@@ -176,6 +177,8 @@ const EFF_LABEL = { '通常': '遺物', '深層': '深層の遺物', '付帯': '
 const effLabel = e => EFF_LABEL[e.kind] || (e.kind.startsWith('通常（') ? '遺物' : null);
 const effName = e => `${e.name}${e.tier && e.tier !== '+0' ? ' ' + e.tier : ''}`;
 const RARITY = ['白', '青', '紫・金'];  // 付帯効果の3段階の値が付く武器のレア度（12/17 てち）
+// 問題文ではレア度の名前も添える（「白の武器」はゲームの呼び方ではないので。12/19 おたより）
+const RARITY_Q = ['白（コモン）', '青（アンコモン）', '紫か金（レア・レジェンド）'];
 const mult = v => '×' + String(Math.round((v < 2 ? v : 1 + v / 100) * 1000) / 1000);
 const PRACTICAL = {
   // 学者のアイテムLv3で増える効果
@@ -222,7 +225,7 @@ const PRACTICAL = {
     if (top) e = F[F.length - 1];
     const ans = mult(e.v), near = uniq(E.map(x => mult(x.v))).filter(x => x !== ans).sort((a, b) => Math.abs(+a.slice(1) - +ans.slice(1)) - Math.abs(+b.slice(1) - +ans.slice(1))).slice(0, 6);
     const fam = F.length < 2 ? ans : rar ? F.map((x, i) => `${rar[i]} ${mult(x.v)}`).join('・') : fut ? F.map(x => mult(x.v)).join('・') : F.map(x => `${x.tier && x.tier !== '+0' ? x.tier : '+0'} ${mult(x.v)}`).join('・');
-    const q = rar ? `${rar[F.indexOf(e)].replace('・', 'か')}の武器の${lab}「${e.name}」の倍率は？` : `${lab}「${fut ? e.name : effName(e)}」の${top ? 'いちばん高い' : ''}倍率は？`;
+    const q = rar ? `${RARITY_Q[F.indexOf(e)]}の武器の${lab}「${e.name}」の倍率は？` : `${lab}「${fut ? e.name : effName(e)}」の${top ? 'いちばん高い' : ''}倍率は？`;
     return make('effMult', q, ans, near, `${lab}「${e.name}」：${fam}${e.cond && e.cond !== '常時' ? `（${e.cond}）` : ''}`);
   },
   // 効く状態異常（夜の王・夜の強敵）。耐性の数字が小さいほど早くたまる。null は効かない
@@ -269,11 +272,79 @@ const ST = ['毒', '腐敗', '出血', '冷気', '睡眠', '発狂'];  // 敵デ
 Object.assign(MAKERS, PRACTICAL);
 const PER = k => k in PRACTICAL ? 3 : PER_KIND;  // 実践の問題は1回に3問まで
 
-function newList(n = N) {
+// 10問のクイズで選べる問題の種類（12/19 おたより「実戦の知識だけのクイズ」）。何も選ばないときは全部から
+const GROUPS = [
+  ['weapon', '武器・魔術', 'Weapons & spells', ['wtype', 'artWeapon', 'weaponArt', 'favWeapon', 'buffWeapon', 'incAttr']],
+  ['relic', '遺物・付帯', 'Relics & effects', ['relicChar', 'effMult', 'stackable']],
+  ['char', '夜渡り', 'Nightfarers', ['charStatBest', 'statBestChar', 'charStatNum', 'itemLv3']],
+  ['lord', '夜の王・ボス', 'Nightlords & bosses', ['nightBoss', 'bossGuess', 'raid', 'baseBoss']],
+  ['enemy', '敵', 'Enemies', ['enemyCut', 'statusEff']],
+];
+// 出題範囲のボタンの絵（12/22 てち「ダサすぎる・こだわって」）。白い型の絵を色で塗る（mask）
+const CAT_ICO = { all: 'icons/know/quiz.svg', weapon: 'icons/know/weapon.svg', relic: 'icons/know/relic.svg', char: 'icons/chars/wylder.png', lord: 'icons/lords/gladius.png', enemy: 'icons/tabs/enemies.png' };
+const KEY4 = 'yowatari-nikki-quiz-cats';
+let PICKS = (() => { try { return new Set((JSON.parse(localStorage.getItem(KEY4)) || []).filter(id => GROUPS.some(g => g[0] === id)).slice(0, 1)); } catch { return new Set(); } })();  // 大枠は1つだけ（前に複数選んでいた人は最初の1つ）
+const savePicks = () => { try { localStorage.setItem(KEY4, JSON.stringify([...PICKS])); } catch { /* 覚えられなくても選べる */ } };
+// 中枠（12/22 てち「大枠の中を細かく分けて勉強できるように」）：大枠ごとの [id, 日本語, 英語, 問題の種類]。どれも選ばないときは大枠の全部
+const SUBS = {
+  weapon: [['wtype', '武器種', 'Weapon type', ['wtype']], ['wart', '専用戦技', 'Unique skills', ['artWeapon', 'weaponArt']], ['wbuff', '固有効果', 'Unique effects', ['buffWeapon']],
+    ['wfav', '得意武器', 'Specialties', ['favWeapon']], ['winc', '祈祷の属性', 'Incantations', ['incAttr']]],
+  relic: [['rchar', 'キャラ固有', 'Character relics', ['relicChar']], ['rmult', '効果の大きさ', 'Effect values', ['effMult']], ['rstack', '重ね掛け', 'Stacking', ['stackable']]],
+  char: [['crank', '能力の高さ', 'Stat rankings', ['charStatBest', 'statBestChar']], ['cnum', '能力の数値', 'Stat values', ['charStatNum']], ['citem', '学者のアイテム', "Scholar's items", ['itemLv3']]],
+  lord: [['lfoe', '夜の強敵', 'Night bosses', ['nightBoss']], ['lguess', 'ボス不明', 'Unknown boss', ['bossGuess']], ['lraid', '襲撃イベント', 'Raids', ['raid']], ['lbase', '拠点のボス', 'Field bosses', ['baseBoss']]],
+  enemy: [['ecut', 'カット率', 'Damage negation', ['enemyCut']], ['estat', '状態異常', 'Status ailments', ['statusEff']]],
+};
+const KEY5 = 'yowatari-nikki-quiz-subs';
+let SUBPICKS = (() => { try { return new Set((JSON.parse(localStorage.getItem(KEY5)) || []).filter(id => Object.values(SUBS).flat().some(s => s[0] === id))); } catch { return new Set(); } })();
+SUBS && Object.values(SUBS).forEach(ss => ss.filter(x => SUBPICKS.has(x[0])).slice(1).forEach(x => SUBPICKS.delete(x[0])));  // 中枠は大枠ごとに1つ（前に複数選んでいた人は最初の1つ）
+const saveSubs = () => { try { localStorage.setItem(KEY5, JSON.stringify([...SUBPICKS])); } catch { /* 覚えられなくても選べる */ } };
+const groupKinds = g => { const on = (SUBS[g[0]] || []).filter(s => SUBPICKS.has(s[0])); return on.length ? on.flatMap(s => s[3]) : g[3]; };
+const pickedKinds = () => PICKS.size ? GROUPS.filter(g => PICKS.has(g[0])).flatMap(groupKinds) : null;
+// 出題範囲は左右2列のスライド（12/22 てち「大枠左・中枠右のスライド式・さりげなくオシャレに」）。左＝大枠、右＝その中の中枠（1つ）
+// 記録タブの .wheel とは別の部品（app.js がすべての .wheel の動きを見ているため、クラス名を分ける）
+const QW_H = 40;  // 1行の高さ（style.css の .qzw-item と同じ）
+const gOpts = () => [['all', L('すべて', 'All')], ...GROUPS.map(g => [g[0], L(g[1], g[2])])];
+const curG = () => GROUPS.find(g => PICKS.has(g[0]))?.[0] || 'all';
+const sOpts = gid => [['all', L('全部', 'All')], ...(SUBS[gid] || []).map(s => [s[0], L(s[1], s[2])])];
+const curS = gid => (SUBS[gid] || []).find(s => SUBPICKS.has(s[0]))?.[0] || 'all';
+function qzWheel(kind, opts, cur, ico) {
+  const idx = Math.max(0, opts.findIndex(o => o[0] === cur));
+  return `<div class="qz-wheel" data-qw="${kind}" data-idx="${idx}" role="listbox" aria-label="${kind === 'g' ? L('大枠', 'Category') : L('中枠', 'Topic')}"><div class="qzw-pad"></div>${opts.map(([v, t], i) =>
+    `<button class="qzw-item${i === idx ? ' center' : ''}" data-qwi="${i}" role="option" aria-selected="${i === idx}">${ico ? `<span class="qzw-ico" style="-webkit-mask-image:url('${CAT_ICO[v]}');mask-image:url('${CAT_ICO[v]}')" aria-hidden="true"></span>` : ''}<span>${t}</span></button>`).join('')}<div class="qzw-pad"></div></div>`;
+}
+function topicWheels() {
+  const g = curG();
+  requestAnimationFrame(initQzWheels);  // 画面に入ったあとで、選んでいる行を真ん中へ
+  return `<div class="qz-wheels${g === 'all' ? ' only' : ''}">${qzWheel('g', gOpts(), g, true)}<span class="qzw-sep" aria-hidden="true"></span>${qzWheel('s', sOpts(g), curS(g))}<span class="qzw-band" aria-hidden="true"></span></div>`;
+}
+function initQzWheels() { document.querySelectorAll('#quiz-root .qz-wheel').forEach(w => { const top = +w.dataset.idx * QW_H; if (Math.round(w.scrollTop) !== top) { w._init = true; w.scrollTop = top; } }); }
+let qwTouch = false;
+function commitQz(w) {
+  if (qwTouch || !w.isConnected) return;
+  const i = Math.round(w.scrollTop / QW_H);
+  if (w.dataset.qw === 'g') { const v = gOpts()[i]?.[0]; if (!v || v === curG()) return; PICKS.clear(); if (v !== 'all') PICKS.add(v); savePicks(); }
+  else { const g = curG(), v = sOpts(g)[i]?.[0]; if (!v || v === curS(g)) return; (SUBS[g] || []).forEach(s => SUBPICKS.delete(s[0])); if (v !== 'all') SUBPICKS.add(v); saveSubs(); }
+  paint();
+}
+document.addEventListener('scroll', e => {
+  const w = e.target; if (!(w instanceof Element) || !w.matches('.qz-wheel')) return;
+  const i = Math.round(w.scrollTop / QW_H);
+  w.querySelectorAll('.qzw-item').forEach((b, k) => b.classList.toggle('center', k === i));
+  if (w._init) { w._init = false; return; }  // 位置を戻しただけ
+  clearTimeout(w._t); w._t = setTimeout(() => commitQz(w), 160);
+}, true);
+document.addEventListener('touchstart', e => { if (e.target.closest?.('.qz-wheel')) qwTouch = true; }, { passive: true, capture: true });
+document.addEventListener('touchend', e => { if (!qwTouch) return; qwTouch = false; const w = e.target.closest?.('.qz-wheel'); if (w) { clearTimeout(w._t); w._t = setTimeout(() => commitQz(w), 160); } }, { passive: true, capture: true });
+document.addEventListener('click', e => { const b = e.target.closest?.('.qzw-item'); if (!b) return; const w = b.closest('.qz-wheel'); w?.scrollTo({ top: +b.dataset.qwi * QW_H, behavior: 'smooth' }); });  // 押した行を真ん中へ（止まったら選ばれる）
+
+function newList(n = N, only = null) {
   // 実践の問題を多めに出す（くじの数を6倍。10問のうち7問くらい）。チャレンジ（50問・100問）は同じ種類の上限も問題数に合わせて増やす
-  const kinds = Object.keys(MAKERS).flatMap(k => k in PRACTICAL ? Array(6).fill(k) : [k]), cnt = {}, seen = new Set(), list = [], x = Math.ceil(n / N);
+  // 種類をしぼったとき（only）は、同じ種類の上限を、しぼった数で問題数がうまるところまで上げる
+  const ks = Object.keys(MAKERS).filter(k => !only || only.includes(k));
+  const kinds = ks.flatMap(k => k in PRACTICAL ? Array(6).fill(k) : [k]), cnt = {}, seen = new Set(), list = [], x = Math.ceil(n / N);
+  const cap = k => only ? Math.max(PER(k) * x, Math.ceil(n / ks.length) + 1) : PER(k) * x;
   for (let t = 0; list.length < n && t < n * 60; t++) {
-    const k = pick(kinds); if ((cnt[k] || 0) >= PER(k) * x) continue;
+    const k = pick(kinds); if ((cnt[k] || 0) >= cap(k)) continue;
     let q = null; try { q = MAKERS[k](); } catch (e) { if (!(e instanceof NoTr)) console.error(e); }
     if (!q || seen.has(q.q)) continue;
     seen.add(q.q); cnt[k] = (cnt[k] || 0) + 1; list.push(q);
@@ -298,11 +369,11 @@ function mineList() {
   return shuffle(M.list).slice(0, N).map(x => { const choices = shuffle([x.ok, ...x.ng]);
     return { kind: 'mine', id: x.id, q: x.q, choices, ans: choices.indexOf(x.ok), note: x.note || `正解は「${x.ok}」` }; });
 }
-// ---------- チャレンジ（50問・100問。12/17 てち）：アプリの問題に、みんなの問題を2割まで混ぜる。正解数→速さで、名前なしのランキング ----------
+// ---------- チャレンジ（50問・100問。12/17 てち）：アプリの問題に、みんなの問題を2割まで混ぜる（50問だけ。100問は称号がかかるので混ぜない：12/21 てち）。正解数→速さで、名前なしのランキング ----------
 const CHAL = [50, 100];
 const KEY3 = 'yowatari-nikki-quiz-c';  // チャレンジの自己ベスト（この端末だけ）
 function chalList(n) {
-  const mine = M.list?.length && !isEn() ? shuffle(M.list).slice(0, Math.round(n * 0.2)) : [];
+  const mine = M.list?.length && !isEn() && n < 100 ? shuffle(M.list).slice(0, Math.round(n * 0.2)) : [];
   const ms = mine.map(x => { const choices = shuffle([x.ok, ...x.ng]); return { kind: 'mine', id: x.id, q: x.q, choices, ans: choices.indexOf(x.ok), note: x.note || `正解は「${x.ok}」` }; });
   return shuffle([...newList(n - ms.length), ...ms]);
 }
@@ -380,17 +451,19 @@ function viewTop() {
   return `${langSeg()}<section class="card-sec quiz-top quiz-hero">
     <img class="quiz-emblem" src="icons/know/quiz.svg" alt="">
     <div class="sec-head"><h2>${L('夜渡りクイズ', 'Nightfarer Quiz')}<button class="info-btn" data-qa="info" aria-label="${L('夜渡りクイズの説明', 'About the quiz')}" aria-expanded="${Q.info}">!</button></h2></div>
-    ${Q.info ? `<p class="hint info-text">${L(`アプリに入っているデータ（神攻略wiki の武器・戦技・魔術・祈祷・遺物効果・付帯効果・道具・拠点・夜の王・襲撃イベント・夜渡りのステータス、敵のカット率・状態異常の耐性は PvE Stats）から、4択の問題を自動で作ります。1回${N}問。毎回ちがう問題が出ます。おかしな問題は、答えたあとの「この問題おかしい？」から知らせてください。`,
-      `Multiple-choice questions are made automatically from the app's data (weapons, skills, incantations, Nightlords, raids, Nightfarer stats, enemy damage negation and status resistance). ${N} questions per round, different every time. English names are translated by the app and may differ slightly from the in-game text.`)}</p>` : ''}
+    ${Q.info ? `<p class="hint info-text">${L(`アプリに入っているデータ（神攻略wiki の武器・戦技・魔術・祈祷・遺物効果・付帯効果・道具・拠点・夜の王・襲撃イベント・夜渡りのステータス、敵のカット率・状態異常の耐性は PvE Stats）から、4択の問題を自動で作ります。1回${N}問。毎回ちがう問題が出ます。下のボタンで問題の種類をしぼれます（左で大枠、右でその中を細かく選べます）。おかしな問題は、答えたあとの「この問題おかしい？」から知らせてください。`,
+      `Multiple-choice questions are made automatically from the app's data (weapons, skills, incantations, Nightlords, raids, Nightfarer stats, enemy damage negation and status resistance). ${N} questions per round, different every time. Use the buttons below to narrow the question types. English names are translated by the app and may differ slightly from the in-game text.`)}</p>` : ''}
     ${recLine(stats(), N)}
+    <div class="quiz-cat-head"><span>${L('出題範囲', 'Topics')}</span></div>
+    ${topicWheels()}
     <button class="primary" data-qa="start">${L(`はじめる（${N}問）`, `Start (${N} questions)`)}</button>
   </section>
   <div class="quiz-duo${isEn() ? ' solo' : ''}">
   <section class="card-sec quiz-top">
     <div class="sec-head"><h2>${L('夜渡り知識王', 'Lore Master')}<button class="info-btn" data-qa="info4" aria-label="${L('夜渡り知識王の説明', 'About Lore Master')}" aria-expanded="${Q.info4}">!</button></h2></div>
     ${best}
-    <div class="quiz-btns">${CHAL.map(n => `<button class="ghost" data-qa="chal" data-v="${n}">${n}${L('問', ' questions')}</button>`).join('')}</div>
     <button class="link-btn quiz-rank-btn" data-qa="rank">${L('ランキングを見る', 'View ranking')}</button>
+    <div class="quiz-btns">${CHAL.map(n => `<button class="ghost" data-qa="chal" data-v="${n}">${n}${L('問', ' questions')}</button>`).join('')}</div>
   </section>
   ${isEn() ? '' : `<section class="card-sec quiz-top">
     <div class="sec-head"><h2>みんなの問題<button class="info-btn" data-qa="info2" aria-label="みんなの問題の説明" aria-expanded="${Q.info2}">!</button></h2></div>
@@ -398,7 +471,7 @@ function viewTop() {
     <div class="quiz-btns">${n ? `<button class="ghost" data-qa="startMine">はじめる（${Math.min(N, n)}問）</button>` : ''}<button class="ghost" data-qa="make">問題を作る</button></div>
   </section>`}
   </div>
-  ${Q.info4 ? `<p class="hint info-text quiz-duo-info">${L(`${CHAL.join('問・')}問を続けて解きます。夜渡りクイズに、みんなの問題も混ざります。正解数が多い順、同じなら速い順に、自己ベストでランキングへ載ります（週ごとは月曜0時に新しくなります）。名前は出ません。途中でやめたときは記録されません。100問をやりきると、正解数に応じた称号がもらえます。`,
+  ${Q.info4 ? `<p class="hint info-text quiz-duo-info">${L(`${CHAL.join('問・')}問を続けて解きます。50問には、みんなの問題も混ざります。正解数が多い順、同じなら速い順に、自己ベストでランキングへ載ります（週ごとは月曜0時に新しくなります）。名前は出ません。途中でやめたときは記録されません。100問をやりきると、正解数に応じた称号がもらえます。`,
     `Answer ${CHAL.join(' or ')} questions in a row. Your best run goes on the ranking (most correct, then fastest; the weekly board resets Monday 0:00 JST). No names are shown. Quitting midway is not recorded. Finish 100 questions to earn a title based on your score.`)}</p>${titleList()}` : ''}
   ${Q.info2 && !isEn() ? `<p class="hint info-text quiz-duo-info">だれかが作った4択の問題です。管理人が確かめたものだけが出ます。作った人の名前は出ません。おかしな問題は、答えたあとの「この問題おかしい？」から知らせてください。</p>` : ''}`;
 }
@@ -495,7 +568,9 @@ function paint() {
 }
 function act(a, v) {
   if (a === 'info' || a === 'info2' || a === 'info3' || a === 'info4' || a === 'info5') Q[a] = !Q[a];  // info5：ランキングの「!」＝称号の一覧（12/18 てち）
-  if (a === 'start') { Object.assign(Q, { stage: 'play', mode: 'app', chal: 0, list: newList(), i: 0, picked: null, right: 0 }); }
+  if (a === 'start') { const list = newList(N, pickedKinds());
+    if (!list.length) return H.toast(L('この種類では問題を作れませんでした。ほかの種類も選んでください', 'No questions for this choice. Please pick another type.'));
+    Object.assign(Q, { stage: 'play', mode: 'app', chal: 0, list, i: 0, picked: null, right: 0 }); }
   if (a === 'startMine') { if (!M.list?.length) return; Object.assign(Q, { stage: 'play', mode: 'mine', chal: 0, list: mineList(), i: 0, picked: null, right: 0, rep: null }); }
   if (a === 'chal' && CHAL.includes(+v)) { Object.assign(Q, { stage: 'play', mode: 'chal', chal: +v, list: chalList(+v), i: 0, picked: null, right: 0, rep: null, t0: Date.now(), ms: 0 }); }
   if (a === 'rank') { Q.stage = 'rank'; if (CHAL.includes(+v)) R.mode = +v; if (!R.data[R.mode]) rankLoad({ type: 'quiz_rank', mode: R.mode }); }

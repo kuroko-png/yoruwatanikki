@@ -6,6 +6,8 @@
 import { CALC as D } from '../data/calc.js';
 import { OPT } from '../data/effects.js';
 import { WPN } from '../data/calc_weapons.js';
+import { SYS as SO_SYS } from '../data/dex_sorceries.js';
+import { SYS as IN_SYS } from '../data/dex_incantations.js';
 
 // 見た目（この画面を初めて開いたときだけ読み込む）
 if (!document.querySelector('link[data-calc-css]')) document.head.insertAdjacentHTML('beforeend', '<link rel="stylesheet" href="src/css/calc.css" data-calc-css>');
@@ -83,6 +85,10 @@ const tableAt = (t, key) => { const ks = Object.keys(t).map(Number), k = Math.ma
 // ---- 魔術・祈祷 ----
 const cats = () => (S.kind === '祈祷' ? D.faith : D.intel).cats;
 const catOf = () => { const all = cats(), name = all[S.cat[S.kind]] ? S.cat[S.kind] : Object.keys(all)[0], x = all[name]; if (!x.r[S.rar]) S.rar = x.native; return { name, x }; };
+// 系統（12/19 おたより）：ゲームの分類（図鑑と同じ。神攻略wiki の「分類」の列）があればそれ（石掘りの魔術・輝剣の魔術など）、
+// 分類がない魔術・祈祷は、計算表の系統（輝石・源流など）に「の魔術」「の祈祷」を付けたもの。名前のかっこ（ため・追加入力込みなど）は外して引く
+{ const G = { '魔術': SO_SYS, '祈祷': IN_SYS };
+  D.spells.forEach(s => { s.sys0 ??= s.sys; s.sys = G[s.kind]?.[s.name.replace(/[（(].*$/, '')] || `${s.sys0}の${s.kind}`; }); }
 const spellList = () => D.spells.filter(s => s.kind === S.kind);
 const spellOf = () => spellList().find(s => s.name === S.spell && s.charge === S.charge) || spellList().find(s => s.name === S.spell) || spellList()[0];
 const hitKey = sp => `${sp.kind}/${sp.name}/${sp.charge}`;
@@ -473,8 +479,8 @@ export function calcInner() {
     <div class="stats">${statBox}</div>
   </section>`}
   <section class="card-sec"><div class="calc-h2"><h2 class="calc-h"><i>${T ? 1 : 2}</i>${T ? '条件' : '技'}</h2>${seg('kind', (T ? [...KINDS, STAT] : KINDS).map(k => [k, k]), ST ? STAT : S.kind)}</div>
-    ${ST ? '' : W_ ? wSection(c) : T ? `<div class="fld wide"><span>系統</span><select data-ca="sys">${opt(syss.map(n => [n, `${n}の${S.kind}`]), sp.sys)}</select></div>
-    <div class="grid2">${field(S.kind === '祈祷' ? '聖印' : '杖', `<select data-ca="cat">${opt(Object.keys(all).map(n => [n, n]), cat.name)}</select>`)}${field('レアリティ', `<select data-ca="rar">${opt(Object.entries(cat.x.r).map(([r, y]) => [r, r + (y.src === '推測' ? '（推測）' : '')]), S.rar)}</select>`)}</div>` : `<div class="grid2">${field('系統', `<select data-ca="sys">${opt(syss.map(n => [n, `${n}の${S.kind}`]), sp.sys)}</select>`)}${field(S.kind, `<select data-ca="spell">${opt(names.map(n => [n, n]), sp.name)}</select>`)}</div>
+    ${ST ? '' : W_ ? wSection(c) : T ? `<div class="fld wide"><span>系統</span><select data-ca="sys">${opt(syss.map(n => [n, n]), sp.sys)}</select></div>
+    <div class="grid2">${field(S.kind === '祈祷' ? '聖印' : '杖', `<select data-ca="cat">${opt(Object.keys(all).map(n => [n, n]), cat.name)}</select>`)}${field('レアリティ', `<select data-ca="rar">${opt(Object.entries(cat.x.r).map(([r, y]) => [r, r + (y.src === '推測' ? '（推測）' : '')]), S.rar)}</select>`)}</div>` : `<div class="grid2">${field('系統', `<select data-ca="sys">${opt(syss.map(n => [n, n]), sp.sys)}</select>`)}${field(S.kind, `<select data-ca="spell">${opt(names.map(n => [n, n]), sp.name)}</select>`)}</div>
     <div class="grid2">${field(S.kind === '祈祷' ? '聖印' : '杖', `<select data-ca="cat">${opt(Object.keys(all).map(n => [n, n]), cat.name)}</select>`)}${field('レアリティ', `<select data-ca="rar">${opt(Object.entries(cat.x.r).map(([r, y]) => [r, r + (y.src === '推測' ? '（推測）' : '')]), S.rar)}</select>`)}</div>
     ${hasCharge || sp.hits > 1 || sp.dot ? `<div class="toggles">
       ${hasCharge ? `<button type="button" class="tg" data-ca="charge" aria-pressed="${S.charge}">ため</button>` : ''}

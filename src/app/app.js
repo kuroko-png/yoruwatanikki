@@ -322,10 +322,10 @@ function viewRecord() {
   if (S.editRun) BAR = `<button class="ghost" data-act="cancelEdit">やめる</button><button class="primary" data-act="save" ${canSave ? '' : 'disabled'}>${canSave ? '更新する' : `<span class="need">あと：${[...missing, !f.result && '結果', needFoe(f) && !f.lossBy && '倒された相手'].filter(Boolean).join('・')}</span>`}</button>`;
   else if (S.lossPick === 'd1' || S.lossPick === 'd2') BAR = `<div class="rec-bar loss-pick foe-pick"><span class="rec-q">${S.chain ? (S.chain1 ? `連戦の2体目（倒された相手）は？<small>1体目：${esc(S.chain1)}</small>` : '連戦の1体目は？') : `${LOSS[S.lossPick].name}、どの夜の強敵（か前哨戦）に倒された？`}</span>
       <div class="foe-btns">${foeChoices(f.lordId, S.lossPick).map(n => `<button class="result-btn loss" data-act="recLossBy" data-v="${esc(n)}" ${pressed(S.chain1 === n)}>${esc(n)}</button>`).join('')}</div>
-      <div class="foe-sub"><button class="link-btn" data-act="recChain">${S.chain ? '連戦ではなかった' : '連戦だった'}</button><button class="link-btn" data-act="recLossBack">戻る</button></div></div>`;
-  else if (S.lossPick) BAR = `<div class="rec-bar loss-pick"><span class="rec-q">どこで倒れた？</span>
+      <div class="foe-sub"><button class="link-btn" data-act="recChain">${S.chain ? '連戦ではなかった' : '連戦だった'}</button><button class="link-btn" data-act="recDcNow">エラー落ちだった</button><button class="link-btn" data-act="recLossBack">戻る</button></div></div>`;
+  else if (S.lossPick) BAR = `<div class="rec-bar loss-pick"><span class="rec-q">${S.dc ? 'どこでエラー落ちした？' : 'どこで倒れた？'}</span>
       <div class="rec-btns">${LOSS_AT.map(x => `<button class="result-btn loss" data-act="recLossAt" data-v="${x.id}">${x.name}</button>`).join('')}</div>
-      <button class="link-btn" data-act="recLossBack">戻る</button></div>`;
+      <div class="foe-sub"><button class="link-btn" data-act="recDc" ${pressed(!!S.dc)}>${S.dc ? 'エラー落ちではなかった' : 'エラー落ちだった'}</button><button class="link-btn" data-act="recLossBack">戻る</button></div></div>`;  // 12/22 おたより：エラー落ちで敗北扱いになった試合に印を付ける（勝率は今までどおり負けで数える）
   else BAR = `<div class="rec-bar">${missing.length ? `<span class="rec-need">あと：${missing.join('・')}</span>` : '<span class="rec-need ok">勝敗を押すと記録します</span>'}
       <div class="rec-btns ${missing.length ? 'not-yet' : ''}"><button class="result-btn win" data-act="recWin">勝利</button><button class="result-btn loss" data-act="recLoss">敗北</button></div></div>`;
   return `<div class="stack-lg">
@@ -370,6 +370,7 @@ function viewRecord() {
         <button class="result-btn loss" data-act="result" data-v="loss" ${pressed(f.result === 'loss')}>敗北</button></div>
       ${f.result === 'loss' ? `<div class="subpanel"><div class="label">どこで倒れた？</div>
         <div class="chips">${LOSS_AT.map(x => chip('lossAt', x.id, x.name, f.lossAt === x.id)).join('')}</div>
+        <div class="chips">${chip('flag', 'dc', RUN_FLAG.dc.name + 'だった', f.flags.includes('dc'), 'chip small')}</div>
         ${needFoe(f) ? `<div class="label">どの夜の強敵（か前哨戦）に倒された？（必ず選ぶ）</div><div class="chips">${foeChoices(f.lordId, f.lossAt).map(n => `<button class="chip" data-act="lossBy" data-v="${esc(n)}" ${pressed(f.lossBy === n)}>${esc(n)}</button>`).join('')}</div>
           <div class="label">連戦だったときの1体目（任意）</div><div class="chips">${['', ...foeChoices(f.lordId, f.lossAt)].map(n => `<button class="chip small" data-act="lossBy1" data-v="${esc(n)}" ${pressed((f.lossBy1 || '') === n)}>${n ? esc(n) : 'なし'}</button>`).join('')}</div>` : ''}</div>` : ''}`) : ''}
   </div>`;
@@ -380,7 +381,7 @@ function viewRecord() {
 const nightFoes = (lordId, day) => NIGHT_BOSSES[lordId]?.[day] || [...new Set(Object.entries(NIGHT_BOSSES).filter(([k, x]) => x && !['harmonia', 'strages'].includes(k)).flatMap(([, x]) => x[day]))];
 // 1日目・2日目に倒された相手：その日の夜の強敵＋「前哨戦」（夜の強敵の前に出る敵に倒されたとき）
 const PRE_FOE = '前哨戦', foeChoices = (lordId, day) => [...nightFoes(lordId, day), PRE_FOE];
-const needFoe = f => f.result === 'loss' && (f.lossAt === 'd1' || f.lossAt === 'd2');  // 1日目・2日目の敗北は、相手を必ず選ぶ
+const needFoe = f => f.result === 'loss' && (f.lossAt === 'd1' || f.lossAt === 'd2') && !f.flags.includes('dc');  // 1日目・2日目の敗北は、相手を必ず選ぶ（エラー落ちは選ばない）
 // 1日目・2日目の夜ボス（12/9 おたより。任意・勝っても負けても選べる。自分の統計だけ）。夜の王を変えて候補にない名前になったら、記録しない
 const bossOf = (f, d) => nightFoes(f.lordId, d === 1 ? 'd1' : 'd2').includes(f['boss' + d]) ? f['boss' + d] : null;
 const bossesOf = r => [r.boss1 || null, r.boss2 || null];
@@ -398,6 +399,7 @@ const styleTop = st => st.group === 'sorc' || st.group === 'inc' ? 'spell' : st.
 function saveRecord() {
   const f = S.form;
   if (recMissing(f).length || !f.result || (needFoe(f) && !f.lossBy)) return;
+  if (f.result === 'win') f.flags = f.flags.filter(x => x !== 'dc');  // エラー落ちの印は敗北だけ
   const date = recDate(f);
   const p = f.presetId && presetById(f.presetId);
   if (needFoe(f) && f.lossBy !== PRE_FOE) { const d = f.lossAt === 'd1' ? 1 : 2; if (!bossOf(f, d)) f['boss' + d] = f.lossBy; }  // その日の夜ボスに倒されたなら、夜ボスの欄にも入れる
@@ -627,7 +629,7 @@ function runRow(r) {
     <span class="main"><span class="who">${(() => { const sh = (r.flags || []).includes('shift') && r.shift ? SHIFT[r.shift]?.name.replace('ノクラテオ', 'ノクラ') : '';  // 深度（浅き夜は「通常」）の札の下に地変の名前、その下に地図欠損・ボス不明
       return `<span class="run-tags">${r.mode === 'deep' ? `<span class="deep-tag">深${r.depth || ''}</span>` : '<span class="deep-tag normal">通常</span>'}${sh ? `<span class="shift-tag${sh.length > 2 ? ' long' : ''}">${esc(sh)}</span>` : ''}${(r.flags || []).includes('mapLoss') ? '<span class="flag-tag">欠損</span>' : (r.flags || []).includes('bossUnknown') ? '<span class="flag-tag">不明</span>' : ''}</span>`; })()}<span class="nm-ico" title="${esc(LORD[r.lordId]?.name ?? r.lordId)}">${ico('lord', r.lordId, r.everdark)}</span><span class="x">×</span><span class="nm-ico">${ico('char', r.charId)}</span><span class="${pname ? 'bn' : 'bn dim'}">${pname ? esc(pname) : 'ビルドなし'}</span></span>
 </span>
-    <span class="res">${r.result === 'win' ? '勝利' : '敗北'}${(() => { const t = [r.lossAt && LOSS[r.lossAt].name + (r.lossBy ? `・${r.lossBy1 ? esc(r.lossBy1) + '→' : ''}${esc(r.lossBy)}` : ''), levelOf(r) && `Lv${levelOf(r)}`, deathsOf(r) != null && `ダウン${deathsOf(r)}`].filter(Boolean).join('・'); return t ? `<small>${t}</small>` : ''; })()}</span>
+    <span class="res">${r.result === 'win' ? '勝利' : '敗北'}${(() => { const t = [r.lossAt && LOSS[r.lossAt].name + (r.lossBy ? `・${r.lossBy1 ? esc(r.lossBy1) + '→' : ''}${esc(r.lossBy)}` : ''), r.result === 'loss' && (r.flags || []).includes('dc') && '<span class="nw">エラー落ち</span>', levelOf(r) && `Lv${levelOf(r)}`, deathsOf(r) != null && `ダウン${deathsOf(r)}`].filter(Boolean).join('・'); return t ? `<small>${t}</small>` : ''; })()}</span>
     <span class="more-dots" aria-hidden="true">${open ? '×' : '⋯'}</span>
   </button>
   ${open ? `<div class="run-detail">
@@ -785,7 +787,9 @@ function countView(name) {
   if (!name || name === viewLast) return; const opened = !viewLast; viewLast = name;
   const v = viewsLoad(), d = today();
   if (v.day !== d) { if (v.day && v.c && Object.keys(v.c).length) v.old = { day: v.day, c: v.c, first: !!v.first }; v.day = d; v.c = { _opens: 0 }; v.first = v.sentDay !== d; }
-  v.c[name] = (v.c[name] || 0) + 1; if (opened) v.c._opens = (v.c._opens || 0) + 1; viewUniq(v, d, name); viewsSave(v);
+  // アプリを開いたときに最初に出る画面（たいてい記録）は、その画面を見たとは数えない（12/18 てち：開いただけで「記録」が増えてノイズになる）。開いた回数だけ数える
+  if (opened) { v.c._opens = (v.c._opens || 0) + 1; viewDaily(v, d); } else { v.c[name] = (v.c[name] || 0) + 1; viewUniq(v, d, name); }  // viewDaily＝開いた端末・新しい端末などの1日1回の数
+  viewsSave(v);
 }
 // 画面の切り替えではない「開いた回数」（アップデート情報など）。今いる画面の数え方（viewLast）には触らない（12/6）
 function countEvent(name) {
@@ -2658,11 +2662,15 @@ document.addEventListener('click', e => {
       if (a === 'recLoss') { S.lossPick = true; break; }
       f.result = 'win'; f.lossAt = null; saveRecord(); break;
     }
-    case 'recLossAt': if (v === 'd1' || v === 'd2') { S.lossPick = v; break; } f.result = 'loss'; f.lossAt = v; f.lossBy = null; S.lossPick = false; saveRecord(); break;  // 1日目・2日目は、続けて相手を選ぶ
+    case 'recDc': S.dc = !S.dc; break;
+    case 'recDcNow': case 'recLossAt': if (a === 'recDcNow' || S.dc) {  // エラー落ち：相手は選ばずにそのまま記録（相手を選ぶ画面の「エラー落ちだった」も）
+        f.flags = [...f.flags.filter(x => x !== 'dc'), 'dc']; f.result = 'loss'; f.lossAt = a === 'recDcNow' ? S.lossPick : v; f.lossBy = null; f.lossBy1 = null;
+        S.lossPick = false; S.dc = false; S.chain = false; S.chain1 = null; saveRecord(); break; }
+      if (v === 'd1' || v === 'd2') { S.lossPick = v; break; } f.result = 'loss'; f.lossAt = v; f.lossBy = null; S.lossPick = false; saveRecord(); break;  // 1日目・2日目は、続けて相手を選ぶ
     case 'recLossBy': if (S.chain && !S.chain1) { S.chain1 = v; break; }  // 連戦：1体目を選んだら、続けて2体目（倒された相手）を選ぶ
       f.result = 'loss'; f.lossAt = S.lossPick; f.lossBy = v; f.lossBy1 = S.chain ? S.chain1 : null; S.lossPick = false; S.chain = false; S.chain1 = null; saveRecord(); break;
     case 'recChain': S.chain = !S.chain; S.chain1 = null; break;
-    case 'recLossBack': S.chain = false; S.chain1 = null; S.lossPick = S.lossPick === 'd1' || S.lossPick === 'd2' ? true : false; break;  // 相手を選ぶ画面からは「どこで倒れた？」へ戻る
+    case 'recLossBack': if (S.lossPick === true) S.dc = false; S.chain = false; S.chain1 = null; S.lossPick = S.lossPick === 'd1' || S.lossPick === 'd2' ? true : false; break;  // 相手を選ぶ画面からは「どこで倒れた？」へ戻る
     case 'noteOpen': S.noteOpen = true; render(); document.getElementById('f-note')?.focus(); return;
     case 'save': saveRecord(); break;
     case 'editRun': {
@@ -3242,7 +3250,7 @@ initKotsubo({ prefs, shareText: SHARE_TEXT, cardBase: CARD_BASE, countEvent, sav
 // 知識タブ（敵の情報・ボス判別など）に、使う道具を渡す
 initLordAnalysis({ S, LORD, esc, pct, pressed, ico, gRange, net, render: () => render(), ONLINE_URL, PARTY_IDS });
 initKnowledge({ ico, esc, pressed, wheel, viewEnemies, ui: () => (S.know ||= {}), render: () => render(), toKata, pickBtns, pickModeSwitch, pickGrid, scrollAfter,
-  post: postOnline, getJSON: prm => net(ONLINE_URL + '?' + new URLSearchParams(prm)).then(r => r.json()), toast });  // post・getJSON・toast：クイズの「みんなの問題」（12/16）
+  post: postOnline, getJSON: prm => net(ONLINE_URL + '?' + new URLSearchParams(prm)).then(r => r.json()), toast, countEvent });  // post・getJSON・toast：クイズの「みんなの問題」（12/16）
 // 読み込み直したとき（下に引いて更新・ブラウザの更新）は、そのとき開いていたタブに戻す（sessionStorage なので、アプリを閉じて開き直したときは記録タブから）
 if (!S.sheet) try { const t = JSON.parse(sessionStorage.getItem('ptr-tab') || 'null');  // 共有リンクで開いたとき（取り込み画面）は戻さない
   if (t && TABS.some(x => x.id === t.tab)) S.tab = t.tab;

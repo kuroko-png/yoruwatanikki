@@ -50,7 +50,7 @@ export const DEPTHS = [1, 2, 3, 4, 5];
 
 // 夜の王を選んだあとに付けられる印（あれば）
 // 「地図欠損」と「ボス不明」はどちらか一方だけ。「地変」はどちらとも一緒に選べる
-export const RUN_FLAGS = [{ id: 'mapLoss', name: '地図欠損' }, { id: 'bossUnknown', name: 'ボス不明' }, { id: 'shift', name: '地変' }, { id: 'event', name: '襲撃' }];  // 12/16 管理人：「イベント」→「襲撃」（記録で4つが1行に入るように）  // event＝襲撃イベント・発生イベント（12/9 おたより。種類は boss_clues.js の CLUE_EVENTS）
+export const RUN_FLAGS = [{ id: 'mapLoss', name: '地図欠損' }, { id: 'bossUnknown', name: 'ボス不明' }, { id: 'shift', name: '地変' }, { id: 'event', name: '襲撃' }, { id: 'dc', name: 'エラー落ち' }];  // dc＝エラー落ち（12/22 おたより。「あれば」には出さず、敗北のときに選ぶ）  // 12/16 管理人：「イベント」→「襲撃」（記録で4つが1行に入るように）  // event＝襲撃イベント・発生イベント（12/9 おたより。種類は boss_clues.js の CLUE_EVENTS）
 
 // 地変の種類（地変を選んだときだけ選べる）
 export const SHIFTS = [{ id: 'crater', name: '火口' }, { id: 'mountaintop', name: '山嶺' }, { id: 'rotwood', name: '腐れ森' }, { id: 'noklateo', name: 'ノクラテオ' }, { id: 'greathollow', name: '大空洞' }];  // 大空洞はDLC（追加は末尾に）

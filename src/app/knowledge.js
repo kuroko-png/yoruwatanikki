@@ -1,5 +1,5 @@
 // 「知識」タブ（下のタブの id は昔のまま 'enemies'）。開くと項目の一覧が1行ずつ並び、押すとその項目の画面になる
-// 項目を足すとき：KNOW_TOPICS に1行足し、viewKnowledge の topics に画面を作る関数を足す（ボタンの data-act は know〜 で始める）
+// 項目を足すとき：KNOW_TOPICS に1行足し、KNOW_GROUPS（使う・遊ぶ・知る）のどれかに id を入れ、viewKnowledge の topics に画面を作る関数を足す（ボタンの data-act は know〜 で始める）
 import { LORDS } from '../data/lords.js';
 import { DEX, DEX_SETS, initDex, viewDex, viewDexSet, dexAct, dexSetAct, dexOf, dexInput } from './dex.js';
 import { NIGHT_PAIRS, NAMELESS_PAIRS, DAY1_ORDER, DLC_BOSSES, CLUE_EVENTS, CLUE_SHIFTS, NOT_NAMELESS_SHIFT } from '../data/boss_clues.js';
@@ -17,24 +17,34 @@ export const KNOW_TOPICS = [
   { id: 'enemies', name: '敵詳細データ', icon: 'icons/tabs/enemies.png', sub: '敵のデータを調べる' },
   { id: 'events', name: '地変・襲撃', icon: 'icons/know/event.svg', sub: '襲撃イベントの報酬・地変の恩寵を調べる' },
   { id: 'bases', name: '拠点', icon: 'icons/know/base.svg', sub: '拠点の属性・ルーン・出るボスを調べる' },
-  { id: 'zukan', name: '図鑑', icon: 'icons/know/weapon.svg', sub: '武器・戦技・魔術・祈祷・アイテムを調べる' },
-  { id: 'effects', name: '効果辞典', icon: 'icons/know/relic.svg', sub: '遺物効果・付帯効果と重ね掛けを調べる' },
+  { id: 'shop', name: '村、レジェンド商人', icon: 'icons/know/shop.svg', sub: '商人の品ぞろえを調べる' },
+  { id: 'zukan', name: '武具・スペル・アイテム', icon: 'icons/know/weapon.svg', sub: '武器・戦技・魔術・祈祷・アイテムを調べる' },
+  { id: 'effects', name: '遺物・付帯効果', icon: 'icons/know/relic.svg', sub: '遺物効果・付帯効果と重ね掛けを調べる' },
 ];
+// 一覧の大枠（12/22 てち「あそぶ・知る みたいな大枠」）。項目を足したら、ここのどれかにも入れる
+const KNOW_GROUPS = [
+  ['使う', ['boss', 'calc', 'shop']],
+  ['遊ぶ', ['quiz', 'kotsubo']],
+  ['知る', ['enemies', 'events', 'bases', 'zukan', 'effects']],
+];
+// 知識の項目ではないが一覧に出すもの：押すと別の画面へ（12/22 てち「遊ぶに壺渡りも」）
+const KNOW_LINKS = { kotsubo: { id: 'kotsubo', name: '壺渡り', icon: 'icons/know/jar.svg', act: 'kotsuboOpen' } };
 const topicOf = () => KNOW_TOPICS.find(t => t.id === H.ui().topic);
 export const knowledgeSub = () => topicOf()?.sub || 'ゲームの知識を調べる';
 
 export function viewKnowledge() {
   const t = topicOf();
   if (!t) return viewMenu();
-  const topics = { enemies: H.viewEnemies, boss: viewBossChecker, calc: viewCalc, quiz: viewQuiz };
+  const topics = { enemies: H.viewEnemies, boss: viewBossChecker, calc: viewCalc, quiz: viewQuiz, shop: viewShop };
   return `<div class="stack-lg"><button class="know-back" data-act="knowTopic" data-v="">知識</button>${DEX_SETS[t.id] ? viewDexSet(t.id) : DEX[t.id] ? viewDex(t.id) : topics[t.id]()}</div>`;
 }
 // 知識のデータ（夜の王・敵・図鑑・ダメージ計算など）を神攻略wiki に合わせて直した日。ゲーム本体のアプデの後に wiki を確かめて直したら、この日付も変える（12/17 長期運営の決めごと）
-const DATA_UPDATED = '2026-12-16';
+const DATA_UPDATED = '2026-12-22';
 const mask = src => `<span class="know-ico" style="-webkit-mask-image:url('${src}');mask-image:url('${src}')" aria-hidden="true"></span>`;
 function viewMenu() {
   return `<div class="know-menu">
-    ${KNOW_TOPICS.map(t => `<button class="know-row" data-act="knowTopic" data-v="${t.id}">${mask(t.icon)}<b>${t.name}</b><span class="chev"></span></button>`).join('')}
+    ${KNOW_GROUPS.map(([name, ids]) => `<section class="know-group"><h3 class="know-group-head">${name}</h3>
+      ${ids.map(id => KNOW_TOPICS.find(t => t.id === id) || KNOW_LINKS[id]).filter(Boolean).map(t => `<button class="know-row" data-act="${t.act || 'knowTopic'}" data-v="${t.id}">${mask(t.icon)}<b>${t.name}</b><span class="chev"></span></button>`).join('')}</section>`).join('')}
     <p class="know-soon">今後の追加をお楽しみに</p>
     <div class="know-src"><p>データ出典：<a href="https://kamikouryaku.net/nightreign_eldenring/" target="_blank" rel="noopener">神攻略wiki</a>（データの更新日：${DATA_UPDATED.replace(/-/g, '/')}）</p>
       <p>敵詳細データ：Elden Ring Nightreign - PvE Stats</p>
@@ -48,8 +58,9 @@ export function knowledgeAct(a, v) {
   if (a === 'knowTopic') { if (ui.topic === 'calc') CALC?.calcLeave(); ui.topic = v; return true; }
   if (a === 'knowDexSet') { if (DEX_SETS[ui.topic]) dexSetAct(ui.topic, v); return true; }  // 図鑑・効果辞典の上のボタン
   if (a.startsWith('knowDex')) return dexOf(ui.topic) ? dexAct(dexOf(ui.topic), a, v) : false;
-  if (a === 'knowReset') { ui.boss = { detail: c.detail }; return true; }
+  if (a === 'knowReset') { ui.boss = { detail: c.detail, list: c.list }; return true; }
   if (a === 'knowDetail') { c.detail = !c.detail; return true; }
+  if (a === 'knowList') { c.list = !c.list; return true; }
   // ボタン式の1日目・2日目（もう一度押すと外す）。1日目を選んだら2日目の欄へ動かす
   if (a === 'knowD1') { const was = c.d1; knowledgeWheel('bjD1', c.d1 === v ? '' : v); if (c.d1 && c.d1 !== was) H.scrollAfter('#bj-d2'); return true; }
   if (a === 'knowD2') { c.d2 = c.d2 === v ? '' : v; if (c.d2) H.scrollAfter('#bj-result'); return true; }
@@ -72,10 +83,21 @@ let QUIZ = null, quizLoading = false;
 function viewQuiz() {
   if (!QUIZ && !quizLoading) {
     quizLoading = true;
-    import('./quiz.js').then(m => { QUIZ = m; m.initQuiz({ esc: H.esc, post: H.post, getJSON: H.getJSON, toast: H.toast }); m.loadQuiz(); const r = document.getElementById('quiz-root'); if (r) r.innerHTML = m.quizInner(); },
+    import('./quiz.js').then(m => { QUIZ = m; m.initQuiz({ esc: H.esc, post: H.post, getJSON: H.getJSON, toast: H.toast, countEvent: H.countEvent }); m.loadQuiz(); const r = document.getElementById('quiz-root'); if (r) r.innerHTML = m.quizInner(); },
       err => { console.error(err); quizLoading = false; const r = document.getElementById('quiz-root'); if (r) r.innerHTML = '<p class="hint">読み込めませんでした。通信のよい所で開き直してください。</p>'; });
   }
   return `<div id="quiz-root" class="quiz">${QUIZ ? QUIZ.quizInner() : '<p class="hint">読み込み中…</p>'}</div>`;
+}
+
+// ---------- 商人（12/18 おたより）：中身は merchant.js。開いたときに初めて読み込む ----------
+let SHOP = null, shopLoading = false;
+function viewShop() {
+  if (!SHOP && !shopLoading) {
+    shopLoading = true;
+    import('./merchant.js').then(m => { SHOP = m; m.initShop({ esc: H.esc, toKata: H.toKata }); const r = document.getElementById('shop-root'); if (r) r.innerHTML = m.shopInner(); },
+      err => { console.error(err); shopLoading = false; const r = document.getElementById('shop-root'); if (r) r.innerHTML = '<p class="hint">読み込めませんでした。通信のよい所で開き直してください。</p>'; });
+  }
+  return `<div id="shop-root" class="shop stack-lg">${SHOP ? SHOP.shopInner() : '<p class="hint">読み込み中…</p>'}</div>`;
 }
 
 // ---------- ダメージ計算（12/16 まで「試験版」）：中身は calc.js。開いたときに初めて読み込む（データが大きいので、起動を重くしない） ----------
@@ -158,5 +180,22 @@ function viewBossChecker() {
         ${c.d1 || c.d2 || c.ev || c.shift ? '<button class="ghost small" data-act="knowReset">リセット</button>' : ''}</div>
       ${left.length ? `<div class="bj-lords ${left.length === 1 ? 'one' : ''}">${left.map(l => `<span class="bj-lord">${ico('lord', l.id)}${esc(l.name)}</span>`).join('')}</div>`
         : '<p class="hint">該当なし</p>'}
-    </div>`;
+    </div>
+    ${bossList(c)}`;
+}
+// 夜の王ごとのボス一覧（12/18 おたより）：組み合わせの表（NIGHT_PAIRS）から、1日目・2日目に出ることがある夜の強敵を並べる
+// ナメレスは DLC 以外の夜の強敵がすべて出ることがあるので、名前は並べずに一言だけ
+function bossList(c) {
+  const { ico, esc } = H;
+  const foes = xs => `<div class="bj-foes">${xs.map(n => `<span>${esc(n)}</span>`).join('')}</div>`;
+  const rows = LORDS.map(l => {
+    const P = NIGHT_PAIRS.filter(r => r[0] === l.id);
+    const body = l.id === 'final' ? '<p class="hint">DLC以外の夜の強敵が、すべて出ることがあります</p>'
+      : `<p class="flag-label">1日目</p>${foes(uniq(P.flatMap(r => r[1])))}<p class="flag-label">2日目</p>${foes(uniq(P.flatMap(d2Of)))}`;
+    return `<div class="subpanel bj-list-row"><p class="bj-list-lord">${ico('lord', l.id)}${esc(l.name)}</p>${body}</div>`;
+  }).join('');
+  return `<div class="card-sec bj-list"><div class="bj-detail ${c.list ? 'open' : ''}">
+      <button class="sec-toggle" data-act="knowList" aria-expanded="${!!c.list}"><span>夜の王ごとのボス一覧</span><span class="chev"></span></button>
+      ${c.list ? `<div class="bj-detail-body">${rows}</div>` : ''}
+    </div></div>`;
 }

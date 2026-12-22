@@ -27,7 +27,7 @@ const lordList = names => names.map(n => `<span class="dex-lord">${H.ico('lord',
 export const DEX = {
   // 拠点（おたより 11/29）：大拠点・小拠点・攻略拠点・大空洞の4つ。開くと説明・属性・潜在する力・合計ルーン・出るボス
   bases: {
-    file: 'dex_bases', pages: ['地図と拠点の詳細', '獲得ルーン一覧', 'ボス一覧'], ph: '拠点・敵の名前で探す（例：遺跡、ゴーレム）',
+    file: 'dex_bases', pages: ['地図と拠点の詳細', '獲得ルーン一覧', 'ボス一覧', '大空洞'], ph: '拠点・敵の名前で探す（例：遺跡、ゴーレム）',
     info: '拠点ごとの説明・属性・潜在する力と、全部倒したときのルーン（分かる拠点だけ）、出るボスを載せています。属性は、その属性の敵やアイテムが出ることを表します。宝箱の場所は載せていません。',
     cats: [['big', '大拠点', 'target'], ['small', '小拠点', 'heal'], ['fixed', '攻略拠点', 'atk'], ['hollow', '大空洞', 'map']], bigCats: true, inCat: (r, c) => r[0] === c, groups: [],
     name: r => r[1], badge: r => r[5] ? `<span class="dex-badge">${H.esc(r[5].split(' ')[1])}</span>` : '',
@@ -137,7 +137,7 @@ export const DEX = {
   },
   skills: {
     file: 'dex_skills', pages: ['戦技'], ph: '名前・武器で探す（例：パリィ、大剣）',
-    info: '汎用戦技は、使える武器種の武器に付いて出てきます（分類は能力補正）。専用戦技は、その武器だけの戦技です。表の「FP」は発動するときの消費FP、「MV」はモーション値（その戦技の威力の大きさ。wiki の検証の値）で、1回の戦技の合計です（「+α」は数字にできない追加ダメージがあるもの）。「FP効率」はMV÷FPです。「派生」の札は、そのボタンで派生攻撃が出せるものです（R1＝通常攻撃、R2＝強攻撃、長押し＝戦技ボタンの長押し）。行を押すと、測ったときのレベルと夜渡り・派生ごとのMV・射程も見られます。',
+    info: '汎用戦技は、使える武器種の武器に付いて出てきます（分類は能力補正）。専用戦技は、その武器だけの戦技です。表の「FP」は発動するときの消費FP、「MV」はモーション値（その戦技の威力の大きさ。wiki の検証の値）で、1回の戦技の合計です（「+α」は数字にできない追加ダメージがあるもの）。「FP効率」はMV÷FPです。「派生」の札は、そのボタンで派生攻撃が出せるものです（R1＝通常攻撃、R2＝強攻撃、長押し＝戦技ボタンの長押し）。行を押すと、測ったときのレベルと夜渡り・派生ごとのMV・射程、強靭削り（敵の体勢を崩す力。神攻略wiki「強靭度」の検証の値で、10きざみの目安。かっこの中は両手持ち）も見られます。',
     groups: [
       ...[['武器依存', 'weapon'], ['筋力', 'str'], ['技量', 'dex'], ['知力', 'int'], ['信仰', 'incant'], ['神秘', 'arc']]
         .map(([t, ic]) => G(t, t === '武器依存' ? '汎用・武器' : `汎用・${t}`, ic, r => r[0] === 'common' && r[3].split(']')[0] === t)),
@@ -152,7 +152,7 @@ export const DEX = {
     name: r => r[1], badge: r => r[2] ? `<span class="dex-badge fp">FP ${H.esc(r[2].replace(/\(.*\)$/, ''))}</span>` : '', text: r => r.slice(1, 6).join(' '),
     body: r => `${kv('消費FP', r[2])}${kv('能力補正', r[3])}${kv(r[0] === 'common' ? '使える武器種' : '武器', r[4])}${notes(r[5])}
       ${(r[6] || []).map(d => kv(d[0] === r[1] ? 'MV' : `MV ${d[0].replace(r[1] + '／', '')}`, `${d[1]}${d[2] ? `（${d[2].replace('／', ' ')}）` : ''}${d[3] ? `　${d[3]}` : ''}`)).join('')}
-      ${(r[7] || []).map(d => kv(d[0] === r[1] ? '射程' : `射程 ${d[0].replace(r[1] + '／', '')}`, `${d[1]}${d[2] ? `　${d[2]}` : ''}`)).join('')}`,
+      ${(r[7] || []).map(d => kv(d[0] === r[1] ? '射程' : `射程 ${d[0].replace(r[1] + '／', '')}`, `${d[1]}${d[2] ? `　${d[2]}` : ''}`)).join('')}${poiseKv(r)}`,
   },
   sorceries: spellDex('魔術', '例：つぶて、冷気', [['魔力', 'sorc'], ['冷気', 'frost'], ['炎', 'fire'], ['物理', 'weapon'], ['固定値', 'fixed']]),
   incantations: spellDex('祈祷', '例：回復、雷', [['回復', 'heal'], ['炎', 'fire'], ['雷', 'bolt'], ['聖', 'holy'], ['物理', 'weapon'], ['毒', 'poison'], ['魔力', 'sorc']]),
@@ -161,6 +161,7 @@ export const DEX = {
 function spellDex(kind, ex, attrs) {
   const head = r => { const a = r[2] || ''; if (kind === '魔術' && a.includes('冷気')) return '冷気'; return a.replace(/\(.*\)$/, '').split(/[+・]/)[0]; };
   const known = attrs.map(a => a[0]);
+  const sysOf = r => mods[kind === '魔術' ? 'sorceries' : 'incantations']?.SYS?.[r[0]] || '';  // 系統（wiki の「分類」。12/18 おたより）
   return {
     file: kind === '魔術' ? 'dex_sorceries' : 'dex_incantations', pages: [kind], ph: `名前・属性で探す（${ex}）`,
     info: `表の「MV」はその${kind}の威力（wiki の検証の値）、「FP」は消費FP、「FP効率」はMV÷FPです。かっこの中はタメたときの値です。「特徴」の札は、タメ＝ボタン長押しで溜められる（薄い札は一部だけ）、歩き＝歩きながら使える、という印です。行を押すと、属性・射程なども見られます。${kind === '魔術' ? '「固定されている杖」は、その魔術が最初から付いている杖です。' : ''}`,
@@ -168,8 +169,8 @@ function spellDex(kind, ex, attrs) {
     // 表にする：MV・FP・FP効率（タメたときの値は行を開くと見られる）・特徴（タメ・歩き）
     sub: () => '', noRare: true, tableKind: () => 'skill',
     table: () => [['MV', r => spellMain(r[9]) || '-', null, 'dmg'], ['FP', r => r[1] || '-', null, 'atk'], ['FP効率', r => spellMain(r[10]) || '-', null, 'atk'], ['特徴', null, spellTraits, 'drv']],
-    name: r => r[0], badge: r => r[1] ? `<span class="dex-badge fp">FP ${H.esc(r[1])}</span>` : '', text: r => r.slice(0, 9).join(' '),
-    body: r => `${kv('消費FP', r[1])}${kv('属性', r[2])}${kv('タメ', r[3])}${kv('歩き', r[4])}${kv('射程', r[7])}${kv('MV', r[9])}${kv('FP効率', r[10])}
+    name: r => r[0], tag: sysOf, badge: r => r[1] ? `<span class="dex-badge fp">FP ${H.esc(r[1])}</span>` : '', text: r => [...r.slice(0, 9), sysOf(r)].join(' '),
+    body: r => `${kv('系統', sysOf(r))}${kv('消費FP', r[1])}${kv('属性', r[2])}${kv('タメ', r[3])}${kv('歩き', r[4])}${kv('射程', r[7])}${kv('MV', r[9])}${kv('FP効率', r[10])}
       ${kv('固定されている杖', r[5])}${notes(r[8])}${tagRow(r[6])}`,
   };
 }
@@ -218,6 +219,10 @@ function elemCell(r) {
 // レジェンド武器の固有効果（○○の加護）：付帯効果のデータ（dex_buffs）の「固有効果」から、武器の名前で探す
 const blessOf = name => (data.buffs || []).filter(b => b[0] === 'unique' && b[6].split('／').includes(name));
 const wGroup = r => ['弓', '大弓', 'クロスボウ', 'バリスタ'].includes(r[1]) ? 'range' : ['杖', '聖印'].includes(r[1]) ? 'cast' : ['小盾', '中盾', '大盾', '松明'].includes(r[1]) ? 'shield' : 'melee';
+// 戦技の強靭削り（12/19 おたより）：dex_skills の POISE。同じ名前で武器ちがいの専用戦技は「名前（武器）」で引く。「／」は改行
+const poiseOf = r => { const P = mods.skills?.POISE?.[r[0]]; return P && (P[`${r[1]}（${r[4]}）`] || P[r[1]]); };
+const kvLines = (k, v) => v && v !== '-' ? `<div class="dex-kv"><span>${k}</span><b>${lines(v).map(H.esc).join('<br>')}</b></div>` : '';
+const poiseKv = r => { const p = poiseOf(r); return p ? kvLines('強靭削り', p[0]) + kvLines('タメ強靭削り', p[1]) + kvLines('強靭の補足', p[2]) : ''; };
 const notes = s => lines(s).length ? `<ul class="dex-notes">${lines(s).map(x => `<li>${H.esc(x)}</li>`).join('')}</ul>` : '';
 // 学者のアイテムレベル（おたより 12/3）：道具を使うと分類ごとにレベルが上がる。Lv1〜3の効果と、上がるまでの使用回数
 function itemLv(r) {
@@ -269,7 +274,7 @@ export function viewDex(id) {
     const cols = D.table(D.tableKind(ys[0][0])), n = cols.length + (D.noRare ? 1 : 2);
     if (h && shut(h)) return `<div class="dex-sub shut">${subHead(h, ys.length)}</div>`;
     return `<div class="dex-sub">${h ? subHead(h, ys.length) : ''}<table class="dex-table t-${D.tableKind(ys[0][0])}"><thead><tr><th class="nm">名前</th>${D.noRare ? '' : '<th class="rr">レア</th>'}${cols.map(c => `<th class="${c[3] || ''}">${c[0]}</th>`).join('')}</tr></thead><tbody>
-      ${ys.map(([r, i]) => `<tr class="${s.open === i ? 'open' : ''}" data-act="knowDexOpen" data-v="${i}"><td class="nm">${H.esc(D.name(r))}</td>${D.noRare ? '' : `<td><span class="dex-rare r-${r[2]}">${H.esc((r[2] || '').replace('UC', 'U'))}</span></td>`}${cols.map(c => `<td class="${c[3] || ''}">${c[2] ? c[2](r) : H.esc(c[1](r) || '-')}</td>`).join('')}</tr>
+      ${ys.map(([r, i]) => `<tr class="${s.open === i ? 'open' : ''}" data-act="knowDexOpen" data-v="${i}"><td class="nm">${H.esc(D.name(r))}${D.tag?.(r) ? `<small class="dex-sys">${H.esc(D.tag(r))}</small>` : ''}</td>${D.noRare ? '' : `<td><span class="dex-rare r-${r[2]}">${H.esc((r[2] || '').replace('UC', 'U'))}</span></td>`}${cols.map(c => `<td class="${c[3] || ''}">${c[2] ? c[2](r) : H.esc(c[1](r) || '-')}</td>`).join('')}</tr>
         ${s.open === i ? `<tr class="dex-detail"><td colspan="${n}"><div class="dex-body">${D.body(r)}</div></td></tr>` : ''}`).join('')}</tbody></table></div>`;
   };
   const listOf = xs => {
