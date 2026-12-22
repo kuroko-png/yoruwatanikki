@@ -82,6 +82,7 @@ const SEASONS = [
   { id: '2026-11-26', start: '2026-11-26T12:00:00+09:00', end: '2026-11-29T23:59:00+09:00' },
   { id: '2026-11-30', start: '2026-11-30T00:00:00+09:00', end: '2026-12-06T23:59:00+09:00' },
   { id: '2026-12-15', start: '2026-12-14T12:00:00+09:00', end: '2026-12-20T23:59:00+09:00' },  // 12/14 管理人：12/14（月）12:00〜12/20（日）23:59 に。id はそのまま（連打の点の切り替えなどが id で決まっているため）
+  { id: '2026-12-23', start: '2026-12-23T00:00:00+09:00', end: '2027-01-03T23:59:00+09:00' },  // 12/21 てち：シーズン4は年末年始の12日間（1週間より長い）
 ].map(x => ({ id: x.id, start: new Date(x.start).getTime(), end: new Date(x.end).getTime() }));
 const CUR_SEASON_ = SEASONS.filter(x => x.start <= Date.now()).pop() || SEASONS[0];
 // 連打王（期間限定）
@@ -107,7 +108,9 @@ const killsOf_ = v => String(v[10] ?? '') === '' ? Math.round((Number(v[8]) || 0
 const loopPts_ = (kills, loops, loop0, days) => 10 * Math.min(Math.max(0, kills), days * KILL_PER_DAY) + loopBonus_(loops) - loopBonus_(Math.min(Math.max(0, loop0), loops));
 // 日本の日付で数える（アプリの「1日10体」と同じ。シーズン3は 12:00 始まりなので、24時間ごとだと 0:00〜12:00 に上限が1日分少なくなるため）
 const jstDay_ = t => Math.floor((t + 9 * 3600e3) / 864e5);
-const seasonDays_ = () => Math.min(7, Math.max(1, jstDay_(Date.now()) - jstDay_(CUR_SEASON_.start) + 1));
+// 上限はシーズンの日数（日本の日付で数える。シーズン4は12日間。前は7日で止めていた）
+const seasonLen_ = ss => jstDay_(ss.end) - jstDay_(ss.start) + 1;
+const seasonDays_ = () => Math.min(seasonLen_(CUR_SEASON_), Math.max(1, jstDay_(Date.now()) - jstDay_(CUR_SEASON_.start) + 1));
 const digits_ = n => n >= 1 ? Math.floor(Math.log10(n)) + 1 : 0;
 const KOTSUBO_TOP = 10;  // 上位10人だけ返す。参加している人数は返さない（分母は見せない）
 const ridOf_ = clientId => Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, 'kotsubo:' + clientId).slice(0, 6).map(b => ((b + 256) % 256).toString(16).padStart(2, '0')).join('');
@@ -526,6 +529,21 @@ function doPost(e) {
       CacheService.getScriptCache().remove('quizzes');
       return json_({ ok: true });
     }
+    // みんなの統計に数えない端末（12/20 管理人）：op＝add（id＝端末ID・memo）／del（id）／list。合言葉は INBOX_KEY。tools/runs_ban.py から
+    if (body.type === 'runs_ban') {
+      const key = PropertiesService.getScriptProperties().getProperty('INBOX_KEY');
+      if (!key || String(body.key || '') !== key) return json_({ ok: false, error: 'forbidden' });
+      const sh = sheet_('runs_bans', RBAN_COLS);
+      if (body.op === 'list') { const n = sh.getLastRow() - 1; return json_({ ok: true, bans: n > 0 ? sh.getRange(2, 1, n, 3).getDisplayValues() : [] }); }
+      const id = str_(body.id, 60);
+      if (!id) return json_({ ok: false, error: 'no id' });
+      const hit = sh.getRange('A:A').createTextFinder(id).matchEntireCell(true).findNext();
+      if (body.op === 'add') { if (!hit) sh.appendRow([id, str_(body.memo, 200), now.toISOString()]); }
+      else if (body.op === 'del') { if (hit) sh.deleteRow(hit.getRow()); }
+      else return json_({ ok: false, error: 'bad op' });
+      CacheService.getScriptCache().remove('stats');  // 作り置き（期間・絞り込みごと）は10分ごとの数え直しで入れ替わる
+      return json_({ ok: true, op: body.op, existed: !!hit });
+    }
     // 戦績の表の整理（12/17 長期運営）：同じ戦績が何度も送られて行が増え続けるので、端末ID＋戦績IDごとに一番新しい行だけ残す（数え方は statsBase_ と同じなので、統計の数字は変わらない）
     // 合言葉は INBOX_KEY。dry＝数えるだけ。tools/backup.py --compact から、手元に控えを取ったあとでだけ呼ぶ
     if (body.type === 'runs_compact') {
@@ -598,13 +616,18 @@ function doGet(e) {
   return ContentService.createTextOutput(text).setMimeType(ContentService.MimeType.JSON);
 }
 
+// みんなの統計に数えない端末（12/20 管理人）：作られたと思われる戦績を送ってくる端末。runs_bans の表の A列に端末ID（clientId）を書くと、
+// その端末の戦績はみんなの統計・夜の王 分析に数えない。本人の「自分の統計」はそのまま（知らせない）。runs の行は消さないので、表の行を消せば元に戻る
+// 追加・一覧・取り消しは tools/runs_ban.py から（type：runs_ban。合言葉は INBOX_KEY）。端末IDは GitHub に載せないので、このファイルには書かない
+const RBAN_COLS = ['clientId', 'memo', 'at'];
+const runBans_ = () => { const sh = sheet_('runs_bans', RBAN_COLS); const n = sh.getLastRow() - 1; const set = {}; (n > 0 ? sh.getRange(2, 1, n, 1).getDisplayValues() : []).forEach(v => { if (v[0]) set[String(v[0]).trim()] = 1; }); return set; };
 // みんなの統計の数え方（12/5 doGet から分けた）。statsBase_：表を1回読んで、端末ID＋戦績IDごとに一番新しい行だけにする
 function statsBase_() {
   const sh = sheet_('runs', RUN_COLS);
   const values = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, RUN_COLS.length).getValues() : [];
   // 同じ戦績が何度も送られてくるので、端末ID＋戦績IDごとに一番新しいものだけ数える
-  const latest = {};
-  values.forEach(v => { const k = v[1] + '/' + v[2]; if (!latest[k] || v[13] >= latest[k][13]) latest[k] = v; });
+  const latest = {}, bans = runBans_();
+  values.forEach(v => { if (bans[String(v[1]).trim()]) return; const k = v[1] + '/' + v[2]; if (!latest[k] || v[13] >= latest[k][13]) latest[k] = v; });  // 数えない端末（runs_bans）は外す
   // 日付（D列）は、ここで1回だけ「yyyy-MM-dd」の文字にしておく（Utilities.formatDate は遅く、数えるたびに呼ぶと前もって数える仕事が6分を超えたため。12/5）
   const fmt = {};
   Object.keys(latest).forEach(k => { const v = latest[k]; if (v[3] instanceof Date) { const t = v[3].getTime(); v[3] = fmt[t] || (fmt[t] = Utilities.formatDate(v[3], 'Asia/Tokyo', 'yyyy-MM-dd')); } });
@@ -812,7 +835,7 @@ function boards_(id, bans, ss) {  // ss＝終わったシーズン（season_resu
   if (hit) return JSON.parse(hit);
   const tag = id.replace(/-/g, ''), ks = sheet_('kotsubo_' + tag, KOTSUBO_COLS), rs = sheet_('renda_' + tag, RENDA_COLS), ppl = {};
   // 列：B=rid, C=total, I=loops, J=pts, K=nb, L=kills, M=loop0, N=fix。周回王の点は、倒した数と★からここで数え直す（前の数え方の点の行も、新しい数え方で出す）
-  const days = ss && ss.end <= Date.now() ? Math.min(7, Math.max(1, Math.ceil((ss.end - ss.start) / 864e5))) : seasonDays_();
+  const days = ss && ss.end <= Date.now() ? seasonLen_(ss) : seasonDays_();
   (ks.getLastRow() > 1 ? ks.getRange(2, 2, ks.getLastRow() - 1, 13).getValues() : []).forEach(v => { if (!v[0] || bans[v[0]]) return;
     const a = adjRow_(v), l0 = String(v[11] ?? '') === '' ? (id === '2026-11-30' ? 0 : a.loops) : Number(v[11]) || 0;
     ppl[v[0]] = { rid: a.rid, mark: a.total, loops: a.loops, pts: loopPts_(killsOf_(v), a.loops, l0, days), lb: loopBonus_(a.loops) - loopBonus_(Math.min(Math.max(0, l0), a.loops)), nb: String(v[9]) === '1', taps: 0 }; });
