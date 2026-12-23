@@ -2643,6 +2643,7 @@ textarea.quiz-in { resize: none; line-height: 1.5; }
   .shop-chosen span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .shop-chosen small { overflow: hidden; text-overflow: ellipsis; }
 }
+#shop-root { scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 76px); }  /* 選んだあと、上の帯（iPhone はくぼみの分も）に見出しが隠れないように */
 #shop-pat { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 #shop-pat:empty { display: none; }
 .shop-list.shop-wl { display: block; min-width: 0; }  /* 長い行に合わせて一覧が広がり、カードからはみ出すのを防ぐ */
@@ -2671,7 +2672,7 @@ textarea.quiz-in { resize: none; line-height: 1.5; }
 /* ■知識・商人：武器を選ぶ表（12/22 てち：武器ボタンとパターン一覧を1つに） */
 .card-sec.shop-find { gap: 2px; }
 .shop-ask { margin: 8px 0 0; font-size: 15px; font-weight: 700; }
-.shop-row { display: grid; grid-template-columns: minmax(0, 1fr) repeat(6, 27px); align-items: center; width: 100%; min-height: 40px; padding: 4px 0; border: 0; border-top: 1px solid var(--line); background: none; color: var(--fg); font: inherit; font-size: 14px; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.shop-row { display: grid; grid-template-columns: minmax(0, 1fr) repeat(2, 28px) repeat(4, 24px); align-items: center; width: 100%; min-height: 40px; padding: 4px 0; border: 0; border-top: 1px solid var(--line); background: none; color: var(--fg); font: inherit; font-size: 14px; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .shop-row:active { transform: scale(.98); }
 .shop-row b { min-width: 0; line-height: 1.35; }
 .shop-row b small { display: block; font-size: 12px; font-weight: 400; color: var(--dim); }
@@ -2681,16 +2682,17 @@ textarea.quiz-in { resize: none; line-height: 1.5; }
 .shop-th { min-height: 24px; padding: 0; border-top: 0; font-size: 12px; color: var(--dim); cursor: default; }
 /* 表の見出し（火力・戦技・最大・他）は、下へ送っても上の帯のすぐ下に残す（12/22 てち）。60px＝上の帯の高さ。左右はカードのふちまで塗る */
 .shop-tbl { min-width: 0; }
+.shop-th span { font-size: 12px; white-space: nowrap; }
 .shop-th { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 60px); z-index: 2; width: auto; min-height: 30px; margin: 0 -14px; padding: 0 14px; background: var(--panel-2); border-bottom: 1px solid var(--line); }
 #shop-rows .shop-row:first-child { border-top: 0; }
-@media (max-width: 359px) { .shop-ask { font-size: 13px; } .shop-row { grid-template-columns: minmax(0, 1fr) repeat(6, 20px); font-size: 13px; } }
+@media (max-width: 359px) { .shop-ask { font-size: 13px; } .shop-row { grid-template-columns: minmax(0, 1fr) repeat(2, 25px) repeat(4, 18px); font-size: 13px; } .shop-row b small { letter-spacing: -.5px; } }
 /* ■知識・商人：「ここの使い方」（12/22 てち）。初めての人には開いて見せる */
 .shop-helpbtn { flex: none; display: inline-flex; align-items: center; gap: 4px; position: relative; min-height: 30px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); color: var(--fg); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
 .shop-helpbtn::after { content: ''; position: absolute; inset: -7px 0; }  /* 押せる高さは44px */
 .shop-helpbtn .chev { width: 6px; height: 6px; margin-right: 0; margin-left: 2px; }
 .shop-helpbtn[aria-expanded="true"] .chev { transform: rotate(-135deg); margin-top: 4px; }
 .shop-helpbody { margin: 8px 0 6px; padding: 10px 12px 12px; border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius: var(--radius); background: color-mix(in srgb, var(--accent) 6%, transparent); font-size: 13px; line-height: 1.6; word-break: keep-all; overflow-wrap: anywhere; }
-.shop-helpbody p, .shop-helpbody dl { margin: 0; }
+.shop-helpbody .lead, .shop-helpbody dl { margin: 0; }
 .shop-helpbody .lead { font-size: 14px; }
 .shop-helpbody ol { margin: 8px 0; padding: 0; list-style: none; counter-reset: h; display: grid; gap: 4px; font-size: 14px; }
 .shop-helpbody li { counter-increment: h; display: block; position: relative; padding-left: 28px; font-weight: 700; }
@@ -2703,4 +2705,5 @@ textarea.quiz-in { resize: none; line-height: 1.5; }
 .shop-helpbody .u { color: color-mix(in srgb, var(--r-blue) 85%, var(--fg)); }
 .shop-helpbody .r { color: var(--deep); }
 .shop-helpbody .l { color: var(--accent); }
-.shop-helpbody .src { margin-top: 8px; font-size: 12px; color: var(--dim); }
+.shop-helpbody .tip { margin: 0 0 8px; padding: 6px 10px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 14%, transparent); font-size: 14px; font-weight: 700; }
+.shop-helpbody .src { margin: 8px 0 0; font-size: 12px; color: var(--dim); }
