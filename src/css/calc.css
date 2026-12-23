@@ -272,3 +272,5 @@
 .calc .calc-h .rel-reset:disabled { opacity: .4; }
 .calc .calc-h:has(.rel-reset) > i, .calc .calc-h:has(.rel-reset) > .info-btn { flex: none; }
 .calc .calc-h .rel-rar ~ .rel-reset { padding: 0 10px; }
+/* ■相対表：右端まで動かしたとき、いちばん右の夜渡り（葬儀屋）の数字が薄くならないように、薄くなる幅だけ空ける（12/23） */
+.calc .rel tr > :last-child { padding-right: 18px; }
