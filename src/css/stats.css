@@ -86,7 +86,7 @@ button.st-r:active { background: var(--surface-2); }
 .st-mx button.mx-h, .st-mx button.mx-r { min-width: 0; padding: 0; border: 0; background: none; cursor: pointer; }
 .st-mx button.mx-h { min-height: 32px; }
 .st-mx button.mx-h:active, .st-mx button.mx-r:active { transform: scale(.9); }
-.mx-gap { grid-column: 1 / -1; height: 3px; }
+.mx-gap { grid-column: 1 / -1; height: 1px; margin: 4px 0; background: color-mix(in srgb, var(--fg) 45%, transparent); }  /* 「計」と「？」（ボス不明。計に入らない）を分ける薄い白の線（12/24 てち） */
 .st-mx .mx-cell.big { letter-spacing: -.5px; }  /* 1.2k など。21pxのマスに収める */
 .st-mx .mx-cell { border: 0; border-radius: 6px; font-size: 11px; font-weight: 700; background: color-mix(in srgb, var(--bg0) 45%, transparent); }  /* 375px 幅で12列を並べるため、数字は11px */
 .st-mx .mx-cell.few { opacity: 1; font-weight: 400; color: var(--dim); }
