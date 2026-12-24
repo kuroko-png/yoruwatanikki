@@ -32,14 +32,21 @@ const KNOW_LINKS = { kotsubo: { id: 'kotsubo', name: '壺渡り', icon: 'icons/k
 const topicOf = () => KNOW_TOPICS.find(t => t.id === H.ui().topic);
 export const knowledgeSub = () => topicOf()?.sub || 'ゲームの知識を調べる';
 
+// 左上の「‹ 知識」。記録タブのボタンから開いたとき（from）は「‹ 記録」で元の所へ戻り、右のボタンで商人とボス不明チェッカーを行き来できる（12/23 おたより）
+const MATCH_TOPICS = { shop: ['boss', 'ボス不明チェッカー'], boss: ['shop', '商人'] };
+function backRow(t) {
+  const to = H.ui().from === 'record' && MATCH_TOPICS[t.id];
+  return to ? `<div class="know-from"><button class="know-back" data-act="matchBack">記録</button><button class="know-to" data-act="matchGo" data-v="${to[0]}">${to[1]}</button></div>`
+    : '<button class="know-back" data-act="knowTopic" data-v="">知識</button>';
+}
 export function viewKnowledge() {
   const t = topicOf();
   if (!t) return viewMenu();
   const topics = { enemies: H.viewEnemies, boss: viewBossChecker, calc: viewCalc, quiz: viewQuiz, shop: viewShop };
-  return `<div class="stack-lg"><button class="know-back" data-act="knowTopic" data-v="">知識</button>${DEX_SETS[t.id] ? viewDexSet(t.id) : DEX[t.id] ? viewDex(t.id) : topics[t.id]()}</div>`;
+  return `<div class="stack-lg">${backRow(t)}${DEX_SETS[t.id] ? viewDexSet(t.id) : DEX[t.id] ? viewDex(t.id) : topics[t.id]()}</div>`;
 }
 // 知識のデータ（夜の王・敵・図鑑・ダメージ計算など）を神攻略wiki に合わせて直した日。ゲーム本体のアプデの後に wiki を確かめて直したら、この日付も変える（12/17 長期運営の決めごと）
-const DATA_UPDATED = '2026-12-22';
+const DATA_UPDATED = '2026-12-24';
 const mask = src => `<span class="know-ico" style="-webkit-mask-image:url('${src}');mask-image:url('${src}')" aria-hidden="true"></span>`;
 function viewMenu() {
   return `<div class="know-menu">

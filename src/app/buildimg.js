@@ -1,5 +1,6 @@
 // ビルドを1枚の画像にする（12/4 おたより「ビルドを画像で出力」）。ビルドの編集画面の「画像で保存」から、押したときに初めて読み込む
 // 絵（アイコン）は使わず、文字と色の丸だけで描く（読み込み待ちをなくすため）。幅1080px・高さは中身に合わせる
+import { wantShort, wantGroups } from './wantnames.js';
 const W = 1080, PAD = 64;
 
 // 日本語は1文字ずつ測って折り返す
@@ -39,7 +40,7 @@ export async function buildImageBlob(p, d) {
   relics('normal', '表の遺物'); relics('deep', '深層の遺物');
   const lords = (p.lords || []).map(id => d.LORD[id]?.name).filter(Boolean);
   if (lords.length) rows.push({ t: 'head', s: '夜の王' }, { t: 'text', s: lords.join('・') });
-  if ((p.wants || []).length) rows.push({ t: 'head', s: '欲しい付帯' }, { t: 'text', s: p.wants.join('・') });
+  const wg = wantGroups(p.wants); if (wg.length) rows.push({ t: 'head', s: '欲しい付帯' }, ...wg.map(([g, l]) => ({ t: 'text', s: `${g}：${l.map(wantShort).join('・')}` })));  // 短い名前で、カット・火力・ほかに分けて（12/23 てち）
   if (p.pubNote) rows.push({ t: 'head', s: 'メモ' }, { t: 'text', s: p.pubNote });
   rows.push({ t: 'foot' });
 

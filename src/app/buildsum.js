@@ -57,6 +57,7 @@ export function buildSum(p, h) {
   const br = BASE_RES[p.charId] || RES.map(() => 0), res = Object.fromEntries(RES.map((k, i) => [k, br[i]])), res0 = { ...res };
   let poisePct = 0;
   const specials = new Set();  // 効果の決まった遺物の、計算に入れられなかった効果
+  let harm = 0;  // ハルモニアの遺物の「近接攻撃力上昇」の数（ふつうの 5% と違い 6%。2つで足し算＝×1.12。calc.js の hm1 と同じ。12/23）
   for (const r of [...p.normal, ...p.deep].filter(Boolean)) {
     // 効果の決まった遺物（夜の王の遺物など）：ふつうの遺物と同じ名前の効果は同じものとして入れる（12/8 おたより：マリスの遺物の最大HP上昇）
     let ids = [...(r.effects || []), ...(r.demerits || [])];
@@ -100,6 +101,7 @@ export function buildSum(p, h) {
         continue;
       }
       // ---- 攻撃の倍率 ----
+      if (r.special && name === '近接攻撃力上昇' && h.SPECIAL?.[r.special]?.who === 'harmonia') { harm++; continue; }
       const c = calcEff(e);
       if (!c || c.what === '能力値') continue;
       const x = factor(c.v), label = name;
@@ -113,6 +115,7 @@ export function buildSum(p, h) {
       else putOther(WHAT_LABEL[c.what] || c.what, x);
     }
   }
+  if (harm) { other.set('近接攻撃', (other.get('近接攻撃') || 1) * (1 + .06 * harm)); otherN.set('近接攻撃', (otherN.get('近接攻撃') || 0) + harm); }
   const fin = k => Math.round((v[IDX[k]] + (add[k] || 0)) * mul[k]);
   const hp = fin('HP'), fp = fin('FP'), stam = fin('スタミナ');
   // 最大HP・FP・スタミナ：押すと「初期○○」（遺物なしの値）に切り替わる（12/6 管理人。切り替えは app.js の bsTile）
@@ -124,6 +127,7 @@ export function buildSum(p, h) {
   const cutRow = ATTR.map((a, i) => `<span class="${cut[a] < 1 - (bc ? bc[i] : 0) / 100 - 0.0001 ? 'up' : cut[a] > 1 - (bc ? bc[i] : 0) / 100 + 0.0001 ? 'down' : ''}">${a}カット<b>${Math.round((1 - cut[a]) * 1000) / 10}%</b></span>`).join('');
   RES.forEach(k => { res[k] = Math.max(1, res[k]); });  // 状態異常耐性は1より下にしない（12/6 管理人）
   const resRow = RES.map(k => `<span class="${res[k] > res0[k] ? 'up' : res[k] < res0[k] ? 'down' : ''}">${RES_LABEL[k] || k}耐性<b>${res[k]}</b></span>`).join('');
+  const ups = upList(attr, other);  // 「致命」を下で一覧から外す前に
   // 攻撃の右に「致命」（致命の一撃の倍率）、カットの右に「強靭」（強靭度）を足す（12/6 管理人）。致命はその下の一覧からは外す
   const crit = other.get('致命の一撃') || 1; other.delete('致命の一撃');
   const poise0 = BASE_POISE[p.charId] || 40, poise = Math.round(poise0 * (1 + poisePct / 100));
@@ -144,7 +148,32 @@ export function buildSum(p, h) {
     <div class="bs-row res7">${resRow}</div>
     ${condN.length ? `<div class="bs-h">条件つき</div><ul class="bs-list">${condN.map(li).join('')}</ul>` : ''}
     ${notes.map(n => `<p class="hint bs-note">${esc(n)}</p>`).join('')}</div>`;
-  return { short: `HP ${num(hp)}・FP ${num(fp)}`, html };
+  // num：ほかのビルドと比べるための数字（12/23。builds.js）。phys・elem＝最大HP ÷ 受けるダメージの倍率（属性は4つの平均）
+  return { html, num: { hp, fp, stam, phys: hp / cut.物理, elem: hp / (ATTR.slice(1).reduce((a, k) => a + cut[k], 0) / 4), ups } };
+}
+// 伸びる攻撃（12/23）：いつでも効く効果だけを、その攻撃に乗るものどうしかけた倍率。[名前, 倍率] を大きい順に
+// 乗る・乗らないは calc.js と同じ：近接攻撃力は近接武器の戦技にも乗る／両手持ちは戦技に乗らない。武器は物理として数える（武器の属性はビルドでは決まらないため）
+const SYS_EL = { 黄金律原理主義: '聖', 狂い火: '炎', 巨人の火: '炎', 獣: '物理', 王都古竜信仰: '雷', 神狩り: '炎', 輝剣: '魔力', 石掘り: '魔力', カーリアの剣: '魔力', 不可視: '魔力', 結晶人: '魔力', 茨: '魔力' };  // 竜餐・重力は属性がまざるので、属性の分は入れない
+const BOWS = ['弓', '大弓', 'クロスボウ', 'バリスタ'];
+const MOVES = ['通常攻撃の1段目', 'ジャンプ攻撃', 'ダッシュ攻撃', 'タメ攻撃', 'ローリング攻撃', '二刀持ち', '両手持ち', '連撃の最終'];
+function upList(attr, other) {
+  const o = k => other.get(k) || 1, melee = attr.物理 * o('近接攻撃'), shot = attr.物理 * o('射撃'), out = [], els = new Set();
+  const spell = o('魔術・祈祷');
+  for (const [k, x] of other) {
+    let m;
+    if ((m = k.match(/^(.+)の(魔術|祈祷)を強化$/))) { const el = SYS_EL[m[1]]; if (el) els.add(el); out.push([`${m[1]}の${m[2]}`, x * o(m[2]) * spell * (el ? attr[el] : 1)]); }
+    else if ((m = k.match(/^(.+)の攻撃力上昇$/))) out.push(/投擲|アイテム/.test(m[1]) ? [m[1], x] : [`${m[1]}の攻撃`, x * (BOWS.includes(m[1]) ? shot : melee)]);
+    else if (k === '戦技') out.push(['近接武器の戦技', x * melee]);
+    else if (MOVES.includes(k)) out.push([k, x * melee]);
+    else if (k === '射撃') out.push(['射撃', shot]);
+    else if (k === '致命の一撃' || k === 'ガードカウンター') out.push([k, x]);
+    else if (k === '魔術' || k === '祈祷') out.push([`${k}ぜんぶ`, x * spell]);
+    else if (k === '魔術のタメ' || k === '祈祷のタメ') out.push([`ためた${k.slice(0, 2)}`, x * o(k.slice(0, 2)) * spell]);
+  }
+  if (melee > 1.0001) out.push([o('近接攻撃') > 1 ? '近接攻撃' : '物理の攻撃', melee]);
+  const all4 = ATTR.slice(1).every(a => attr[a] > 1.0001 && Math.abs(attr[a] - attr.魔力) < .0001);
+  if (all4) out.push(['属性の攻撃', attr.魔力]); else ATTR.slice(1).forEach(a => { if (attr[a] > 1.0001 && !els.has(a)) out.push([`${a}の攻撃`, attr[a]]); });
+  return out.filter(x => x[1] > 1.0001).sort((a, b) => b[1] - a[1]);
 }
 // 「!」の中（12/6 管理人）：レベルと、ステータスの参照元。1＝神攻略wiki（素のHP・FP・スタミナ・能力値、遺物の効果）、2＝eldenring.wiki.gg（素のカット率・状態異常耐性・強靭度）
 const SRC_LINK = (href, label) => `<a href="${href}" target="_blank" rel="noopener">${label}</a>`;

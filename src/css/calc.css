@@ -5,25 +5,15 @@
 .calc button, .calc select, .calc input { font: inherit; color: inherit; touch-action: manipulation; }
 .calc select, .calc input[type=number], .calc input[type=search] { font-size: 16px; }
 .calc .calc-h { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--dim); margin: 0 0 10px; font-weight: 600; letter-spacing: .04em; }
-.calc .calc-h i { font-style: normal; width: 20px; height: 20px; border-radius: 50%; background: var(--accent-bg); color: var(--accent); display: grid; place-items: center; font-size: 11.5px; font-weight: 700; }
+.calc .calc-h i { font-style: normal; width: 20px; height: 20px; border-radius: 50%; background: var(--accent-bg); color: var(--accent); display: grid; place-items: center; font-size: 12px; font-weight: 700; }
 .calc .calc-link { margin-left: auto; background: none; border: 0; color: var(--dim); font-size: 12px; text-decoration: underline; padding: 2px 0; cursor: pointer; }
 .calc .calc-empty { color: var(--dim2); font-size: 13px; margin: 0 0 4px; }
-/* 下に固定の結果（下のタブの上に浮かせる） */
-.calc .calc-bar { position: sticky; z-index: 12; bottom: calc(var(--tabbar-h) + 18px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 16px;
-  background: rgba(19, 25, 56, .94); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border: 1px solid rgba(220, 184, 108, .45); border-radius: 16px; box-shadow: 0 8px 28px rgba(0,0,0,.45); }
-.calc .calc-bar > div:first-child { display: grid; line-height: 1.1; }
-.calc .calc-bar b { font-size: 26px; font-weight: 800; color: var(--gold); font-variant-numeric: tabular-nums; }
-.calc .calc-bar small { font-size: 10.5px; color: var(--dim); }
-.calc .bar-go { flex: none; color: var(--accent); background: none; font-size: 13px; border: 1px solid var(--line2); border-radius: 10px; padding: 8px 12px; cursor: pointer; }
-@media (max-width: 359px) { .calc .calc-bar b { font-size: 22px; } .calc .calc-bar { gap: 8px; padding-left: 12px; } }
 /* 下から出る画面：下のタブより上に。開いている間は後ろを動かさない */
 :root:has(.calc .pk) { overflow: hidden; }
 .calc .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; }
 .calc .fld { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.calc .fld > span { font-size: 11px; color: var(--dim); padding-left: 2px; }
+.calc .fld > span { font-size: 12px; color: var(--dim); padding-left: 2px; }
 .calc .fld.wide { margin: 8px 0; }
-.calc .fld.inline { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.calc .fld.inline em { font-style: normal; font-size: 11px; color: var(--dim2); }
 .calc select, .calc input[type=number] { width: 100%; min-width: 0; height: 40px; background: var(--card2); border: 1px solid var(--line2); border-radius: 10px; padding: 0 10px; text-overflow: ellipsis; }
 .calc select:focus, .calc input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .calc .seg { display: flex; background: var(--card2); border: 1px solid var(--line2); border-radius: 10px; padding: 3px; gap: 3px; }
@@ -51,46 +41,27 @@
 .calc .meta { color: var(--dim); font-size: 12px; margin: 8px 2px 0; line-height: 1.55; }
 .calc .eff { padding: 8px 0; border-top: 1px solid var(--line); }
 .calc .eff:first-of-type { border-top: 0; padding-top: 0; }
-.calc .eff-main { display: flex; align-items: baseline; gap: 8px; }
-.calc .eff-main b { flex: 1; font-size: 14px; font-weight: 600; min-width: 0; }
 .calc .eff-v { font-size: 13px; color: var(--accent); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.calc .eff.ng .eff-v { color: var(--ng); font-size: 12px; white-space: normal; text-align: right; }
-.calc .eff.ng .eff-main b { color: var(--dim); }
-.calc .eff-ctl { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
-.calc .eff-ctl select { flex: 1; height: 34px; font-size: 13px; }
-.calc .eff-ctl .dim { flex: 1; color: var(--dim); font-size: 12px; }
+.calc .eff.ng .eff-v { color: var(--dim); font-size: 12px; white-space: normal; text-align: right; }
 .calc .cnt { display: flex; align-items: center; gap: 4px; }
 .calc .cnt button { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line2); background: var(--card2); font-size: 16px; }
 .calc .cnt b { min-width: 2.6em; text-align: center; font-variant-numeric: tabular-nums; font-size: 13px; }
 .calc .cnt .lab { font-size: 12px; color: var(--dim); }
-.calc .x { width: 32px; height: 32px; border-radius: 8px; border: 0; background: none; color: var(--dim2); font-size: 14px; }
+.calc .x { width: 32px; height: 32px; border-radius: 8px; border: 0; background: none; color: var(--dim); font-size: 14px; }
 .calc .sug { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 10px 0 2px; }
-.calc .sug > span { font-size: 11px; color: var(--dim); width: 100%; }
-.calc .chip-add { border: 1px dashed var(--line2); background: none; color: var(--text); border-radius: 999px; padding: 6px 11px; font-size: 12.5px; }
+.calc .sug > span { font-size: 12px; color: var(--dim); width: 100%; }
+.calc .chip-add { border: 1px dashed var(--line2); background: none; color: var(--text); border-radius: 999px; padding: 6px 11px; font-size: 13px; }
 .calc .chip-add:active { background: var(--accent-bg); }
-.calc .steps { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
-.calc .steps td { padding: 7px 0; border-top: 1px dashed var(--line); vertical-align: top; }
-.calc .steps tr:first-child td { border-top: 0; }
-.calc .steps td:first-child b { font-weight: 600; }
-.calc .steps td small { display: block; color: var(--dim); font-size: 11.5px; margin-top: 1px; }
-.calc .steps td:last-child { text-align: right; white-space: nowrap; padding-left: 10px; }
-.calc .steps tr.x td:last-child { color: var(--accent); }
-.calc .steps tr.off td { color: var(--dim2); }
-.calc .steps tr.sum td { border-top: 1px solid var(--line2); padding-top: 9px; }
-.calc .steps tr.sum td:last-child { color: var(--gold); font-weight: 800; font-size: 16px; }
 .calc .warn { margin: 10px 0 0; padding: 0 0 0 16px; color: var(--ng); font-size: 12px; }
 .calc .warn li + li { margin-top: 2px; }
 .calc .reset { display: block; margin: 12px auto 0; }
-.calc .calc-bar .bar-sub { flex: 1; display: grid; line-height: 1.25; font-size: 12.5px; font-variant-numeric: tabular-nums; min-width: 0; }
-.calc .calc-bar .bar-sub .up { color: var(--ok); font-weight: 700; }
 @media (max-width: 359px) {
   .calc .stats div { padding: 4px 5px; }
   .calc .seg button {font-size: 13px;}
   .calc .tg.swap {font-size: 12px;}
 }
-.calc .eff-ctl select { font-size: 16px; }
 .calc .add-open { width: 100%; height: 44px; margin-top: 10px; border: 1px solid var(--accent); background: var(--accent-bg); color: var(--accent); border-radius: 12px; font-weight: 700; font-size: 15px; }
-.calc .tag { font-style: normal; font-size: 10px; font-weight: 600; color: var(--dim); border: 1px solid var(--line2); border-radius: 5px; padding: 0 4px; margin-left: 6px; vertical-align: 1px; white-space: nowrap; }
+.calc .tag { font-style: normal; font-size: 12px; font-weight: 600; color: var(--dim); border: 1px solid var(--line2); border-radius: 5px; padding: 0 3px; margin-left: 6px; line-height: 1.3; vertical-align: 1px; white-space: nowrap; }
 .calc .pk-back { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,.55); border: 0; padding: 0; }
 .calc .pk { position: fixed; left: 0; right: 0; bottom: 0; z-index: 21; max-width: 640px; margin: 0 auto; height: min(82vh, 720px); display: flex; flex-direction: column; gap: 8px;
   background: var(--card); border: 1px solid var(--line2); border-bottom: 0; border-radius: 18px 18px 0 0; padding: 12px 12px calc(10px + env(safe-area-inset-bottom)); box-shadow: 0 -10px 30px rgba(0,0,0,.5); animation: pk-up .18s ease-out; }
@@ -109,18 +80,16 @@
 .calc .pk-row:first-child { border-top: 0; }
 .calc .pk-name { flex: 1; min-width: 0; }
 .calc .pk-name b { font-size: 14px; font-weight: 600; }
-.calc .pk-name small { display: block; color: var(--dim); font-size: 11.5px; margin-top: 1px; }
+.calc .pk-name small { display: block; color: var(--dim); font-size: 12px; margin-top: 1px; }
 .calc .pk-row.ng .pk-name b { color: var(--dim); }
 .calc .pk-tiers { display: flex; gap: 4px; flex: none; }
 .calc .pk-tiers button { min-width: 38px; height: 34px; padding: 0 8px; border: 1px solid var(--line2); background: var(--card2); border-radius: 9px; font-size: 13px; font-variant-numeric: tabular-nums; }
 .calc .pk-tiers button.on { border-color: var(--accent); background: var(--accent-bg); color: var(--accent); font-weight: 700; }
-.calc .pk-empty { padding: 16px 4px; }
-.calc .pk-h { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--dim); font-weight: 600; margin: 12px 0 2px; letter-spacing: .04em; position: sticky; top: 0; background: var(--card); padding: 4px 0; z-index: 1; }
+.calc .pk-h { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dim); font-weight: 600; margin: 12px 0 2px; letter-spacing: .04em; position: sticky; top: 0; background: var(--card); padding: 4px 0; z-index: 1; }
 .calc .pk-h:first-child { margin-top: 0; }
-.calc .pk-h span { font-weight: 500; color: var(--dim2); }
+.calc .pk-h span { font-weight: 500; }
 .calc .pk-tiers { flex-wrap: wrap; justify-content: flex-end; max-width: 58%; }
 .calc .pk-tiers button.dp { border-style: dashed; }
-.calc .pk-sep { width: 1px; align-self: stretch; background: var(--line2); margin: 2px 2px; }
 .calc .tag.ng { color: var(--ng); border-color: rgba(255,143,143,.4); }
 .calc .pk-row.col { display: block; }
 .calc .pk-tap { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 0 22px 0 0; position: relative; }
@@ -128,7 +97,7 @@
 .calc .pk-row.open .chev { transform: translateY(-30%) rotate(-135deg); }
 .calc .pk-lv { display: grid; gap: 6px; margin-top: 8px; }
 .calc .pk-lv > div { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-.calc .pk-lv span { width: 3.2em; font-size: 11px; color: var(--dim); }
+.calc .pk-lv span { width: 3.2em; font-size: 12px; color: var(--dim); }
 .calc .pk-lv button { min-width: 44px; height: 36px; padding: 0 8px; border: 1px solid var(--line2); background: var(--card2); border-radius: 9px; font-size: 13px; font-variant-numeric: tabular-nums; }
 .calc .pk-lv button.on { border-color: var(--accent); background: var(--accent-bg); color: var(--accent); font-weight: 700; }
 .calc .tag.on { color: var(--accent); border-color: rgba(201,167,255,.45); }
@@ -137,8 +106,7 @@
 .calc .seg button[aria-selected=true] { box-shadow: inset 0 0 0 1px rgba(220, 184, 108, .4); }
 .calc .tag.on { border-color: rgba(220, 184, 108, .45); }
 .calc .char[aria-pressed=true] { background: rgba(220, 184, 108, .10); }
-.calc .calc-top { display: flex; align-items: center; gap: 8px; font-size: 14px; }
-.calc .calc-info { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; font-size: 12.5px; color: var(--dim); }
+.calc .calc-info { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; font-size: 13px; color: var(--dim); }
 .calc .calc-info p { margin: 0; } .calc .calc-info p + p { margin-top: 4px; }
 /* ■ダメージ計算：余白を詰める（12/12 てちの希望）。夜渡りは絵だけ（名前は aria-label と title） */
 .calc { gap: 10px; }
@@ -152,9 +120,7 @@
 .calc .toggles { margin-top: 6px; }
 .calc .meta { margin-top: 6px; line-height: 1.5; }
 .calc .eff { padding: 6px 0; }
-.calc .eff-ctl { margin-top: 4px; }
 .calc .sug { margin-top: 8px; }
-.calc .steps td { padding: 6px 0; }
 .calc .reset { margin-top: 8px; }
 .calc .grid2 { margin: 0 0 8px; }
 .calc .seg + .grid2, .calc .seg + .fld { margin-top: 10px; }
@@ -166,42 +132,34 @@
 .calc .calc-h2 .seg button { padding: 0 2px; }
 .calc .calc-h2 + .grid2, .calc .calc-h2 + .fld { margin-top: 0; }
 /* ■ダメージ計算：足した効果は1行に（12/12）。名前は入りきらなければ「…」。効かない理由は下に小さく */
-.calc .eff { padding: 6px 0; }
+.calc .eff { padding: 3px 0; }
 .calc .eff-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .calc .eff-n { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .calc .eff-n .tag { margin-left: 4px; }
 .calc .eff.ng .eff-n { color: var(--dim); }
 .calc .eff-line select { flex: none; width: auto; height: 32px; font-size: 16px; padding: 0 6px; }
 .calc .eff-line .eff-var { max-width: 6.5em; }
-.calc .eff-line .cnt button { width: 28px; height: 32px; }
+.calc .eff-line .cnt button { width: 28px; height: 40px; }
 .calc .eff-line .cnt b { min-width: 2em; font-size: 13px; }
 .calc .eff-line .eff-v { flex: none; min-width: 3.4em; text-align: right; font-size: 13px; }
-.calc .eff-line .x { flex: none; width: 28px; }
-.calc .eff-why { display: block; color: var(--ng); font-size: 12px; margin-top: 2px; }
+.calc .eff-line .x { flex: none; width: 28px; height: 40px; }
+.calc .eff-why { display: block; color: var(--dim); font-size: 12px; margin-top: 2px; }  /* 効かない・切ってある は間違いではないので、赤くしない（12/23） */
 .calc .chip-add[aria-pressed=true] { border-style: solid; border-color: var(--accent); color: var(--accent); background: var(--accent-bg); }
 .calc > *, .calc .card-sec, .calc .eff { min-width: 0; }  /* 1行の効果の名前（折り返さない）で、カードが横に広がらないように */
 .calc .eff-line { flex-wrap: wrap; row-gap: 4px; }
 .calc .eff-n { flex: 1 1 7.5em; }
 .calc .eff-c { display: flex; align-items: center; gap: 6px; margin-left: auto; }  /* 入りきらないときは、名前の下の段に右寄せで回る */
-/* ■ダメージ計算：直当てと遠距離を並べるとき（真空斬りなど）。2つ目の数字は少し小さく */
-.calc .calc-bar > div:nth-child(2):not(.bar-sub) { display: grid; line-height: 1.1; }
-.calc .calc-bar > div:nth-child(2):not(.bar-sub) b { font-size: 20px; }
-.calc .calc-bar > div:not(.bar-sub) { min-width: 0; }
-.calc .calc-bar > div:not(.bar-sub) small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 7.5em; display: block; }  /* 派生の名前が長いときは「…」 */
 /* ■ダメージ計算：遺物の「表／裏」（通常と深層）の切り替え（12/12） */
-.calc .eff-side { display: inline-flex; border: 1px solid var(--line2); border-radius: 8px; overflow: hidden; flex: none; }
-.calc .eff-side button { height: 32px; min-width: 32px; padding: 0 8px; border: 0; background: var(--card2); color: var(--dim); font-size: 13px; }
-.calc .eff-side button[aria-pressed=true] { background: var(--accent-bg); color: var(--accent); font-weight: 700; }
 /* ■ダメージ計算：よく使う → 表か裏 → 段階 を選ぶ小さな欄（12/12） */
 .calc .qpick { margin-top: 8px; padding: 10px; border: 1px solid var(--accent); border-radius: var(--radius); background: var(--accent-bg); }
 .calc .qpick-h { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; font-size: 13px; }
 .calc .qpick-h small { color: var(--dim); font-size: 12px; }
 .calc .qpick-b { display: flex; flex-wrap: wrap; gap: 8px; }
 .calc .qpick-b .chip-add { min-width: 56px; min-height: 40px; border-style: solid; font-size: 14px; display: grid; justify-items: center; line-height: 1.15; }
-.calc .qpick-b .chip-add small { font-size: 11px; color: var(--dim); }
+.calc .qpick-b .chip-add small { font-size: 12px; color: var(--dim); }
 .calc .eff-line .eff-tier { flex: none; font-size: 13px; color: var(--accent); font-variant-numeric: tabular-nums; }
 /* ■ダメージ計算：いちばん上の「夜渡りごと／相対表」の切り替えと、相対表（12/12） */
-.calc .calc-view .seg button { height: 36px; }
+.calc .calc-view .seg button { height: 40px; }
 .calc .rel-wrap { overflow-x: auto; margin: 0 -12px; padding: 0 12px; -webkit-overflow-scrolling: touch;
   mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent); }  /* 右端を薄く：横に続きがある */
 .calc .rel { border-collapse: separate; border-spacing: 0; font-size: 12px; font-variant-numeric: tabular-nums; }
@@ -216,7 +174,6 @@
 .calc .rel-char img { width: 100%; height: 100%; object-fit: contain; border-radius: 8px; }
 .calc .rel-char.on { border-color: var(--accent); background: var(--accent-bg); box-shadow: 0 0 0 1px var(--accent); }  /* 能力値の入れ替えを付けた夜渡り */
 .calc .rel-char[aria-pressed=true] { outline: 2px solid var(--accent); outline-offset: 1px; }
-.calc .rel-pick { margin: 0 0 10px; }
 /* ■ダメージ計算：相対表の「遺物・付帯効果」をたたむボタン（12/12） */
 .calc .calc-fold { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border: 1px solid var(--line2); border-radius: 999px; background: var(--card2); color: var(--fg); font-size: 13px; }
 .calc .calc-fold .chev { width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg) translateY(-2px); transition: transform .15s; }
@@ -274,3 +231,82 @@
 .calc .calc-h .rel-rar ~ .rel-reset { padding: 0 10px; }
 /* ■相対表：右端まで動かしたとき、いちばん右の夜渡り（葬儀屋）の数字が薄くならないように、薄くなる幅だけ空ける（12/23） */
 .calc .rel tr > :last-child { padding-right: 18px; }
+/* ビルドの「ダメージ」から開いたときの帯（12/23） */
+.calc .eff-why .calc-link { margin-left: 8px; padding: 8px 4px; }
+/* ■ダメージ計算：技の表が主役の画面（12/23 てち。案A） */
+.calc .dm-set { display: flex; align-items: center; gap: 8px; }
+.calc .dm-who { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
+.calc .dm-who img { flex: none; width: 40px; height: 40px; object-fit: contain; padding: 2px; border: 1px solid var(--line2); border-radius: 10px; background: var(--card2); }
+.calc .dm-who span { min-width: 0; }
+.calc .dm-who b { display: block; font-size: 15px; line-height: 1.35; }
+.calc .dm-who small { display: block; font-size: 12px; line-height: 1.35; color: var(--dim); }
+.calc .dm-set .tg { flex: none; font-size: 14px; }
+.calc .dm-go, .calc .dm-ctl .tg { color: var(--fg); }
+.calc .dm-h2 { display: flex; align-items: center; gap: 8px; min-height: 32px; margin-bottom: -4px; }  /* カードの中のすき間（10px）は .card-sec が付ける */
+.calc .dm-h2 h2 { flex: none; font-size: 15px; color: var(--fg); }
+.calc .dm-h2 > small { font-size: 12px; color: var(--dim); }
+.calc .dm-link { margin-left: auto; min-height: 40px; min-width: 44px; margin-block: -6px; padding: 0; text-align: right; border: 0; background: none; color: var(--accent); font-size: 13px; cursor: pointer; }
+.calc .dm-clear { min-width: 60px; margin-block: 0; color: var(--dim); text-decoration: underline; }
+/* 効果のボタン：金の枠＝入っている・点線＝切ってある（押して入れる） */
+.calc .fx-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.calc .fx-chips:empty { display: none; }
+.calc .fx-quick { padding-top: 10px; border-top: 1px solid var(--line); }
+.calc .fx-chips:empty + .fx-quick { padding-top: 0; border-top: 0; }
+.calc .fxc { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 4px 12px; border: 1px dashed var(--line2); border-radius: 20px; background: none; color: var(--dim); font-size: 13px; line-height: 1.3; text-align: left; cursor: pointer; transition: transform .12s; }
+.calc .fxc:active { transform: scale(.97); }
+.calc .fxc i { font-style: normal; font-weight: 700; color: var(--accent); }
+.calc .fxc[aria-pressed=true] { border: 1px solid var(--accent); background: var(--accent-bg); color: var(--fg); }
+.calc .fxc.add { color: var(--fg); }
+.calc .fxc.ng { border-color: transparent; padding-inline: 4px; }
+.calc .fxk { display: inline-flex; align-items: center; border: 1px solid var(--accent); border-radius: 20px; background: var(--accent-bg); }
+.calc .fxk .fxc { min-height: 40px; border: 0; background: none; padding-right: 2px; }
+.calc .fxk button:not(.fxc) { width: 40px; height: 40px; border: 0; background: none; color: var(--fg); font-size: 16px; }
+.calc .fxk b { min-width: 2.2em; text-align: center; font-size: 13px; color: var(--accent); font-variant-numeric: tabular-nums; }
+/* 技ごとの表 */
+.calc .dm-ctl { margin-left: auto; min-width: 0; display: flex; gap: 8px; }
+.calc .dm-ctl select { max-width: 11em; }
+.calc .dm-ctl .tg { flex: none; }
+.calc .dm-c, .calc .dm-r { display: grid; grid-template-columns: minmax(0, 1fr) 48px 56px 12px; align-items: center; gap: 6px; width: 100%; }
+.calc .dmg.one .dm-c, .calc .dmg.one .dm-r { grid-template-columns: minmax(0, 1fr) 60px 12px; }
+.calc .dm-c { margin-bottom: 2px; }
+.calc .dm-c small { font-size: 12px; line-height: 1.4; color: var(--dim); text-align: right; }
+.calc .dm-r { min-height: 42px; padding: 3px 0; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; cursor: pointer; }
+.calc .dm-n b { display: block; font-size: 14px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.calc .dm-n small { display: block; font-size: 12px; line-height: 1.3; color: var(--dim); }
+.calc .dm-0 { font-size: 14px; text-align: right; color: var(--dim); font-variant-numeric: tabular-nums; }
+.calc .dm-r strong { font-size: 17px; font-weight: 700; text-align: right; color: var(--accent); font-variant-numeric: tabular-nums; }
+.calc .dm-r .chev { justify-self: end; width: 7px; height: 7px; border-right: 2px solid var(--dim); border-bottom: 2px solid var(--dim); transform: translateY(-2px) rotate(45deg); transition: transform .15s; }
+.calc .dm-r[aria-expanded=true] .chev { transform: translateY(2px) rotate(-135deg); }
+.calc .dm-d { display: grid; gap: 4px; margin-bottom: 8px; padding: 8px 10px; border-radius: 10px; background: var(--card2); font-size: 13px; line-height: 1.45; }
+.calc .dm-d > div:not(.toggles) { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.calc .dm-d span { min-width: 0; color: var(--dim); overflow-wrap: anywhere; }
+.calc .dm-d span small { margin-left: 6px; font-size: 12px; }
+.calc .dm-d b { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
+.calc .dm-d .x b { color: var(--accent); }
+.calc .dm-d .x { width: auto; height: auto; }
+.calc .dm-d .sum { padding-top: 4px; border-top: 1px solid var(--line2); }
+.calc .dm-d .sum span { color: var(--fg); }
+.calc .dm-d .sum b { font-size: 15px; font-weight: 700; color: var(--accent); }
+.calc .dm-note { display: block; margin: 0; font-size: 12px; line-height: 1.5; color: var(--dim); }
+.calc .dm-d .cnt button { width: 40px; height: 40px; }
+.calc .dm-more { width: 100%; min-height: 42px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--accent); font-size: 13px; cursor: pointer; }
+/* 下から出る画面：設定・戦技・スペル */
+.calc .dm-sheet { height: auto; max-height: min(88vh, 720px); }
+.calc .dm-sheet .pk-list { display: block; padding-bottom: 4px; }
+.calc .dm-sep { height: 1px; margin: 12px 0; background: var(--line); }
+.calc .dm-pick { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 4px 0; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; cursor: pointer; }
+.calc .dm-pick:not([aria-pressed]) .rs-check { display: none; }
+.calc .dm-pick:not([aria-pressed]) { grid-template-columns: minmax(0, 1fr); }
+.calc .dm-pick b { display: block; font-size: 14px; font-weight: 600; line-height: 1.35; }
+.calc .dm-pick small { display: block; font-size: 12px; line-height: 1.35; color: var(--dim); }
+.calc .dm-pick strong { font-size: 15px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.calc .dm-pick[aria-pressed=true] strong { color: var(--accent); }
+.calc .dm-pick[aria-pressed=true] .rs-check { border-color: var(--accent); background: var(--accent); }
+.calc .dm-pick[aria-pressed=true] .rs-check::after { content: ''; width: 6px; height: 10px; border: solid var(--accent-ink); border-width: 0 2px 2px 0; transform: translateY(-1px) rotate(45deg); }
+.calc .pk-done { min-height: 40px; }
+@media (max-width: 359px) {
+  .calc .dm-c, .calc .dm-r { grid-template-columns: minmax(0, 1fr) 42px 50px 10px; }
+  .calc .dm-ctl select { max-width: 8.5em; }
+  .calc .dm-set .tg { padding: 0 8px; }
+}
+.calc .dm-sheet .reset { display: block; min-height: 40px; margin: 4px auto 0; }

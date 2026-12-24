@@ -33,7 +33,7 @@ function loadMine(force) {
 
 // ---------- データを読む（開いたときに1回だけ） ----------
 export function loadQuiz() {
-  loadMine();
+  loadMine(); sendAns();
   if (D || loading) return loading;
   loading = Promise.all([
     import('../data/dex_weapons.js'), import('../data/dex_skills.js'), import('../data/dex_sorceries.js'), import('../data/dex_incantations.js'),
@@ -364,6 +364,24 @@ const recLine = (s, n) => s.plays ? `<p class="quiz-rec">${L(`これまで ${s.p
 const today = () => new Date().toLocaleDateString('ja-JP');
 const sentToday = () => { const s = stats(KEY2); return s.sentDay === today() ? s.sent || 0 : 0; };
 function addSent() { const s = stats(KEY2); s.sent = sentToday() + 1; s.sentDay = today(); try { localStorage.setItem(KEY2, JSON.stringify(s)); } catch { /* 数えられなくても受け取り口で止まる */ } }
+// みんなの問題の初回の答え（12/23 おたより「自分で作った問題の初回正答率が見たい」）：その問題に初めて答えたときだけ、正解か不正解かを覚えて、1回遊び終えたとき・やめたとき・クイズを開いたときにまとめて送る
+// done＝もう答えた問題の番号、wait＝まだ送れていない分（[番号, 正解1／不正解0]）。送れなかったら次に送る（受け取り口は、同じ端末の同じ問題を2回数えない）
+const KEY_ANS = 'yowatari-nikki-quiz-a';
+const saveAns = s => { try { localStorage.setItem(KEY_ANS, JSON.stringify(s)); } catch { /* 覚えられなくても遊べる */ } };
+function noteAns(id, right) { const s = stats(KEY_ANS); if ((s.done ||= {})[id]) return; s.done[id] = 1; (s.wait ||= []).push([id, right ? 1 : 0]); saveAns(s); }
+let ansBusy = false;
+function sendAns() {
+  const part = (stats(KEY_ANS).wait || []).slice(0, 50); if (!part.length || ansBusy) return;
+  ansBusy = true;
+  H.post({ type: 'quiz_ans', ans: part }).then(r => { if (!r?.ok) throw new Error(); const s = stats(KEY_ANS), sent = new Set(part.map(x => x[0])); s.wait = (s.wait || []).filter(x => !sent.has(x[0])); saveAns(s); })
+    .catch(() => { /* 次に送る */ }).finally(() => { ansBusy = false; });
+}
+// 自分の問題：公開された自分の問題と、初回の正答率（受け取り口が端末の番号で探す）
+const O = { list: null, err: false, loading: false };
+function ownLoad() {
+  if (O.loading) return; O.loading = true; O.err = false;
+  H.post({ type: 'quiz_mine' }).then(d => { if (!d?.ok || !Array.isArray(d.list)) throw new Error(); O.list = d.list; }).catch(() => { O.err = true; }).finally(() => { O.loading = false; if (Q.stage === 'own') paint(); });
+}
 // みんなの問題 → 遊ぶ形（選択肢はその場で混ぜる）
 function mineList() {
   return shuffle(M.list).slice(0, N).map(x => { const choices = shuffle([x.ok, ...x.ng]);
@@ -439,6 +457,7 @@ export function quizInner() {
   if (Q.stage === 'result') return viewResult();
   if (Q.stage === 'make') return viewMake();
   if (Q.stage === 'rank') return viewRank();
+  if (Q.stage === 'own') return viewOwn();
   return viewTop();
 }
 // 言葉の切り替え（12/18）：クイズのはじめの画面の右上
@@ -468,12 +487,26 @@ function viewTop() {
   ${isEn() ? '' : `<section class="card-sec quiz-top">
     <div class="sec-head"><h2>みんなの問題<button class="info-btn" data-qa="info2" aria-label="みんなの問題の説明" aria-expanded="${Q.info2}">!</button></h2></div>
     ${mineBody}
+    <button class="link-btn quiz-rank-btn" data-qa="own">自分の問題を見る</button>
     <div class="quiz-btns">${n ? `<button class="ghost" data-qa="startMine">はじめる（${Math.min(N, n)}問）</button>` : ''}<button class="ghost" data-qa="make">問題を作る</button></div>
   </section>`}
   </div>
   ${Q.info4 ? `<p class="hint info-text quiz-duo-info">${L(`${CHAL.join('問・')}問を続けて解きます。50問には、みんなの問題も混ざります。正解数が多い順、同じなら速い順に、自己ベストでランキングへ載ります（週ごとは月曜0時に新しくなります）。名前は出ません。途中でやめたときは記録されません。100問をやりきると、正解数に応じた称号がもらえます。`,
     `Answer ${CHAL.join(' or ')} questions in a row. Your best run goes on the ranking (most correct, then fastest; the weekly board resets Monday 0:00 JST). No names are shown. Quitting midway is not recorded. Finish 100 questions to earn a title based on your score.`)}</p>${titleList()}` : ''}
-  ${Q.info2 && !isEn() ? `<p class="hint info-text quiz-duo-info">だれかが作った4択の問題です。管理人が確かめたものだけが出ます。作った人の名前は出ません。おかしな問題は、答えたあとの「この問題おかしい？」から知らせてください。</p>` : ''}`;
+  ${Q.info2 && !isEn() ? `<p class="hint info-text quiz-duo-info">だれかが作った4択の問題です。管理人が確かめたものだけが出ます。作った人の名前は出ません。おかしな問題は、答えたあとの「この問題おかしい？」から知らせてください。作った人に正答率を見せるため、初めて答えたときの正解・不正解を、名前なしで数えています。</p>` : ''}`;
+}
+// 自分の問題（12/23 おたより）：問題ごとの初回正答率。出すのは公開中のものだけ。だれが答えたかは出さない
+function viewOwn() {
+  const row = x => { const p = x.n ? Math.round(x.r / x.n * 100) : 0;
+    return `<li><p>${esc(x.q)}</p>${x.n ? `<span class="qr-db"><i style="width:${p}%"></i></span><div class="qo-n"><b>${p}%</b><span>${x.n}人中${x.r}人が正解</span></div>` : '<div class="qo-n"><span>まだだれも答えていません</span></div>'}</li>`; };
+  const body = O.list ? (O.list.length ? `<ul class="qo-list">${O.list.map(row).join('')}</ul>` : '<p class="quiz-rec">公開された自分の問題は、まだありません</p><button class="ghost" data-qa="make">問題を作る</button>')
+    : O.err ? '<p class="quiz-rec">受け取れませんでした（通信できる所で）。<button class="link-btn" data-qa="own">もう一度</button></p>' : '<p class="quiz-rec">読み込み中…</p>';
+  return `<section class="card-sec quiz-own">
+    <div class="sec-head"><h2>自分の問題<button class="info-btn" data-qa="info6" aria-label="初回正答率の説明" aria-expanded="${!!Q.info6}">!</button></h2>${O.list?.length ? '<span class="val">初回正答率</span>' : ''}</div>
+    ${Q.info6 ? '<p class="hint info-text">公開された自分の問題に、初めて答えた人のうち何％が正解したかです。同じ人の2回目からと、自分で解いた分は数えません。反映まで数分かかります。</p>' : ''}
+    ${body}
+    <button class="ghost quiz-back" data-qa="quit">はじめの画面へ</button>
+  </section>`;
 }
 function viewMake() {
   const d = Q.draft, left = LIM.day - sentToday(), f = (k, v, max, ph, i) => `<input type="text" class="quiz-in" data-qf="${k}"${i != null ? ` data-i="${i}"` : ''} maxlength="${max}" value="${esc(v)}" placeholder="${ph}" autocomplete="off">`;
@@ -567,7 +600,7 @@ function paint() {
   if (!run && clock) { clearInterval(clock); clock = 0; }
 }
 function act(a, v) {
-  if (a === 'info' || a === 'info2' || a === 'info3' || a === 'info4' || a === 'info5') Q[a] = !Q[a];  // info5：ランキングの「!」＝称号の一覧（12/18 てち）
+  if (a === 'info' || a === 'info2' || a === 'info3' || a === 'info4' || a === 'info5' || a === 'info6') Q[a] = !Q[a];  // info5：ランキングの「!」＝称号の一覧（12/18 てち）
   if (a === 'start') { const list = newList(N, pickedKinds());
     if (!list.length) return H.toast(L('この種類では問題を作れませんでした。ほかの種類も選んでください', 'No questions for this choice. Please pick another type.'));
     Object.assign(Q, { stage: 'play', mode: 'app', chal: 0, list, i: 0, picked: null, right: 0 }); }
@@ -581,6 +614,7 @@ function act(a, v) {
   if (a === 'rankReload') rankLoad({ type: 'quiz_rank', mode: R.mode });
   if (a === 'reload') loadMine(true);
   if (a === 'make') Q.stage = 'make';
+  if (a === 'own') { Q.stage = 'own'; ownLoad(); }
   if (a === 'send') return send();
   if (a === 'rep') Q.rep = repKey(Q.list[Q.i]);
   if (a === 'repNo') Q.rep = null;
@@ -589,22 +623,24 @@ function act(a, v) {
       : { type: 'report', enemy: `クイズ（${CAT[q.kind] || q.kind}）`, text: `この問題おかしい？：${q.q}　正解とされた答え「${q.choices[q.ans]}」　選択肢：${q.choices.join('／')}` };
     H.post(body).then(r => { if (!r?.ok) throw new Error(); Q.reported[id] = true; paint(); }, () => H.toast('送れませんでした。通信できる所でもう一度お試しください')); }
   if (a === 'ans' && Q.picked == null) { const q = Q.list[Q.i]; Q.picked = +v; q.picked = +v; if (+v === q.ans) Q.right++;
+    if (q.kind === 'mine') noteAns(q.id, +v === q.ans);
     if (Q.chal && Q.i === Q.list.length - 1) Q.ms = Date.now() - Q.t0; }  // チャレンジの時間は、最後の問題に答えたところまで
   if (a === 'next') {
     if (Q.i < Q.list.length - 1) { Q.i++; Q.picked = null; }
     else if (Q.chal) { Q.stage = 'result'; const rec = { right: Q.right, ms: Q.ms }; saveChal(Q.chal, rec); R.mode = Q.chal; R.data[Q.chal] = null;
       rankLoad({ type: 'quiz_score', mode: Q.chal, right: Q.right, ms: Q.ms }); }
     else { Q.stage = 'result'; addStats(Q.right, Q.list.length); }
+    if (Q.stage === 'result') sendAns();
   }
-  if (a === 'quit') { Q.stage = 'top'; loadMine(); }
+  if (a === 'quit') { Q.stage = 'top'; loadMine(); sendAns(); }
   if (a === 'next') Q.rep = null;
   paint();
   // 答えたときも含めて、画面はページのいちばん上に（12/17 てち）。クイズの枠に合わせると、解説で縦に伸びたときに「‹ 知識」が隠れる所まで少し下がっていた
-  if (['start', 'startMine', 'chal', 'rank', 'next', 'quit', 'make', 'ans'].includes(a)) window.scrollTo({ top: 0, behavior: 'auto' });
+  if (['start', 'startMine', 'chal', 'rank', 'next', 'quit', 'make', 'ans', 'own'].includes(a)) window.scrollTo({ top: 0, behavior: 'auto' });
 }
 // 左上の「知識」で出たあと、もう一度クイズを開いたら、ランキング・結果ではなくはじめの画面から（12/18 てち）。解いている途中と、作りかけの問題はそのまま
 document.addEventListener('click', e => {
-  if (e.target.closest?.('.know-back') && (Q.stage === 'rank' || Q.stage === 'result')) { Q.stage = 'top'; loadMine(); }
+  if (e.target.closest?.('.know-back') && (Q.stage === 'rank' || Q.stage === 'result' || Q.stage === 'own')) { Q.stage = 'top'; loadMine(); }
 }, true);
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-qa]');

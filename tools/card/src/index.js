@@ -1,7 +1,7 @@
 // 夜渡り日記：統計を X で共有するときのリンクカード（12/14 管理人。Cloudflare Workers）
 // /s?…  … X などが読むページ。og:image に下の /img を入れ、人が開いたらアプリへ移る
 // /img?… … 統計のカード画像（1200×630 の PNG）。数字と夜渡り・夜の王の id だけを受け取って作る（自由な文字は受け取らない＝いたずらの画像を作らせない）
-// 受け取る値：m＝1 自分の統計・0 みんなの統計／p＝期間（a 全期間・30・7・t 今日・「12.1-12.14」の形）／y＝人数（all solo duo trio multi）
+// 受け取る値：m＝1 自分の統計・0 みんなの統計／p＝期間（a 全期間・30・7・t 今日・「12.1-12.14」の形）／y＝人数（all solo duo trio multi）／d＝夜の種類・深度・通常か常夜（なければ全部）
 //   n＝戦数・w＝勝ち・s＝最高連勝（自分）か参加者（みんな）／c＝夜渡り「id.戦数.勝ち」を , でつなぐ（3つまで）／l＝夜の王（同じ形・3つまで）
 import { ImageResponse } from 'workers-og';
 
@@ -21,10 +21,12 @@ function parse(sp) {
   if (pr === '30') period = '直近30日'; else if (pr === '7') period = '直近7日'; else if (pr === 't') period = '今日';
   else { const m = pr.match(/^(\d{1,2})\.(\d{1,2})(?:-(\d{1,2})\.(\d{1,2}))?$/); if (m) period = m[3] ? `${+m[1]}/${+m[2]}〜${+m[3]}/${+m[4]}` : `${+m[1]}/${+m[2]}`; }
   const party = PARTY[sp.get('y')] || PARTY.all;
+  // 夜の種類・深度・通常／常夜（12/23。決まった形だけ受け取る）：「deep.45.ever」の形
+  const dm = String(sp.get('d') || '').match(/^(deep|normal|)\.([1-5]{0,5})\.(ever|normal|)$/), night = dm ? [dm[2] ? `深度${[...dm[2]].join('･')}` : { deep: '深き夜', normal: '浅き夜' }[dm[1]], { ever: '常夜', normal: '通常' }[dm[3]]].filter(Boolean).join('・') : '';
   const n = int('n'), w = Math.min(int('w'), n), s = int('s');
   const list = (k, names) => String(sp.get(k) || '').split(',').slice(0, 3).map(x => x.split('.')).filter(([id]) => names[id])
     .map(([id, a, b]) => { const nn = Math.min(Math.max(0, Math.floor(+a) || 0), MAX); return { id, name: names[id], n: nn, w: Math.min(Math.max(0, Math.floor(+b) || 0), nn) }; }).filter(x => x.n > 0);
-  return { mine, period, party, n, w, s, chars: list('c', CHAR), lords: list('l', LORD) };
+  return { mine, period: night ? `${period}・${night}` : period, party, n, w, s, chars: list('c', CHAR), lords: list('l', LORD) };
 }
 const pct = (w, n) => n ? `${Math.round(w / n * 100)}%` : '-';
 const num = v => v.toLocaleString('ja-JP');

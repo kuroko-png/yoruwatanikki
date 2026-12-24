@@ -58,20 +58,52 @@ function cropTitle(src) {
   g.putImageData(d, 0, 0);
   return c;
 }
-// アイコンの色：彩度のある点の色合いから判断。ほとんど色がなければ「銀色」（固定効果の遺物）
-function iconColor(src, idx) {
-  const f = src.f, s = Math.round(44 * f);
-  const d = src.getContext('2d').getImageData(Math.round((ICON_X[idx] - 22) * f), Math.round((ICON_Y - 22) * f), s, s).data;
-  const cnt = { red: 0, yellow: 0, green: 0, blue: 0 }; let colored = 0;
+// 画像の明るさ：上に並ぶ6つの遺物のあたりで、いちばん明るい点（上位0.5%の境目）。暗めの画面のスクショでも、同じ見分け方ができるようにする
+function brightness(src) {
+  if (src.lum) return src.lum;
+  const f = src.f, d = src.getContext('2d').getImageData(Math.round(120 * f), Math.round(300 * f), Math.round(625 * f), Math.round(90 * f)).data, n = new Uint32Array(256);
+  for (let i = 0; i < d.length; i += 4) n[Math.max(d[i], d[i + 1], d[i + 2])]++;
+  let k = 255; for (let left = d.length / 4 * .005; k > 0 && (left -= n[k]) > 0; k--);
+  return src.lum = Math.min(1, Math.max(.35, k / 255 * 1.1));
+}
+// 四角の中の点を、色合いごとに数える（white＝白っぽい点。暗い点は数えない）
+function tally(src, cx, cy, w, h, min, sat) {
+  min *= brightness(src);
+  const f = src.f, W = Math.round(w * f), H = Math.round(h * f), c = { red: 0, yellow: 0, green: 0, blue: 0, white: 0, all: W * H };
+  const d = src.getContext('2d').getImageData(Math.round((cx - w / 2) * f), Math.round((cy - h / 2) * f), W, H).data;
   for (let i = 0; i < d.length; i += 4) {
     const r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b);
-    if (mx < .3 || (mx - mn) / mx < .4) continue;
-    colored++;
-    let h = mx === r ? ((g - b) / (mx - mn)) % 6 : mx === g ? (b - r) / (mx - mn) + 2 : (r - g) / (mx - mn) + 4; h = (h * 60 + 360) % 360;
-    if (h < 25 || h >= 330) cnt.red++; else if (h < 70) cnt.yellow++; else if (h < 195) cnt.green++; else if (h < 270) cnt.blue++;  // 緑の遺物は青寄り（170〜190）に見えるので広めに
+    if (mx < min) continue;
+    if ((mx - mn) / mx < sat) { c.white++; continue; }
+    let u = mx === r ? ((g - b) / (mx - mn)) % 6 : mx === g ? (b - r) / (mx - mn) + 2 : (r - g) / (mx - mn) + 4; u = (u * 60 + 360) % 360;
+    if (u < 25 || u >= 330) c.red++; else if (u < 70) c.yellow++; else if (u < 195) c.green++; else if (u < 270) c.blue++;  // 緑の遺物は青寄り（170〜190）に見えるので広めに
   }
-  if (colored < 40 * f * f) return 'silver';
-  return Object.entries(cnt).sort((a, b) => b[1] - a[1])[0][0];
+  return c;
+}
+const topOf = (c, keys) => keys.reduce((a, k) => (c[k] > c[a] ? k : a));
+// 遺物の色：アイコンのまん中だけを見る。深層の遺物は、何色でもまわりに青い結晶や枝が付いているので、
+// 青でない色が2割以上あればその色にする（12/24 おたより：深層の小さい黄色の遺物を青と読んでいた）。ほとんど色がなければ「銀色」（固定効果の遺物）
+function iconColor(src, idx) {
+  const c = tally(src, ICON_X[idx], ICON_Y, 32, 32, .3, .3), sum = c.red + c.yellow + c.green + c.blue;
+  if (sum < c.all * .04) return 'silver';
+  const nb = topOf(c, ['red', 'yellow', 'green']);
+  return idx > 2 ? (c[nb] >= sum * .2 ? nb : 'blue') : topOf(c, ['red', 'yellow', 'green', 'blue']);
+}
+// 献器の枠の色：アイコンの左下に見える光の色。白い光は自由枠（any）。はっきりしなければ null
+function slotColor(src, idx) {
+  const c = tally(src, ICON_X[idx] - 32, 379, 18, 22, .2, .3), nb = topOf(c, ['red', 'yellow', 'green']);
+  if (c[nb] >= c.all * .15) return nb;
+  if (idx < 3 && c.blue >= c.all * .25) return 'blue';
+  if (c.white >= c.all * .12 && c.white >= c.blue * .6) return 'any';  // 深層は青い飾りが重なるので、青より先に白い光を見る
+  return c.blue >= c.all * .25 ? 'blue' : null;
+}
+// 6つの枠の色を、献器の一覧と見比べる。どれかとぴったり同じならそのまま。
+// 1つだけちがう（読めない）ときは、選んだ夜渡りの献器で、5つ合うものが1つだけならその献器の色を使う（1つの読み間違いはここで直る）
+function readSlots(src, vessels, charId) {
+  const got = ICON_X.map((_, i) => slotColor(src, i)), all = v => [...v.normal, ...v.deep], same = v => got.filter((c, i) => c === all(v)[i]).length;
+  if (vessels.some(v => same(v) === 6)) return got;
+  const near = vessels.filter(v => (v.charId === charId || v.charId === 'common') && same(v) === 5);
+  return near.length === 1 ? all(near[0]) : got;
 }
 
 // ---- 照らし合わせ ----
@@ -114,15 +146,15 @@ export function matchEffect(raw, pool) {
 }
 
 // 読み取り本体。kind：'normal'（表）か 'deep'（深層）。
-// pools：{ effects, demerits } と specials（{ id, color, effects:[名前...] }。表のときだけ使う）
+// pools：{ effects, demerits } と vessels（献器の一覧）・charId（選んだ夜渡り）と specials（{ id, color, effects:[名前...] }。表のときだけ使う）
 // 返り値：遺物3つ（なければ null）。check が付いた遺物は、読み取りに自信がないもの
-export async function scanRelics(file, kind, { effects, demerits, specials }) {
+export async function scanRelics(file, kind, { effects, demerits, specials, vessels = [], charId = null }) {
   const src = await toCanvas(file);
   const w = await getWorker();
   // 画面の確認：左上の見出し「遺物儀式」が読めなければ、違う画面として止める（読み間違いを避けるため、1文字でも合えば通す）
   const head = norm((await w.recognize(cropTitle(src))).data.text);
   if (![...'遺物儀式'].some(ch => head.includes(ch))) throw new Error('screen');
-  const relics = [];
+  const relics = [], slots = readSlots(src, vessels, charId);
   for (let j = 0; j < 3; j++) {
     const lines = [];
     for (let k = 0; k < 3; k++) {
@@ -137,7 +169,8 @@ export async function scanRelics(file, kind, { effects, demerits, specials }) {
       lines.push({ text, demerit });
     }
     if (!lines.length) { relics.push(null); continue; }
-    const color = iconColor(src, (kind === 'deep' ? 3 : 0) + j);
+    // 色の付いた枠には、その色の遺物しか入らない → 枠の色が分かれば、それが遺物の色。自由枠と、枠の色が分からないときだけ、アイコンの色で決める
+    const n = (kind === 'deep' ? 3 : 0) + j, icon = iconColor(src, n), color = slots[n] && slots[n] !== 'any' ? slots[n] : icon;
     // 固定効果の遺物（夜の王の遺物・固有遺物）：効果の並びがまるごと一致するものを探す
     if (kind === 'normal' && specials.length) {
       const scored = specials.filter(sp => sp.effects.length === lines.length)
@@ -149,7 +182,7 @@ export async function scanRelics(file, kind, { effects, demerits, specials }) {
     }
     const fx = lines.map(l => matchEffect(l.text, effects));
     const dm = lines.map(l => (kind === 'deep' && l.demerit ? matchEffect(l.demerit, demerits) : null));
-    const unsure = fx.some(m => !m || m.score < .5 || !m.numOk) || dm.some(m => m && m.score < .45);
+    const unsure = color === 'silver' || fx.some(m => !m || m.score < .5 || !m.numOk) || dm.some(m => m && m.score < .45);
     relics.push({ size: lines.length, color: color === 'silver' ? 'red' : color, kind,
       effects: [0, 1, 2].map(i => fx[i]?.id ?? null), demerits: [0, 1, 2].map(i => dm[i]?.id ?? null), ...(unsure ? { check: true } : {}) });
   }
