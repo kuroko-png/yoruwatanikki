@@ -360,7 +360,7 @@ function gain(k, n) { k.mark += n; k.total += n; if (k.rankGain != null) k.rankG
 function scheduleJar(k) { nextJarAt = Date.now() + (100 + Math.random() * 200) * 1000 / (k.ups.jar1 ? 2 : 1); }
 // 端末の時計が戻されたとき（おたより 11/30：時計を戻すとマークが減る・常夜ラッシュが伸びる）。
 // 前の tick からの「時計の進み」と「実際にたった時間」（performance.now。時計を変えても変わらない）を比べ、時計が2秒以上戻っていたら、
-// ラッシュ・小壺・戦いの残り時間などを同じだけずらして、残り時間をそのままにする（時計が進んだときは、稼ぎは1秒分までなので何もしない）
+// ラッシュ・小壺・戦いの残り時間などを同じだけずらして、残り時間をそのままにする（時計が進んだときは、スリープと見分けられないので、留守の間と同じ扱い＝nap）
 let lastWall = 0, lastMono = 0;
 function fixClockBack(now) {
   const mono = performance.now(), skew = lastWall ? (now - lastWall) - (mono - lastMono) : 0;
@@ -371,9 +371,27 @@ function fixClockBack(now) {
   if (lastTick) lastTick += skew; if (lastTick0) lastTick0 += skew; if (lastSave) lastSave += skew; if (rankSentAt) rankSentAt += skew;
   const k = st(); if (k.lordAt) k.lordAt = Math.min(now, k.lordAt + skew);
 }
+// 離れていた間（from〜now。最大8時間）の稼ぎを入れて、[入れた時間, 入れたマーク] を返す。開き直したときと、画面を開いたままスリープしていたときの両方で使う
+// 時間は「前に見た一番先の時刻」（seenAt）から数える（時計を進めて稼いだあと戻し、また進めて稼ぐのを防ぐ。戻した分は、時計が追いつくまで入らない）
+const AWAY_MAX = 8 * 3600e3, awayToast = (ms, g) => { if (ms > 60e3) H.toast(`留守の間に ${fmtM(g)} マーク稼いでいました`); };
+function awayGain(k, from, now, max = AWAY_MAX) {
+  const ms = Math.min(max, now - Math.max(from, k.seenAt || 0)); k.seenAt = Math.max(k.seenAt || 0, now);
+  if (!(ms > 1000 && prodOf(k) > 0)) return [0, 0];
+  const g = prodOf(k) * ms / 1000 * (k.ups.off1 ? .9 : .5); gain(k, g); return [ms, g];
+}
+// 小壺の画面を開いたままスリープ・ほかのアプリにすると、tick はそのあいだ止まり、戻ってから動き出す。あいた時間は「留守の間」として入れる
+// （前は1秒分しか入らず、一晩の稼ぎが消えていた。12/27 管理人）。裏でときどき動く端末もあるので、足していき、画面が見えてからまとめて知らせる
+let napMs = 0, napGot = 0;
+function nap(now) {
+  if (lastTick && now - lastTick > 2000) {
+    const k = st(), [ms, g] = awayGain(k, lastTick, now, AWAY_MAX - napMs);
+    napMs += ms; napGot += g; lastTick = lastSave = k.lastAt = now; H.save();
+  } else if (napMs && document.visibilityState !== 'hidden') { awayToast(napMs, napGot); napMs = napGot = 0; }
+}
 function tick() {
   const now = Date.now();
   fixClockBack(now);
+  if (onTab) nap(now);
   // ミニゲームの画面を開いていないときは、何もしない（端末への保存もしない）。
   // 離れた瞬間に、戦いと常夜の小壺はお知らせなしで終わらせ、離れた時刻を残す（稼ぎは、次に開いたときに「留守の間」としてまとめて入れる）
   if (H.tab() !== 'kotsubo') {
@@ -476,7 +494,7 @@ document.addEventListener('touchmove', stopMove, { passive: false });
 document.addEventListener('wheel', stopMove, { passive: false });
 // 開発用の画面（localhost）でだけ、動作確認のために常夜の小壺をすぐ出せるようにする
 // 戦いの結果もすぐ出せる（win：倒す／hit(割合)：体力をその割合だけ削る／lose：時間切れにする）
-if (window.__DEV__) window.__kotsubo = { jarNow: () => { nextJarAt = 1; }, win: () => { if (fight) { fight.hp = 0; endFight(true); } }, hit: x => { if (fight) fight.hp -= fight.max * x; }, lose: () => { if (fight) fight.end = 0; } };
+if (window.__DEV__) window.__kotsubo = { state: () => st(), jarNow: () => { nextJarAt = 1; }, win: () => { if (fight) { fight.hp = 0; endFight(true); } }, hit: x => { if (fight) fight.hp -= fight.max * x; }, lose: () => { if (fight) fight.end = 0; } };
 // アプリを閉じる・切り替えるとき（ミニゲームを開いていたときだけ）、閉じた時刻を残す
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && H && H.tab() === 'kotsubo') { st().lastAt = Date.now(); H.save(); } });
 
@@ -753,9 +771,7 @@ function paintRank() { const k = st(), b = $('k-rank-body'); if (b && !b.hidden)
 // ミニゲームを開いたとき：離れていた間（アプリを閉じていた間・ほかの画面にいた間。最大8時間）の稼ぎを入れて、動かし始める
 export function startKotsubo() {
   syncSeason(); S().skinOpen = false;  // 衣装の欄は、開くたびに閉じた状態から
-  // 留守の時間は「前に見た一番先の時刻」から数える（時計を進めて稼いだあと戻し、また進めて稼ぐのを防ぐ。戻した分は、時計が追いつくまで入らない）
-  const k = st(), now = Date.now(), away = Math.min(8 * 3600e3, now - Math.max(k.lastAt || now, k.seenAt || 0));
-  k.seenAt = Math.max(k.seenAt || 0, now);
+  const k = st(), now = Date.now();
   if (k.rankBase == null) k.rankBase = k.total || 0;  // ランキングの起点（この版で初めて開いたとき。留守の稼ぎより前）
   if (k.rankGain == null) {  // 足し算で数え始める（それまでの分は引き算のまま引き継ぐ）
     k.rankGain = Math.max(0, (k.total || 0) - (k.rankBase || 0));
@@ -763,7 +779,7 @@ export function startKotsubo() {
     if (!k.rankGain && k.rankSeason === SEASON.id && loopsOf(k) > 0) k.rankGain = Math.max(0, Math.floor(k.mark || 0));
   }
   if (k.loops == null) k.loops = loopsOf(k);  // 周回の印：数え始める前に戻った人の★1を、ここで残しておく（このあと深度5まで潜っても消えないように）
-  if (away > 1000 && prodOf(k) > 0) { const g = prodOf(k) * away / 1000 * (k.ups.off1 ? .9 : .5); gain(k, g); if (away > 60e3) H.toast(`留守の間に ${fmtM(g)} マーク稼いでいました`); }
+  napMs = napGot = 0; awayToast(...awayGain(k, k.lastAt || now, now));
   seasonBase(k);  // 期間が始まって初めて開いたときは、留守の稼ぎを入れたあとを起点にする（期間の前の留守の分を入れないため）
   k.lastAt = now; lastTick = now; onTab = true;
   if (!loop) loop = setInterval(tick, 100);
