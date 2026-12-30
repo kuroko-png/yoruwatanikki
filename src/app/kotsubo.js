@@ -181,7 +181,7 @@ function skinPanel() {
 // 手に入れ方（ITEM_DROP）：夜の王を討伐したとき・常夜の小壺を叩いたときに、それぞれの確率で。買うことはできない。持てるのは種類ごとに99個まで
 // scar（消えぬ爪痕）：使うと、次の夜の王との戦い（戦い中に使えばその戦い）で削った体力が、逃げられても残る。倒すか潜るまで残り、普通の戦いで逃げられても戻らない
 const ITEMS = [
-  ['rush', '🕯️', '常夜の香', '夜の王に挑むときに使うと、戦いの始まりから常夜ラッシュ（12秒間、叩く力が7倍）', '常夜の小壺の欠片を練り込んだ香。\n火を灯せば、ひととき夜が深くなる。\n\n深い夜ほど、壺はよく鳴く。\nそれを知る者は、香を絶やさない'],
+  ['rush', '🕯️', '常夜の香', '使うと、常夜ラッシュ（12秒間、叩く力が7倍）。夜の王に挑むときなら、戦いの始まりから', '常夜の小壺の欠片を練り込んだ香。\n火を灯せば、ひととき夜が深くなる。\n\n深い夜ほど、壺はよく鳴く。\nそれを知る者は、香を絶やさない'],
   ['scar', '🩸', '消えぬ爪痕', '夜の王に挑むときに使うと、逃げられても削った体力がそのまま残る', '夜の王に刻まれた、ひとすじの傷。\n血は乾いても、その痛みは消えない。\n\n王は逃げる。だが傷は残る。\n次に相まみえるとき、王はそれを思い出すだろう'],
 ];
 const ITEM_DROP = { rush: { lord: 1, jar: .1 }, scar: { lord: 0, jar: 0 } };  // 討伐したとき・常夜の小壺のときに手に入る確率（消えぬ爪痕は、深き壺の常夜の王を倒したときだけ。必ず手に入る）
@@ -202,6 +202,12 @@ const scarText = k => fight ? (fight.scar ? '🩸 爪痕を刻んだ：この戦
   : [k.scarReady ? '🩸 爪痕を刻んだ：次の戦いで削った体力は、逃げられても残る' : '', k.scarHp && k.scarHp.i === (k.lords || 0) ? `🩸 王には傷が残っている（残り体力 ${Math.ceil(k.scarHp.frac * 100)}%）` : ''].filter(Boolean).join('<br>');
 function paintScar(k) { const el = $('k-scar'); if (el) { el.innerHTML = scarText(k); el.hidden = !el.innerHTML; } }
 function giveItem(k, id, n = 1) { const it = itemsOf(k); const before = it[id] || 0; it[id] = Math.min(ITEM_MAX, before + n); return it[id] - before; }
+// 遺物のアイコン（12/26 てち）：1つずつ別の絵。icons/kotsubo/relics.webp は横10×縦4の1枚の絵で、上から 叩く力など（RELICS の順）・心得・極意・真髄（HIRE の順）。絵は tools/make_kotsubo_relics.py で作る（形は tools/kotsubo_relics/）
+const RELIC_ROW = { h10: 1, h25: 2, ess: 3 };
+export function relicIco(id) {
+  const [t, ch] = id.split(':'), y = ch ? RELIC_ROW[t] : 0, x = ch ? HIRE.findIndex(([h]) => h === ch) : RELICS.findIndex(([r]) => r === id);
+  return `<i class="k-relic${t === 'ess' ? ' shine' : ''}" style="${t === 'ess' ? `--d:${(x * .73 % 3.4).toFixed(2)}s;` : ''}background-position:${+(x / 9 * 100).toFixed(3)}% ${+(y / 3 * 100).toFixed(3)}%" aria-hidden="true"></i>`;
+}
 // 持っている遺物（買った順ではなく、売り場の並び→夜渡りの強化の順）
 function ownedRelics(k) {
   const list = RELICS.filter(([id]) => k.ups[id]).map(([id, name, desc]) => ({ id, name, desc, flavor: FLAVOR[id] }));
@@ -480,7 +486,7 @@ function endFight(win) {
 // 叩く・常夜の小壺は、指が触れた瞬間に反応させる（click を待つと連打が遅れるため）
 document.addEventListener('pointerdown', e => {
   if (e.target.closest?.('#k-jar')) { e.preventDefault(); tapJar(e); return; }
-  if (e.target.closest?.('#k-tap')) { e.preventDefault(); tapMerchant(e); }
+  if (e.target.closest?.('#k-stage, #k-hint')) { e.preventDefault(); tapMerchant(e); }  // 小壺のまわりと、下の説明書きの上も叩ける（12/26 てち）
 });
 // 画面ロック（右上の鍵）：オンの間は、叩くときに画面が動かないよう、スクロールを止める。小壺の画面を離れると外れる
 let locked = false;
@@ -494,7 +500,7 @@ document.addEventListener('touchmove', stopMove, { passive: false });
 document.addEventListener('wheel', stopMove, { passive: false });
 // 開発用の画面（localhost）でだけ、動作確認のために常夜の小壺をすぐ出せるようにする
 // 戦いの結果もすぐ出せる（win：倒す／hit(割合)：体力をその割合だけ削る／lose：時間切れにする）
-if (window.__DEV__) window.__kotsubo = { state: () => st(), jarNow: () => { nextJarAt = 1; }, win: () => { if (fight) { fight.hp = 0; endFight(true); } }, hit: x => { if (fight) fight.hp -= fight.max * x; }, lose: () => { if (fight) fight.end = 0; } };
+if (window.__DEV__) window.__kotsubo = { state: () => st(), items: o => { Object.assign(itemsOf(st()), o); Object.keys(o).forEach(id => paintItem(st(), id)); }, jarNow: () => { nextJarAt = 1; }, win: () => { if (fight) { fight.hp = 0; endFight(true); } }, hit: x => { if (fight) fight.hp -= fight.max * x; }, lose: () => { if (fight) fight.end = 0; } };
 // アプリを閉じる・切り替えるとき（ミニゲームを開いていたときだけ）、閉じた時刻を残す
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && H && H.tab() === 'kotsubo') { st().lastAt = Date.now(); H.save(); } });
 
@@ -521,6 +527,7 @@ const SEASONS = [
   { id: '2026-11-30', name: 'シーズン2', label: '11/30（月）0:00〜12/6（日）23:59', start: Date.parse('2026-11-30T00:00:00+09:00'), end: Date.parse('2026-12-06T23:59:00+09:00') },
   { id: '2026-12-15', name: 'シーズン3', label: '12/14（月）12:00〜12/20（日）23:59', start: Date.parse('2026-12-14T12:00:00+09:00'), end: Date.parse('2026-12-20T23:59:00+09:00') },
   { id: '2026-12-23', name: 'シーズン4', label: '12/23（水）0:00〜1/3（日）23:59', start: Date.parse('2026-12-23T00:00:00+09:00'), end: Date.parse('2027-01-03T23:59:00+09:00') },  // 12/21 てち：年末年始の12日間
+  { id: '2027-01-04', name: 'シーズン5', label: '1/4（月）0:00〜1/10（日）23:59', start: Date.parse('2027-01-04T00:00:00+09:00'), end: Date.parse('2027-01-10T23:59:00+09:00') },  // 12/30 てち
 ];
 const curSeason = () => SEASONS.filter(x => x.start <= Date.now()).pop() || SEASONS[0];
 let RENDA = curSeason(), RENDA_SHOW = RENDA.end + 7 * 86400e3;
@@ -539,7 +546,7 @@ const rendaIco = i => i === 0
 let SEASON = RENDA;
 function seasonBase(k) { if (Date.now() >= SEASON.start && k.rankSeason !== SEASON.id) { k.rankSeason = SEASON.id; k.rankBase = k.total || 0; k.rankGain = 0; k.rankLoop0 = loopsOf(k); } }  // rankLoop0＝シーズンの始まりの★（周回王の★の点は、ここから上げた分）
 // ── 壺の主（シーズン2から）：総合の「壺の主」と、その下の「マーク王」「連打王」「周回王」 ──
-// 周回王（11/30 作り直し。ユーザーの判断）＝夜の王1体10点（1日10体まで）＋ そのシーズンに★を上げた点（上げたときに1回だけ：★1〜7は1つ50点・★8〜20は20点・★21からは10点）
+// 周回王（11/30 作り直し。ユーザーの判断）＝夜の王1体10点（1日10体まで。12/28 から★12以上は多め＝下の killPt）＋ そのシーズンに★を上げた点（上げたときに1回だけ：★1〜7は1つ50点・★8〜20は20点・★21からは10点）
 // 深度の点や「1体ごとの★の点」はやめた（★を上げて深度1に戻ると点が下がり、周回した人がしていない人より下になったため）。シーズン2は★がこのシーズンから始まったので、全員★0から数える
 // 壺の主＝決まった点数の足し算：周回王の点 ＋ 連打の点 ＋ マークの桁1つで6点（連打の点はシーズン3から「叩いた回数の平方根×0.7」。シーズン2までは2500回で1点。12/14 ユーザーの判断：連打1位が強すぎたので、叩くほど伸びを鈍くして、少し叩いた人の点を上げた。全員を足すと、周回45%・連打30%・マーク25%くらい。ずれてきたらシーズンの終わりに見直す）
 // 🔰＝まだ深き壺を開けていない人（1周目の夜の王を倒しきっていない）。🔰だけの順位も見られる
@@ -551,13 +558,18 @@ const KILL_PT = 10, KILL_PER_DAY = 10, MASTER_TAPS = 2500, MASTER_DIGIT = 6, TAP
 const tapPts = (taps, sid = SEASON.id) => sid >= TAP_SQRT_FROM ? TAP_SQRT * Math.sqrt(Math.max(0, taps)) : taps / MASTER_TAPS;
 // ★を上げた点（受け取り口の loopBonus_ と同じ）：★が増えるほど1つあたりを小さくする（頑張った分は残しつつ、青天井にしない）
 const loopBonus = L => 50 * Math.min(L, 7) + 20 * Math.max(0, Math.min(L, 20) - 7) + 10 * Math.max(0, L - 20);
-const seasonPts = k => k.sp && k.sp.id === SEASON.id ? k.sp : { id: SEASON.id, pts: 0, kills: 0 };
-const loopPtsOf = k => KILL_PT * (seasonPts(k).kills || 0) + loopBonus(loopsOf(k)) - loopBonus(Math.min(k.rankLoop0 || 0, loopsOf(k)));  // 上げた★の段の点（★7→★8なら20点）
+// 夜の王1体の点（受け取り口の killPt_ と同じ）：★11までは10点・★12〜16で倒すと12.5点・★17からは14点（12/28 てちの判断。シーズン4の途中から、そのシーズンの分をさかのぼって。
+// ★12からは周回するほど硬くなり、1日10体まで届かない人の頑張りが点に出なかったため）。シーズン3までは全員10点
+const KILL_UP_FROM = '2026-12-23', killPt = (L, sid = SEASON.id) => sid < KILL_UP_FROM || L < 12 ? KILL_PT : L < 17 ? 12.5 : 14;
+const seasonPts = k => k.sp && k.sp.id === SEASON.id ? k.sp : { id: SEASON.id, kp: 0, kills: 0 };
+// 倒した夜の王の点：1体ずつ、倒したときの★で足した sp.kp。まだない（数え方を変える前から遊んでいる）ときは、それまでの分をシーズンの始まりの★で数える
+const killPtsOf = k => { const sp = seasonPts(k); return sp.kp ?? (sp.kills || 0) * killPt(Math.min(k.rankLoop0 || 0, loopsOf(k))); };
+const loopPtsOf = k => killPtsOf(k) + loopBonus(loopsOf(k)) - loopBonus(Math.min(k.rankLoop0 || 0, loopsOf(k)));  // 上げた★の段の点（★7→★8なら20点）
 function addKillPts(k) {
   const t = Date.now(); if (!H.devHost && (t < SEASON.start || t >= SEASON.end)) return;
   const sp = seasonPts(k), day = jstDay(), today = sp.day === day ? sp.today || 0 : 0;
   if (today >= KILL_PER_DAY) return;  // 今日はもう10体数えた
-  k.sp = { id: SEASON.id, pts: (sp.kills + 1) * KILL_PT, kills: sp.kills + 1, day, today: today + 1 };
+  k.sp = { id: SEASON.id, kp: killPtsOf(k) + killPt(loopsOf(k)), kills: sp.kills + 1, day, today: today + 1 };
 }
 const digitsOf = n => n >= 1 ? Math.floor(Math.log10(n)) + 1 : 0;
 // 壺の主の点（ppl＝{ mark, taps, pts } の一覧。受け取り口でも同じ数え方をする）
@@ -565,23 +577,24 @@ function masterPts(ppl) { ppl.forEach(x => { x.master = Math.round((x.pts + tapP
 const isNewbie = k => maxDepthOf(k) === 0 && (k.lords || 0) < BOSSES.length;  // 🔰：まだ深き壺を開けていない
 const CROWN_TOP = 7;  // 王冠がもらえる順位（12/24 てち）
 const BOARDS = [
-  ['master', '👑 壺の主', `シーズンが終わったときに${CROWN_TOP}位までに入っていると、王冠がもらえます／総合の王。周回王の点（夜の王1体10点・1日10体まで。★を1つ上げると★1〜7は＋50点・★8〜20は＋20点・★21〜は＋10点）／連打は叩いた回数の平方根×0.7点（1万回で70点・10万回で約221点・100万回で700点。叩くほど伸びはゆるやか）／マークの桁が1つ増えると6点`],
+  ['master', '👑 壺の主', `シーズンが終わったときに${CROWN_TOP}位までに入っていると、王冠がもらえます／総合の王。周回王の点（夜の王1体10点・★12〜16は12.5点・★17〜は14点。1日10体まで。★を1つ上げると★1〜7は＋50点・★8〜20は＋20点・★21〜は＋10点）／連打は叩いた回数の平方根×0.7点（1万回で70点・10万回で約221点・100万回で700点。叩くほど伸びはゆるやか）／マークの桁が1つ増えると6点`],
   ['mark', '💰 マーク王', 'シーズンの間に稼いだマーク'],
   ['renda', '🥊 連打王', 'シーズンの間に小壺を叩いた回数（夜の王との戦いの中も数えます）'],
-  ['loop', '🔁 周回王', '夜の王討伐：1体10点／※数えるのは1日10体まで／★を1つ上げる：／　★1〜7　＋50点／　★8〜20　＋20点／　★21〜　＋10点／例）10体倒して、★を1つ上げた＝150点'],
+  ['loop', '🔁 周回王', '夜の王討伐：1体10点／　★12〜16　1体12.5点／　★17〜　1体14点／※数えるのは1日10体まで／★を1つ上げる：／　★1〜7　＋50点／　★8〜20　＋20点／　★21〜　＋10点／例）10体倒して、★を1つ上げた＝150点'],
 ];
+const oldKillDesc = t => t.replace('・★12〜16は12.5点・★17〜は14点。', '・').replace('／　★12〜16　1体12.5点／　★17〜　1体14点', '');  // シーズン3までの説明
 const PAGE = 10;
 // 開発用：20人が参加している想定の見本（自分は、この端末の本当の数字で入る）。[★, 深度, マーク, 連打, 倒した夜の王]
 function devBoards(k) {
   const ppl = [[3, 5, 1e44, 480000, 30], [2, 5, 3e40, 260000, 24], [1, 5, 8e37, 520000, 18], [1, 4, 2e33, 150000, 14], [0, 5, 6e31, 90000, 6], [0, 4, 9e29, 310000, 9],
     [0, 4, 3e28, 60000, 7], [0, 3, 5e24, 210000, 12], [0, 3, 7e22, 40000, 10], [0, 2, 1e19, 180000, 15], [0, 2, 4e17, 20000, 9], [0, 1, 9e13, 330000, 18],
     [0, 1, 2e12, 12000, 11], [0, 0, 5e9, 260000, 10], [0, 0, 8e8, 70000, 10], [0, 0, 3e7, 5000, 8], [0, 0, 9e5, 120000, 5], [0, 0, 4e4, 800, 3], [0, 0, 2e3, 30, 1]]
-    .map(([loops, d, mark, taps, kills], i) => ({ rid: `dev-${i}`, loops, nb: !loops && !d && kills < 10, mark, taps, pts: kills * KILL_PT + loopBonus(loops) }));
-  ppl.push({ rid: 'dev-me', loops: loopsOf(k), nb: isNewbie(k), mark: rankValue(k), taps: rendaOf(k), pts: loopPtsOf(k) });
+    .map(([loops, d, mark, taps, kills], i) => ({ rid: `dev-${i}`, loops, nb: !loops && !d && kills < 10, mark, taps, n: kills, pts: kills * killPt(loops) + loopBonus(loops) }));
+  ppl.push({ rid: 'dev-me', loops: loopsOf(k), nb: isNewbie(k), mark: rankValue(k), taps: rendaOf(k), n: seasonPts(k).kills || 0, pts: loopPtsOf(k) });
   masterPts(ppl);
   const by = key => ppl.map(x => ({ rid: x.rid, loops: x.loops, nb: x.nb, v: x[key] })).filter(x => x.v > 0 || x.rid === 'dev-me').sort((a, b) => b.v - a.v);
   const out = { master: by('master'), mark: by('mark'), renda: by('taps'), loop: by('pts') };
-  out.loop.forEach(x => { x.b = loopBonus(x.loops || 0); });
+  out.loop.forEach(x => { x.b = x.rid === 'dev-me' ? loopPtsOf(k) - killPtsOf(k) : loopBonus(x.loops || 0); x.n = ppl.find(p => p.rid === x.rid).n; });
   return out;
 }
 const boardsOn = () => !!(rankList && rankList.boards);
@@ -605,9 +618,9 @@ function lordsBody(k, past) {
   // 壺の主：順位の行を押すと、点数の内訳（マーク・連打・周回）を出す（12/2。ほかの一覧の、同じ rid の数字から数える）
   const vOf = (bid, rid) => (loaded && (src[bid] || []).find(y => y.rid === rid)?.v) || 0;
   const p1 = n => (Math.round(n * 10) / 10).toLocaleString('ja-JP', { maximumFractionDigits: 1 });
-  // 周回王：倒した夜の王の点と、★を上げた点（受け取り口が b＝★の点を返す。返さない古い受け取り口では、シーズン2は全員★0からなので loopBonus(★) と同じ）
+  // 周回王：倒した夜の王の点と、★を上げた点（受け取り口が b＝★の点を返す。返さない古い受け取り口では、シーズン2は全員★0からなので loopBonus(★) と同じ。n＝倒した数。返さないときは1体10点で割る）
   const loopSub = x => { const b = x.b ?? loopBonus(x.loops || 0), kp = Math.max(0, x.v - b);
-    return `討伐${Math.round(kp / KILL_PT)}体：${p1(kp)}点　周回ボーナス：${p1(b)}点`; };
+    return `討伐${x.n ?? Math.round(kp / KILL_PT)}体：${p1(kp)}点　周回ボーナス：${p1(b)}点`; };
   const tappable = id === 'master' || id === 'loop';
   const detail = x => !tappable || ui.masterOpen !== x.rid ? '' : `<div class="k-master-sub">${id === 'loop' ? loopSub(x) : `マーク：${p1(MASTER_DIGIT * digitsOf(vOf('mark', x.rid)))}点　連打：${p1(tapPts(vOf('renda', x.rid), SS.id))}点　周回：${p1(vOf('loop', x.rid))}点`}</div>`;
   const rows = list.slice(page * PAGE, page * PAGE + PAGE).map((x, j) => { const i = page * PAGE + j, self = x.rid === me;
@@ -617,7 +630,7 @@ function lordsBody(k, past) {
   const now = Date.now();
   return `<div class="k-boards" role="tablist">${BOARDS.map(([bid, label]) => `<button role="tab" data-act="kBoard" data-v="${P}${bid}" aria-selected="${bid === id}" class="${bid === 'master' ? 'k-board-master' : ''}">${label}</button>`).join('')}</div>
     <div class="k-nb-row"><button class="chip mini" data-act="kNbOnly" data-v="${P}" aria-pressed="${nbOnly}">🔰だけ見る</button><button class="k-info" data-act="kBoardInfo" data-v="${P}" aria-expanded="${!!ui.boardInfo}" aria-label="点数の説明" title="説明">!</button></div>
-    ${ui.boardInfo ? `<p class="hint k-board-info">${(SS.id < TAP_SQRT_FROM ? b[2].replace(/連打は[^／]*/, '小壺を1万回叩くと4点') : b[2]).replace(/／/g, '<br>')}<br>${SS.name}（${SS.label}）${now >= SS.end ? '。終わりました。おつかれさまでした！' : ''}<br>🔰＝まだ深き壺を開けていない人</p>` : ''}
+    ${ui.boardInfo ? `<p class="hint k-board-info">${(d => SS.id < TAP_SQRT_FROM ? d.replace(/連打は[^／]*/, '小壺を1万回叩くと4点') : d)(SS.id < KILL_UP_FROM ? oldKillDesc(b[2]) : b[2]).replace(/／/g, '<br>')}<br>${SS.name}（${SS.label}）${now >= SS.end ? '。終わりました。おつかれさまでした！' : ''}<br>🔰＝まだ深き壺を開けていない人</p>` : ''}
     ${!past && now >= SEASON.end ? '<p class="hint">このシーズンは終わりました。おつかれさまでした！</p>' : ''}
     ${!loaded ? `<p class="hint">${rankFailed ? '読み込めませんでした。通信できる所で、もう一度開いてください。' : '読み込んでいます…'}</p>` : `<p class="k-rank-me">${nbOnly ? '🔰の中で、' : ''}あなたは <b>${idx >= 0 ? `${idx + 1}位` : nbOnly ? '（🔰ではありません）' : '-'}</b>${idx >= 0 ? `（${val(mineV)}）${past ? 'でした' : ''}` : past && !nbOnly ? '（参加していませんでした）' : ''}</p>
     ${list.length ? `<ol class="k-rank-list">${rows}</ol>${pager}` : `<p class="hint">${nbOnly ? '🔰の人は、まだいません。' : 'まだ誰も参加していません。'}</p>`}`}
@@ -637,7 +650,7 @@ function rankSend(force) {
   if (!navigator.onLine) { rankFailed = true; paintRank(); return; }
   rankLoading = true; rankFailed = false;
   const now = Date.now(), renda = now >= RENDA.start && now < RENDA_SHOW ? { rendaId: RENDA.id, renda: rendaOf(k) } : {};
-  const season = k.rankSeason === SEASON.id ? { season: SEASON.id, pts: loopPtsOf(k), kills: seasonPts(k).kills || 0, nb: isNewbie(k) } : {};  // pts＝周回王の点（受け取り口は kills と★から数え直す）・nb＝🔰
+  const season = k.rankSeason === SEASON.id ? { season: SEASON.id, pts: loopPtsOf(k), kills: seasonPts(k).kills || 0, kp: killPtsOf(k), nb: isNewbie(k) } : {};  // pts＝周回王の点（受け取り口は kills・kp と★から数え直す）・kp＝倒した夜の王の点・nb＝🔰
   H.postOnline({ type: 'kotsubo2', total: rankValue(k), maxDepth: maxDepthOf(k), depth: depthOf(k), loops: loopsOf(k), fixed: k.loopFix, ...season, ...renda }).then(r => {
     if (!r?.ok) { if (r?.error === 'banned') { k.rankJoin = false; k.rankMe = null; rankList = null; H.save(); } else rankFailed = true; return; }
     k.rankMe = { rank: r.rank, rid: r.rid, accepted: r.accepted !== false, why: r.why === 'big' ? 'big' : 'fast', at: Date.now() }; applyLoopFix(k, r.fix); H.save();
@@ -829,18 +842,20 @@ export function viewKotsubo() {
     if (!visible) return `<div class="k-row locked"><span class="k-ico">？</span><span class="k-main"><b>？？？</b><small>もっと稼ぐと現れる</small></span></div>`;
     return `<button class="k-row" data-act="kHire" data-v="${id}" data-kcost="${cost}">${H.ico('char', id)}<span class="k-main"><b>${esc(H.CHAR[id]?.name)}<i>${own}人</i></b><small>${esc(say)}・1人 毎秒${fmtRate(base * hireMult(k, id) * globalMult(k))}</small></span><span class="k-cost">${fmtM(cost)}</span></button>`;
   }).join('');
-  const upRows = ups.length ? ups.map(u => `<button class="k-row up" data-act="kUp" data-v="${u.id}" data-kcost="${u.cost}">${u.char ? H.ico('char', u.char) : '<span class="k-ico">💎</span>'}<span class="k-main"><b>${esc(u.name)}</b><small>${esc(u.desc)}</small></span><span class="k-cost">${fmtM(u.cost)}</span></button>`).join('')
+  const upRows = ups.length ? ups.map(u => `<button class="k-row up" data-act="kUp" data-v="${u.id}" data-kcost="${u.cost}">${relicIco(u.id)}<span class="k-main"><b>${esc(u.name)}</b><small>${esc(u.desc)}</small></span><span class="k-cost">${fmtM(u.cost)}</span></button>`).join('')
     : '<p class="hint">もっと稼ぐと、新しい遺物が並びます。</p>';
   // 所持遺物：押すと効果とフレーバーテキストが開く
   const owned = ownedRelics(k), ownOpen = !!S().ownView;
   const ownRows = owned.length ? owned.map(u => { const open = S().relicOpen === u.id;
-    return `<button class="k-row own ${open ? 'open' : ''}" data-act="kRelic" data-v="${esc(u.id)}" aria-expanded="${open}">${u.char ? H.ico('char', u.char) : '<span class="k-ico">💎</span>'}<span class="k-main"><b>${esc(u.name)}</b><small>${esc(u.desc)}</small></span><span class="go" aria-hidden="true">${open ? '−' : '+'}</span></button>
+    return `<button class="k-row own ${open ? 'open' : ''}" data-act="kRelic" data-v="${esc(u.id)}" aria-expanded="${open}">${relicIco(u.id)}<span class="k-main"><b>${esc(u.name)}</b><small>${esc(u.desc)}</small></span><span class="go" aria-hidden="true">${open ? '−' : '+'}</span></button>
       <div class="k-flavor" data-flv="${esc(u.id)}" ${open ? '' : 'hidden'}>${esc(u.flavor || '').replace(/\n/g, '<br>')}</div>`; }).join('')
     : '<p class="hint">まだ遺物を持っていません。</p>';
   const ownBtn = `<button class="chip mini" data-act="kOwned" aria-pressed="${ownOpen}">${ownOpen ? '売り場へ' : `所持遺物 ${owned.length}`}</button>`;
-  // アイテム：絵・名前・数だけ（使うのは、夜の王に挑むときの確かめる画面から）。名前を押すと、効果とフレーバーテキストが開く（説明は開いたときだけ）
+  // アイテム：絵・名前・数だけ（使うのは、夜の王に挑むときの確かめる画面から。常夜の香は、絵を押していつでも）。名前を押すと、効果とフレーバーテキストが開く（説明は開いたときだけ）
   // 夜の王の欄の下：王が弱っているか・爪痕の傷（左）と、アイテムの絵と数（右）を1段に詰める（12/1。アイテムの説明は、挑むときの画面で見られる）
+  // 常夜の香だけは押せる：戦い以外でも焚ける（12/26 てち）。消えぬ爪痕は、これまでどおり挑むときだけ
   const items = itemsOf(k), itemMini = ITEMS.filter(([id]) => id !== 'scar' || seesScar(k)).map(([id, icon, name]) => { const n = items[id] || 0;
+    if (id === 'rush') return `<button class="k-mini k-mini-btn ${n ? '' : 'none'}" data-act="kBurn" title="${esc(name)}" aria-label="${esc(name)}を焚く"><span class="k-ico">${icon}</span><i id="k-item-${id}">${n}<small>/${ITEM_MAX}</small></i><b>焚く</b></button>`;
     return `<div class="k-mini ${n ? '' : 'none'}" title="${esc(name)}" aria-label="${esc(name)} ${n}個"><span class="k-ico">${icon}</span><i id="k-item-${id}">${n}<small>/${ITEM_MAX}</small></i></div>`; }).join('');
   // 今日の残りタスク（12/5 おたより「実績」の代わりに管理人が決めた）：戦果ボーナスでマークになる、ビルドへのリアクションと戦績の記録の、今日の残り。押すと内訳が開く
   const rb = H.prefs().reactBonus, reactDone = rb?.day === jstDay() ? Math.min(REACT_PER_DAY, rb.today || 0) : 0, reactLeft = REACT_PER_DAY - reactDone;
@@ -861,7 +876,7 @@ export function viewKotsubo() {
         <span class="k-say" id="k-say"></span><span class="k-rush" id="k-rush" hidden>常夜ラッシュ中！×7</span><div class="k-fx" id="k-fx" aria-hidden="true"></div>
       </div>
       <button class="primary small-primary k-rush-go" id="k-rush-go" data-act="kRushGo" ${rushHeld && !countdown ? '' : 'hidden'}>🔥 常夜ラッシュを始める</button>
-      <p class="hint k-hint">小壺を叩くとマークがたまる。ときどき出る🏺（常夜の小壺）は、すぐ叩くとボーナス</p>
+      <p class="hint k-hint" id="k-hint">小壺を叩くとマークがたまる。ときどき出る🏺（常夜の小壺）は、すぐ叩くとボーナス</p>
     </section>
     ${spoils.w + spoils.l + spoils.re ? `<div class="k-spoils"><span>⚔️ 戦果ボーナス：${[spoils.w + spoils.l ? `記録した勝利${spoils.w}・敗北${spoils.l}` : '', spoils.re ? `ビルドへのリアクション${spoils.re}` : ''].filter(Boolean).join('・')}<small>${[seesScar(k) ? `どちらかで受け取れます（爪痕は記録${SCAR_PER_RUNS}戦ごとに1つ・1日${SCAR_PER_DAY}つまで。余った記録は次に残ります）` : '', `マークは1日${MARK_PER_DAY}戦ぶんまで${spoils.runs.length > spoils.use.length ? (spoils.use.length ? `（今日は${spoils.use.length}戦ぶん。残りは明日以降に受け取れます）` : '（今日の分は受け取りました。残りは明日以降に受け取れます）') : ''}`, essNote(k, spoils.runs.length)].filter(Boolean).join('<br>')}</small></span>
       <div class="k-spoils-btns"><button class="primary small-primary" data-act="kClaim" ${spoils.gain ? '' : 'disabled'}>${spoils.gain ? `${fmtM(spoils.gain)} マーク` : 'マーク（今日はここまで）'}</button>${seesScar(k) ? `<button class="ghost small-primary" data-act="kClaimScar" ${spoils.scars ? '' : 'disabled'}>${spoils.scars ? `🩸消えぬ爪痕 ×${spoils.scars}` : !spoils.room ? '🩸爪痕（持ちきれない）' : spoils.today <= 0 ? '🩸爪痕（今日はここまで）' : `🩸爪痕（あと${SCAR_PER_RUNS - spoils.runs.length % SCAR_PER_RUNS}戦）`}</button>` : ''}</div></div>` : ''}
@@ -895,6 +910,19 @@ function paintPrep(k) {
   if (!prep) { box?.remove(); return; }
   if (!box) { box = document.createElement('div'); box.id = 'k-prep'; document.body.appendChild(box); }
   const esc = H.esc, it = itemsOf(k), foe = foeAt(k, k.lords || 0);
+  const lockHtml = locked ? '' : `<p class="k-prep-q">画面をロックしますか？<small>（本気で叩いても、画面が動かなくなります）</small></p>
+      <div class="seg">${[['on', 'ロックする'], ['off', 'しない']].map(([v, l]) => `<button data-act="kPrepLock" data-v="${v}" aria-pressed="${prep.lock === (v === 'on')}">${l}</button>`).join('')}</div>`;
+  // 戦い以外で常夜の香を焚くとき（12/26 てち）：同じ画面を、香とロックだけで出す
+  if (prep.burn) {
+    box.innerHTML = `<div class="scrim" data-act="kPrepClose"></div><div class="sheet k-prep" role="dialog" aria-label="常夜の香を焚く">
+    <div class="sheet-head"><h2>🕯️ 常夜の香を焚く</h2><button class="ghost" data-act="kPrepClose">やめる</button></div>
+    <div class="k-prep-body">
+      <p class="k-prep-q">12秒間、叩いて入るマークが7倍<small>（1つ使います。残り ${it.rush || 0}個）</small></p>
+      ${lockHtml}
+      <button class="primary k-prep-go" data-act="kPrepGo">焚く</button>
+    </div></div>`;
+    return;
+  }
   const on = v => v === 'none' ? !prep.items.size : prep.items.has(v);
   const opt = (v, label, n, ok) => `<button data-act="kPrepItem" data-v="${v}" aria-pressed="${on(v)}" ${ok ? '' : 'disabled'}>${label}${n == null ? '' : `<small>×${n}</small>`}</button>`;
   const scarN = (it.scar || 0) + (k.scarReady ? 1 : 0);
@@ -904,8 +932,7 @@ function paintPrep(k) {
       <p class="k-prep-q">アイテムを使用しますか？<small>${seesScar(k) ? '（香と爪痕は一緒に使えます。1回の戦いで、それぞれ1つまで）' : '（1回の戦いで1つまで）'}</small></p>
       <div class="k-prep-items ${seesScar(k) ? '' : 'two'}">${opt('none', '使わない', null, true)}${opt('rush', '🕯️ 常夜の香', it.rush || 0, (it.rush || 0) > 0)}${seesScar(k) ? opt('scar', '🩸 消えぬ爪痕', scarN, scarN > 0) : ''}</div>
       ${[...prep.items].map(id => `<p class="hint">${ITEM[id][1]} ${esc(ITEM[id][3])}</p>`).join('')}
-      ${locked ? '' : `<p class="k-prep-q">画面をロックしますか？<small>（本気で叩いても、画面が動かなくなります）</small></p>
-      <div class="seg">${[['on', 'ロックする'], ['off', 'しない']].map(([v, l]) => `<button data-act="kPrepLock" data-v="${v}" aria-pressed="${prep.lock === (v === 'on')}">${l}</button>`).join('')}</div>`}
+      ${lockHtml}
       <button class="primary k-prep-go" data-act="kPrepGo">挑む</button>
     </div></div>`;
 }
@@ -969,6 +996,11 @@ function stopCountdown() { if (countdown) clearTimeout(countdown.timer); countdo
 // ためている常夜ラッシュの「始める」ボタンの出し入れ（カウントダウン中は隠す）
 function paintRushBtn() { const b = $('k-rush-go'); if (b) b.hidden = !rushHeld || !!countdown; }
 function goRush() { rushHeld = false; rushUntil = Date.now() + 12000; H.toast('常夜ラッシュ！12秒間、叩く力が7倍'); paintRushBtn(); paint(st()); }
+// 戦い以外で常夜の香を焚く（12/26 てち）。ラッシュは重ならない（ラッシュ中は焚けない）
+function burnRush() {
+  const k = st(), it = itemsOf(k), now = Date.now(); if (!(it.rush > 0) || fight || rushUntil > now || H.tab() !== 'kotsubo') return;
+  it.rush--; rushUntil = itemRushUntil = now + 12000; H.toast('🕯️常夜の香を焚いた…12秒間、叩く力が7倍'); paintItem(k, 'rush'); H.save(); paint(k);
+}
 // 戦いを始める。アイテムはここで使う（数が減る）
 function beginFight(items) {
   const k = st(), i = k.lords || 0; if (!BOSSES[i] || fight || H.tab() !== 'kotsubo') return;
@@ -1068,6 +1100,13 @@ export function kotsuboAct(a, v) {
     if (locked && !(it.rush > 0) && !(it.scar > 0) && !k.scarReady) { const p = prep; prep = null; paintRushBtn(); showPot(); startCountdown(() => { beginFight(p.items); paintRushBtn(); }); return false; }
     paintPrep(k); return false;
   }
+  // 戦い以外で常夜の香を焚く：押し間違いで減らないよう、確かめる画面をはさむ
+  if (a === 'kBurn') {
+    if (countdown || prep) return false;
+    const no = fight ? '戦いの最中は焚けません。挑むときに選べます' : !(itemsOf(k).rush > 0) ? '常夜の香を持っていません。夜の王の討伐や、常夜の小壺で手に入ります' : rushUntil > Date.now() ? '常夜ラッシュ中です。終わってから焚けます' : '';
+    if (no) { H.toast(no); return false; }
+    prep = { burn: true, items: new Set(), lock: !locked && !!k.prepLock }; paintPrep(k); return false;
+  }
   // 使うアイテム：香・爪痕は押すたびに付け外し（一緒に選べる）。「使わない」で全部外す
   if (a === 'kPrepItem') {
     if (!prep) return false;
@@ -1132,6 +1171,7 @@ export function kotsuboAct(a, v) {
     const p = prep; closePrep();
     if (!locked) k.prepLock = p.lock;  // 次に挑むときのために、選んだほうを覚えておく
     if (p.lock && !locked) setLock(true);
+    if (p.burn) { showPot(); startCountdown(() => { burnRush(); paintRushBtn(); }, 'ラッシュ！'); return false; }
     paintRushBtn(); showPot(); startCountdown(() => { beginFight(p.items); paintRushBtn(); }); return false;
   }
   // 深き壺に潜る：討伐した数を bank に移して、マーク・雇った夜渡り・討伐の進み具合を最初に戻し、深度を1つ上げる

@@ -8,10 +8,10 @@ import { CHARS, FAV_WEAPONS } from '../data/characters.js';
 import { STYLES, WEAPON_TYPES, MATCH, RUN_FLAGS, SHIFTS } from '../data/labels.js';
 import { buildsFor } from './builds.js';
 import { UNK, lordDetail, charDetail, styleGroupName, styleFull, sameAsOf } from './lord_analysis.js';
-let S, LORD, CHAR, esc, pct, pressed, ico, net, render, renderSheet, ONLINE_URL, liveRuns, runBuild, effWeapon, offFavWeapon, weaponTypesOf, targetsOf, levelOf, friendsOf, friendSlots, bossesOf,
+let S, LORD, CHAR, esc, pct, pressed, ico, net, render, renderSheet, ONLINE_URL, liveRuns, byTime, runBuild, effWeapon, offFavWeapon, weaponTypesOf, targetsOf, levelOf, friendsOf, friendSlots, bossesOf,
   today, daysAgo, onlinePrefs, loadPublic, PUB, EVENT, RUN_FLAG, SHIFT, MATCHM, MATE_STYLE, styleTop, scrollTop, readCache, writeCache;
 export function initStats(h) {
-  ({ S, LORD, CHAR, esc, pct, pressed, ico, net, render, renderSheet, ONLINE_URL, liveRuns, runBuild, effWeapon, offFavWeapon, weaponTypesOf, targetsOf, levelOf, friendsOf, friendSlots, bossesOf,
+  ({ S, LORD, CHAR, esc, pct, pressed, ico, net, render, renderSheet, ONLINE_URL, liveRuns, byTime, runBuild, effWeapon, offFavWeapon, weaponTypesOf, targetsOf, levelOf, friendsOf, friendSlots, bossesOf,
     today, daysAgo, onlinePrefs, loadPublic, PUB, EVENT, RUN_FLAG, SHIFT, MATCHM, MATE_STYLE, styleTop, scrollTop, readCache, writeCache } = h);
 }
 
@@ -166,7 +166,7 @@ function streaks(chrono) {
 const big = (k, v, s, cls = '') => `<div class="st-k ${cls}"><span>${k}</span><strong>${v}</strong><small>${s}</small></div>`;
 const winLose = x => `${num(x.w)}勝 ${num(x.n - x.w)}敗`;
 function mySummary(runs) {
-  const t = { n: runs.length, w: runs.filter(r => r.result === 'win').length }, chrono = [...runs].sort((a, b) => a.date.localeCompare(b.date) || a.updatedAt - b.updatedAt);
+  const t = { n: runs.length, w: runs.filter(r => r.result === 'win').length }, chrono = [...runs].sort(byTime);
   const st = streaks(chrono), both = st.deep.n && st.normal.n, kind = both && S.stats.streak ? S.stats.streak : st.deep.n >= st.normal.n ? 'deep' : 'normal', x = st[kind], kn = kind === 'deep' ? '深き' : '浅き';
   const last = chrono.slice(-30);
   return `<section class="card-sec st-sum"><div class="st-ks">${big('勝率', pct(t.w / t.n), winLose(t), 'main')}${big('戦数', num(t.n), esc(periodName()))}

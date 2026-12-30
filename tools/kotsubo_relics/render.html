@@ -1,0 +1,39 @@
+<!DOCTYPE html><meta charset="utf-8"><title>壺渡りの遺物のアイコンを描く</title><body style="margin:0"><canvas id="out" style="display:block"></canvas><pre id="err"></pre>
+<script>onerror = m => { document.getElementById("err").textContent += m; };</script>
+<script src="objects.js"></script><script src="glsl.js"></script>
+<script>
+// ?cell=1マスの大きさ（ふつう128）  &ss=何倍で描いてから縮めるか  &only=0,5,12（この番号だけ・確かめ用）  &bg=1（後ろに画面の色）
+const q = new URLSearchParams(location.search), CELL = +q.get('cell') || 128, SS = +q.get('ss') || 4, only = q.get('only') && q.get('only').split(',').map(Number);
+const list = only || OBJ.map((_, i) => i), cols = only ? Math.min(+q.get('cols') || 6, list.length) : 10, rows = only ? Math.ceil(list.length / cols) : 4;
+const out = document.getElementById('out'), x2 = out.getContext('2d'); out.width = cols * CELL; out.height = rows * CELL;
+if (q.get('bg')) { x2.fillStyle = '#20264d'; x2.fillRect(0, 0, out.width, out.height); }
+const gc = document.createElement('canvas'), gl = gc.getContext('webgl2', { premultipliedAlpha: true, preserveDrawingBuffer: true }); gc.width = gc.height = CELL * SS;
+const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; };
+const DEF = { special: 'void special(float m,vec3 p,vec3 n,inout P s){}', behind: 'void behind(vec2 uv,inout float a){}', front: 'void front(vec2 uv,inout float a){}', soft: 'void soft(vec2 uv,inout float a){}' };
+// 1回目：面の向き・奥行き・白さを、3枚の絵に描く。2回目：それを見て、重なり目・角・素材の境目に墨の線を引く
+gl.getExtension('EXT_color_buffer_float'); const fb = gl.createFramebuffer(), tex = [0, 1, 2].map(k => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, gc.width, gc.height); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t; });
+gl.bindFramebuffer(gl.FRAMEBUFFER, fb); tex.forEach((t, k) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + k, gl.TEXTURE_2D, t, 0)); gl.drawBuffers([0, 1, 2].map(k => gl.COLOR_ATTACHMENT0 + k));
+const LINE = `#version 300 es
+precision highp float; uniform sampler2D A,B,C; uniform vec2 R; out vec4 o;
+void main(){ ivec2 q=ivec2(gl_FragCoord.xy); vec4 a=texelFetch(A,q,0),b=texelFetch(B,q,0),c=texelFetch(C,q,0); float ink=0.,cr=0.,rim=0.;
+  if(b.a>.5){ float th=.050+.16*(1.-clamp(a.z,0.,1.)); for(int i=0;i<32;i++){ float g=float(i%16)*.3927,l=i<16?1.:.5; vec2 dir=vec2(cos(g),sin(g)); ivec2 q1=clamp(q+ivec2(dir*R.y*.0135*l),ivec2(0),ivec2(R)-1),q2=clamp(q+ivec2(dir*R.y*.0060*l),ivec2(0),ivec2(R)-1);
+      vec4 a1=texelFetch(A,q1,0),b1=texelFetch(B,q1,0),a2=texelFetch(A,q2,0),b2=texelFetch(B,q2,0);
+      if(b1.a>.5&&a.w-a1.w>th*l+.02) ink=1.;                       // 手前の物との重なり目（線は奥の側に引く）
+      if(l==1.&&b2.a<.5) rim=1.;  // 品物のふち（ここには角の線を引かない。ぎざぎざになるため）
+      if(b.a>.9&&b2.a>.9&&abs(a.w-a2.w)<.12&&(dot(a.xyz,a2.xyz)<.62||abs(b.z-b2.z)>.5)) cr=1.; } if(rim<.5) ink=max(ink,cr); } // 角・素材の境目
+  ink=max(ink,b.y); float t=mix(b.x,0.,0.); vec3 col=mix(vec3(.70,.75,.93),vec3(1.),smoothstep(.25,.95,t))*t; col=mix(col,vec3(.075,.085,.17),ink);
+  vec4 r=vec4(c.x); r=mix(r,vec4(col,1.),step(.5,b.a)); r=mix(r,vec4(1.),c.y); float s=c.z*(1.-.75*r.a); r=vec4(r.rgb+s*(1.-r.rgb),max(r.a,s)); o=r; }`;
+const lp = gl.createProgram(); gl.attachShader(lp, sh(gl.VERTEX_SHADER, '#version 300 es\nlayout(location=0) in vec2 a; void main(){ gl_Position=vec4(a,0,1); }')); gl.attachShader(lp, sh(gl.FRAGMENT_SHADER, LINE)); gl.linkProgram(lp); if (!gl.getProgramParameter(lp, gl.LINK_STATUS)) document.getElementById('err').textContent += 'LINE ' + gl.getProgramInfoLog(lp) + gl.getShaderInfoLog(gl.getAttachedShaders(lp)[1]);
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+const progs = list.map(i => { const o = OBJ[i], add = Object.entries(DEF).filter(([k]) => !o.s.includes('void ' + k + '(')).map(([, v]) => v).join('\n');
+  const src = COMMON + `\n#define AURA ${o.a.toFixed(3)}\n` + HAND + o.s + '\n' + add + '\n' + SHADE, p = gl.createProgram(), fs = sh(gl.FRAGMENT_SHADER, src);
+  gl.attachShader(p, sh(gl.VERTEX_SHADER, '#version 300 es\nlayout(location=0) in vec2 a; void main(){ gl_Position=vec4(a,0,1); }')); gl.attachShader(p, fs); gl.linkProgram(p); return [i, p, fs, src]; });
+progs.forEach(([i, p, fs, src], n) => {
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { document.getElementById('err').textContent += `${i} ${OBJ[i].n}: ${gl.getShaderInfoLog(fs) || gl.getProgramInfoLog(p)}\n`; const m = /0:(\d+)/.exec(gl.getShaderInfoLog(fs) || ''); if (m) document.getElementById('err').textContent += src.split('\n')[m[1] - 1].slice(0, 300) + '\n'; return; }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, gc.width, gc.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.useProgram(p); gl.uniform2f(gl.getUniformLocation(p, 'R'), gc.width, gc.height); gl.uniform1f(gl.getUniformLocation(p, 'SEED'), i * 1.37 + 2); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.clear(gl.COLOR_BUFFER_BIT); gl.useProgram(lp); tex.forEach((t, k) => { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(gl.getUniformLocation(lp, 'ABC'[k]), k); }); gl.uniform2f(gl.getUniformLocation(lp, 'R'), gc.width, gc.height); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  // きれいに縮めるため、半分ずつ小さくする
+  let src2 = gc, s = gc.width; while (s / 2 > CELL) { const t = document.createElement('canvas'); t.width = t.height = s / 2; const c = t.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(src2, 0, 0, s / 2, s / 2); src2 = t; s /= 2; }
+  const cell = only ? n : i < 7 ? i : i + 3; x2.imageSmoothingQuality = 'high'; x2.drawImage(src2, (cell % cols) * CELL, Math.floor(cell / cols) * CELL, CELL, CELL); });
+document.title = 'done';
+</script>

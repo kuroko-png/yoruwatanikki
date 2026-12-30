@@ -7,6 +7,9 @@ const LV = 15;
 const IDX = Object.fromEntries(D.stats.map((k, i) => [k, i]));
 const STAT8 = ['生命力', '精神力', '持久力', '筋力', '技量', '知力', '信仰', '神秘'];
 const PER = { 生命力: ['HP', 20], 精神力: ['FP', 5], 持久力: ['スタミナ', 2] };  // 能力値1あたりの増え方（キャラ・Lvによらない固定値）
+// 能力値の入れ替えの遺物：データ（calc.js の swap）には HP・FP・スタミナの差はあるが、生命力・精神力・持久力の差がない（null）。1あたりの増え方は決まっているので、そこから戻す
+// （12/29 おたより。神攻略wiki「遺物効果」の Lv15 の値〔レディ：生命力+3・精神力-14 など〕と、20個とも同じになることを確かめた）
+export const swapVital = (d, i) => { const p = PER[D.stats[i]]; return p ? (d[IDX[p[0]]] || 0) / p[1] : 0; };
 const ATTR = ['物理', '魔力', '炎', '雷', '聖'];
 // 状態異常耐性（12/6 管理人）：素の値（BASE_RES）に、遺物で増えた・減った分を足す。
 // 値は図鑑（神攻略wiki「遺物効果」）：表の「○○耐性上昇」1つにつき+75（重ね掛けできる・足し算）、深層は +0 で+75・+1 で+110、デメリット「すべての状態異常耐性低下」は-80
@@ -46,7 +49,7 @@ function calcEff(e) {
 export function buildSum(p, h) {
   const base = (D.base[p.charId] || {})[LV];
   if (!base) return null;
-  const v = base.slice(), unk = new Set(), unkStat = new Set();  // unk＝値がまったくない入れ替え、unkStat＝能力値の変わる量だけ分からない
+  const v = base.slice(), unk = new Set();  // unk＝値がまったくない入れ替え
   const add = {}, mul = { HP: 1, FP: 1, スタミナ: 1 };  // 固定値で足す分・深層の割合（かけ算）
   const plus = (k, n) => { add[k] = (add[k] || 0) + n; };
   const attr = Object.fromEntries(ATTR.map(a => [a, 1])), other = new Map(), cond = [], skipped = [];
@@ -85,10 +88,10 @@ export function buildSum(p, h) {
       if (name === '【隠者】アーツ発動時、最大HP上昇') { cond.push([name, '最大HP ×1.5（30秒）']); continue; }
       if (name === '瀕死時、最大HP低下') { cond.push([name, '救助後60秒、最大HP -25%']); continue; }
       if (name === 'HP最大未満時、攻撃力低下') { cond.push([name, '与ダメージ ×0.9（HP85%以下）']); continue; }
-      if (/^【.+】.+(上昇|低下)$/.test(name) && name.includes('、')) {  // キャラ固有の能力値の入れ替え
+      if (/^【.+】(生命力|精神力|持久力|筋力|技量|知力|信仰|神秘)[^、]*上昇、[^、]+低下$/.test(name)) {  // キャラ固有の能力値の入れ替え（【執行者】スキル中の攻撃力上昇、攻撃時にカット率低下 は違う。12/29）
         const key = Object.keys(D.swap[p.charId] || {}).find(k => k.split('／').includes(e.fid)), d = key && D.swap[p.charId][key].d[LV];
         if (!d) { unk.add(name); continue; }
-        d.forEach((x, i) => { if (x == null) { if (name.includes(D.stats[i])) unkStat.add(D.stats[i]); } else v[i] += x; });  // null＝変わらない（名前にある能力値だけ「値なし」）
+        d.forEach((x, i) => { v[i] += x ?? swapVital(d, i); });
         continue;
       }
       // ---- カット率 ----
@@ -136,7 +139,6 @@ export function buildSum(p, h) {
   // 条件つきも、同じ効果を重ねていれば1行にまとめて個数を出す
   const condN = []; cond.forEach(([k, x]) => { const hit = condN.find(c => c[0] === k && c[1] === x); if (hit) hit[2]++; else condN.push([k, x, 1]); });
   const notes = [specials.size ? `効果の決まった遺物の${[...specials].join('・')}は入っていません` : '', unk.size ? `${[...unk].join('・')}は、Lv${LV}の値が wiki にないので入っていません` : '',
-    unkStat.size ? `能力値の入れ替えで変わる${[...unkStat].join('・')}の量は wiki にないので、能力値の欄には入れていません（最大HP・FPには入っています）` : '',
     cutUnk.size ? `${[...cutUnk].join('・')}は、カット率の値が wiki にないので入っていません` : '',
     skipped.length ? `ほかの夜渡りだけの効果（${[...new Set(skipped)].join('・')}）は入れていません` : ''].filter(Boolean);
   const html = `<div class="bs">

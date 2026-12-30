@@ -2674,3 +2674,32 @@ textarea.quiz-in { resize: none; line-height: 1.5; }
 .e-stylebox { margin-top: 6px; padding: 10px; }
 .e-stylebox .tile-btn { min-height: 44px; padding: 8px 4px; }
 .e-kinds { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px 10px; font-size: 13px; color: var(--dim); }
+/* ■記録：夜の強敵を選ぶボタンの「（新たなる脅威）」を途中で改行しない（12/25 おたより） */
+.foe-btns .nw, .chips .nw { white-space: nowrap; }
+/* ■壺渡り：遺物のアイコン（1枚の絵 icons/kotsubo/relics.webp から、横10×縦4の1マスを出す。12/26 てち） */
+.k-relic { flex: none; width: 48px; height: 48px; margin: -9px -8px -9px -9px; background: url(../../icons/kotsubo/relics.webp) 0 0 / 1000% 400% no-repeat; }
+/* ■壺渡り：常夜の香は、戦い以外でも押して焚ける（12/26 てち） */
+.k-mini-btn { grid-template-columns: auto auto; column-gap: 7px; align-items: center; min-height: 44px; padding: 3px 9px 3px 6px; border-color: var(--line-strong); color: var(--fg); font: inherit; cursor: pointer; }
+.k-mini-btn b { grid-column: 2; grid-row: 1 / 3; font-size: 13px; font-weight: 700; }
+.k-mini-btn:active { transform: scale(.97); }
+.k-mini-btn.none { grid-template-columns: auto; min-width: 44px; justify-content: center; padding: 3px 4px; }
+.k-mini-btn.none b { display: none; }
+/* ■壺渡り：小壺の下の説明書きの上も叩ける（12/26 てち）。叩いた数字が切れないよう、数字の出る所も下へ広げる */
+.k-hint { margin: -2px 0 -10px; padding: 2px 0 10px; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.k-fx { bottom: -120px; }
+/* ■壺渡り：真髄の遺物だけ、ときどきキラッと光る（12/26 てち）。2つの光が、順番に・行ごとにずれて出る */
+.k-relic.shine { position: relative; }
+.k-relic.shine::before, .k-relic.shine::after { content: ""; position: absolute; width: 17px; height: 17px; opacity: 0; pointer-events: none; animation: k-shine 3.4s ease-in-out infinite; animation-delay: var(--d, 0s);
+  background: radial-gradient(50% 7% at 50% 50%, var(--fg) 10%, transparent), radial-gradient(7% 50% at 50% 50%, var(--fg) 10%, transparent), radial-gradient(circle at 50% 50%, var(--fg) 8%, transparent 26%); }
+.k-relic.shine::before { right: 1px; top: 2px; }
+.k-relic.shine::after { left: 4px; bottom: 6px; width: 12px; height: 12px; animation-delay: calc(var(--d, 0s) + 1.5s); }
+@keyframes k-shine { 0%, 62%, 100% { opacity: 0; transform: scale(.3) rotate(0deg); } 78% { opacity: 1; transform: scale(1) rotate(20deg); } }
+@media (prefers-reduced-motion: reduce) { .k-relic.shine::before, .k-relic.shine::after { animation: none; } .k-relic.shine::before { opacity: .9; } }
+/* ■履歴：戦績を長押しでつかんで、順番や日付を変える（12/30 てち。src/app/rundrag.js） */
+.day .run { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.sorting .run-detail { display: none; }
+.sorting .run, .sorting .day-head { transition: transform .15s ease; }
+.sorting .day-head.to b { color: var(--accent); }
+.sorting .run.lift { position: relative; z-index: 5; transition: none; cursor: grabbing; border-color: var(--accent); background: var(--panel-2); box-shadow: 0 10px 24px color-mix(in srgb, var(--bg0) 80%, transparent); }
+.sorting .run.lift.drop { transition: transform .13s ease; }
+.run.lift[data-to]::after { content: attr(data-to); position: absolute; left: 50%; top: -13px; transform: translateX(-50%); padding: 3px 10px; white-space: nowrap; border-radius: 999px; background: var(--grad-gold); color: var(--accent-ink); font-size: 12px; font-weight: 700; line-height: 1.4; }

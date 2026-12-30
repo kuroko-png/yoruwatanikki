@@ -9,6 +9,7 @@ import { WPN } from '../data/calc_weapons.js';
 import { SYS as SO_SYS } from '../data/dex_sorceries.js';
 import { SYS as IN_SYS } from '../data/dex_incantations.js';
 import { wantShort } from './wantnames.js';
+import { swapVital } from './buildsum.js';
 
 // 見た目（この画面を初めて開いたときだけ読み込む）
 if (!document.querySelector('link[data-calc-css]')) document.head.insertAdjacentHTML('beforeend', '<link rel="stylesheet" href="src/css/calc.css" data-calc-css>');
@@ -17,7 +18,7 @@ const KINDS = ['武器', '戦技', '祈祷', '魔術'];
 const STAT = 'ステ';  // 相対表の条件だけにある「ステ」（12/16）：夜渡りごとのステータスの表。S.kind は変えず S.relStat で覚える
 const statMode = () => S.view === 'table' && !!S.relStat;  // 武器は 12/12 から（基礎攻撃力・補正の強さ・伸びの曲線・MV から計算）
 const DEF = { cid: 'revenant', lv: 15, swaps: [], kind: '祈祷', spell: '獣爪', charge: false,
-  cat: { '祈祷': '指の聖印', '魔術': '隠者の杖' }, rar: 'コモン', hits: {}, dot: true, enemyHp: 360, effs: [], killMode: 'add', wtype: '刀', wname: '打刀', wrar: 0, two: false, atk: null, art: null, view: 'one', relSw: {}, relFx: {} };
+  cat: { '祈祷': '指の聖印', '魔術': '隠者の杖' }, rar: 'コモン', hits: {}, dot: true, enemyHp: 360, effs: [], killMode: 'add', wtype: '刀', wname: '打刀', wrar: 0, two: false, atk: null, art: null, view: 'one', relSw: {}, relFx: {}, free: null };
 const LS = 'yowatari-nikki-calc';
 let S = (() => { try { const s = { ...DEF, ...JSON.parse(localStorage.getItem(LS) || '{}') }; if (!KINDS.includes(s.kind)) s.kind = DEF.kind; return s; } catch { return { ...DEF }; } })();
 const save = () => { try { localStorage.setItem(LS, JSON.stringify(S)); } catch { /* 残せない環境でも動く */ } };
@@ -79,12 +80,17 @@ const short = name => name.split('、').map(p => p.replace(/(上昇|低下)$/, '
 const charName = id => D.chars.find(c => c[0] === id)?.[1] || '';
 
 // ---- 夜渡りの能力値：遺物なし ＋ 入れ替わる遺物の差（2つなら足し算）＋ 能力値＋の効果 ----
+// 自由設定（12/29 おたより・てち）：設定の「自由」を押すと、攻撃に関わる能力値を1ずつ好きな値にできる（S.free）。その間は、入れ替わる遺物と能力値＋の効果は数えない（決めた値がそのまま最後の値）。相対表には使わない
+const FREE = ['筋力', '技量', '知力', '信仰', '神秘'], isFree = () => !!S.free && S.view !== 'table';
+const freeMax = () => isW() ? 99 : Math.max(...Object.keys((S.kind === '祈祷' ? D.faith : D.intel).table).map(Number)) + (S.kind === '祈祷' ? D.faith : D.intel).offset;  // 祈祷・魔術は wiki の表がある所まで
+const setFree = (k, n) => { if (S.free && FREE.includes(k) && Number.isFinite(n)) S.free = { ...S.free, [k]: Math.max(1, Math.min(freeMax(), Math.round(n))) }; };
 function stats() {
   const b = (D.base[S.cid] || {})[S.lv] || [], v = b.slice(), unk = new Set();
+  if (isFree()) { FREE.forEach(k => { if (S.free[k] != null) v[IDX[k]] = S.free[k]; }); return { v, b, unk }; }
   for (const fid of S.swaps) {
     const d = D.swap[S.cid]?.[fid]?.d?.[S.lv];
     if (!d) { unk.add('all'); continue; }
-    d.forEach((x, i) => { if (x == null) { if (D.swap[S.cid][fid].name.includes(D.stats[i])) unk.add(D.stats[i]); } else if (v[i] != null) v[i] += x; });
+    d.forEach((x, i) => { if (v[i] != null) v[i] += x ?? swapVital(d, i); });
   }
   for (const e of S.effs) { const m = EFF[e.id]; if (m?.what === '能力値' && !e.off && v[IDX[m.stat]] != null) v[IDX[m.stat]] += m.v * Math.min(e.n, m.stack === 'できない' ? 1 : 99); }
   return { v, b, unk };
@@ -501,9 +507,9 @@ const valOf = (r, c) => c.na || !c.total && !c.base ? null : r.vi != null ? c.va
 // 1行ぶん：now＝いま、raw＝素（遺物・付帯・能力値の入れ替えなし）、mid＝能力値の変化だけ入れたもの（内訳を開いたときだけ）
 function evalRow(r, full) {
   return within(r.set, () => {
-    const c = calc(), now = valOf(r, c), effs = S.effs, sw = S.swaps;
-    S.effs = []; S.swaps = []; const c0 = calc(), raw = valOf(r, c0); let mid = raw;
-    if (full) { S.swaps = sw; S.effs = effs.filter(e => EFF[e.id]?.what === '能力値'); mid = valOf(r, calc()); }
+    const c = calc(), now = valOf(r, c), effs = S.effs, sw = S.swaps, fr = S.free;
+    S.effs = []; S.swaps = []; S.free = null; const c0 = calc(), raw = valOf(r, c0); let mid = raw;
+    if (full) { S.swaps = sw; S.free = fr; S.effs = effs.filter(e => EFF[e.id]?.what === '能力値'); mid = valOf(r, calc()); }
     return { ...r, c, c0, now, raw, mid };
   });
 }
@@ -527,19 +533,21 @@ function shortOf(m, e) {
 }
 // いま出ている技のどれかに効くか（切ってあるものも、入れたら効くかで見る）。効かないときは理由
 const ctxOf = rows => rows.map(r => r.ctx);
+// いまの武器・スペルのダメージに関わる能力値
+const useStats = ctx => isW() ? new Set([...wOf()[3].flatMap(p => p[3].map((v, k) => v ? FREE[k] : '')), ...(ctx.some(c => c.wave || c.ex) ? ['筋力', '技量'] : [])]) : new Set([S.kind === '祈祷' ? '信仰' : '知力']);
 function whyAll(m, e, ctx) {
   const x = { ...e, off: false };
-  if (m.what === '能力値') { const use = isW() ? new Set([...wOf()[3].flatMap(p => p[3].map((v, k) => v ? ['筋力', '技量', '知力', '信仰', '神秘'][k] : '')), ...(ctx.some(c => c.wave || c.ex) ? ['筋力', '技量'] : [])]) : new Set([S.kind === '祈祷' ? '信仰' : '知力']); return use.has(m.stat) ? '' : isW() ? 'この武器の補正にない能力値' : `${S.kind}の強さは${S.kind === '祈祷' ? '信仰' : '知力'}で決まる`; }
+  if (m.what === '能力値') { if (isFree()) return '能力値を自由に決めている間は入らない'; return useStats(ctx).has(m.stat) ? '' : isW() ? 'この武器の補正にない能力値' : `${S.kind}の強さは${S.kind === '祈祷' ? '信仰' : '知力'}で決まる`; }
   let why = ''; for (const c of ctx) { const y = isW() ? whyNotW(m, x, c) : whyNot(m, x, c); if (!y) return ''; why ||= y; } return why || 'いまの技には効かない';
 }
 
 // ---- 部品 ----
 const TABS = [['武器', '武器'], ['祈祷', '祈祷'], ['魔術', '魔術'], ['table', '相対表']];
 const topHtml = () => `<div class="calc-view">${seg('tab', TABS, S.view === 'table' ? 'table' : S.kind)}</div>`;
-const swapTxt = () => S.swaps.map(f => D.swap[S.cid]?.[f]).filter(Boolean).map(x => short(x.name));
+const swapTxt = () => isFree() ? [] : S.swaps.map(f => D.swap[S.cid]?.[f]).filter(Boolean).map(x => short(x.name));
 function setHtml() {
   const W_ = isW(), w = W_ && wOf(), cat = !W_ && catOf(), rar = W_ ? (w[1] === YOTO ? '' : rarList(w)[Math.min(S.wrar, rarList(w).length - 1)]?.[1]) : S.rar;
-  return `<section class="card-sec dm-set"><button type="button" class="dm-who" data-ca="sh" data-v="set" aria-label="設定を変える"><img src="icons/chars/${S.cid}.png" alt=""><span><b>${esc(W_ ? w[0] : cat.name)}</b><small>${esc([charName(S.cid), 'Lv' + S.lv, rar, ...swapTxt()].filter(Boolean).join('・'))}</small></span></button>
+  return `<section class="card-sec dm-set"><button type="button" class="dm-who" data-ca="sh" data-v="set" aria-label="設定を変える"><img src="icons/chars/${S.cid}.png" alt=""><span><b>${esc(W_ ? w[0] : cat.name)}</b><small>${esc([charName(S.cid), isFree() ? '自由' : 'Lv' + S.lv, rar, ...swapTxt()].filter(Boolean).join('・'))}</small></span></button>
     ${W_ && w[1] !== YOTO ? `<button type="button" class="tg" data-ca="two" aria-pressed="${S.two}" aria-label="両手持ち">両手</button>` : ''}<button type="button" class="tg dm-go" data-ca="sh" data-v="set">変える</button></section>`;
 }
 const cntBox = (i, txt) => `<div class="cnt"><button type="button" data-ca="dec" data-i="${i}" aria-label="減らす">－</button><b>${txt}</b><button type="button" data-ca="inc" data-i="${i}" aria-label="増やす">＋</button></div>`;
@@ -569,7 +577,7 @@ function detailHtml(r) {
   const W_ = isW(), sp = r.ctx, ex = c.extra || 0, line = (a, b, k = '') => `<div class="${k}"><span>${a}</span><b>${b}</b></div>`, L = [];
   if (W_) L.push(line(esc(r.vi === 1 ? `${sp.wave.name}だけ` : `表示攻撃力 ${c0.A.total} × MV ${sp.mv}${sp.wave ? ` ＋ ${sp.wave.name}` : ''}`), f1(raw)));
   else L.push(line(esc(`${S.kind === '祈祷' ? '信仰' : '知力'} ${c0.st.v[IDX[S.kind === '祈祷' ? '信仰' : '知力']]}・${catOf().name} × MV ${sp.mv}${sp.hits > 1 ? ` × ${hitsOf(sp)}ヒット` : ''}`), f1(raw - ex)));
-  const st = [...swapTxt(), ...S.effs.filter(e => !e.off && EFF[e.id]?.what === '能力値').map(e => effShort(EFF[e.id], e))];
+  const st = isFree() ? FREE.filter(k => useStats([sp]).has(k) && c.st.v[IDX[k]] !== c.st.b[IDX[k]]).map(k => `${k} ${c.st.b[IDX[k]]}→${c.st.v[IDX[k]]}`) : [...swapTxt(), ...S.effs.filter(e => !e.off && EFF[e.id]?.what === '能力値').map(e => effShort(EFF[e.id], e))];
   if (Math.abs(mid - raw) > .05) L.push(line(`能力値の変化<small>${esc(st.join('・'))}</small>`, fx((mid - ex) / (raw - ex)), 'x'));
   c.rows.filter(x => !x.why).forEach(x => L.push(line(esc(effShort(x.m, x.e) + (x.m.kill ? ` ${x.n}体` : x.n > 1 ? ` ×${x.n}` : '')) + (x.el && c.A.els.length > 1 ? `<small>${x.el.map(k => ELN[k]).join('・')}の分だけ</small>` : ''), fx(x.x), 'x')));
   if (ex) L.push(line('燃焼の1回目<small>推測</small>', '＋' + f1(ex), 'x'));
@@ -611,12 +619,14 @@ function sheetList() {
   return [...by].map(([sys, g]) => `<h3 class="pk-h">${esc(sys)}</h3>${[...g].map(([n, l]) => { const rs = spellRows([n]), v = Math.max(...rs.map(nowOf)); return pickRow('sp-tg', n, on.has(n), n, l.some(s => s.charge) ? 'ためた値' : '', v); }).join('')}`).join('') || '<p class="calc-empty">見つかりません</p>';
 }
 function setSheet(all) {
-  const st = stats(), sw = Object.entries(D.swap[S.cid] || {}), W_ = isW();
+  const st = stats(), sw = Object.entries(D.swap[S.cid] || {}), W_ = isW(), fr = isFree(), use = fr ? useStats(ctxOf(all)) : null, mx = freeMax();
+  const lvOn = !fr || W_ && S.cid === 'executor';  // 自由設定の間、Lv が要るのは妖刀解放切り（執行者）だけ
+  const bars = !fr ? '' : FREE.filter(k => use.has(k)).map(k => { const v = Math.min(mx, st.v[IDX[k]]); return `<div class="fr-row"><span>${k}<small>素 ${st.b[IDX[k]] ?? '?'}</small></span><button type="button" data-ca="fr" data-k="${k}" data-v="-1" aria-label="${k}を1減らす">－</button><input type="range" min="1" max="${mx}" step="1" value="${v}" data-ca="fr-in" data-k="${k}" aria-label="${k}"><button type="button" data-ca="fr" data-k="${k}" data-v="1" aria-label="${k}を1増やす">＋</button><b>${v}</b></div>`; }).join('') || '<p class="calc-empty">この武器は、能力値で強さが変わりません</p>';
   const box = (W_ ? ['筋力', '技量', '知力', '信仰'] : ['HP', 'FP', '知力', '信仰']).map(k => { const v = st.v[IDX[k]]; return `<div class="${v !== st.b[IDX[k]] ? 'chg' : ''}"><span>${k}</span><b>${v ?? '?'}</b></div>`; }).join('');
   return sheet('設定', all, `<div class="pk-list">
     <div class="chars">${D.chars.map(([id, name]) => `<button type="button" class="char" data-ca="cid" data-v="${id}" aria-pressed="${S.cid === id}" aria-label="${esc(name)}" title="${esc(name)}"><img src="icons/chars/${id}.png" alt=""></button>`).join('')}</div>
-    <div class="lv-row"><select data-ca="lv" aria-label="レベル">${opt(Array.from({ length: 15 }, (_, i) => [i + 1, 'Lv' + (i + 1)]), S.lv)}</select>${sw.map(([fid, s]) => `<button type="button" class="tg swap" data-ca="swap" data-v="${esc(fid)}" aria-pressed="${S.swaps.includes(fid)}" title="${esc(s.name)}">${esc(short(s.name))}</button>`).join('')}</div>
-    <div class="stats">${box}</div><div class="dm-sep"></div>
+    <div class="lv-row">${lvOn ? `<select data-ca="lv" aria-label="レベル">${opt(Array.from({ length: 15 }, (_, i) => [i + 1, 'Lv' + (i + 1)]), S.lv)}</select>` : ''}${fr ? '' : sw.map(([fid, s]) => `<button type="button" class="tg swap" data-ca="swap" data-v="${esc(fid)}" aria-pressed="${S.swaps.includes(fid)}" title="${esc(s.name)}">${esc(short(s.name))}</button>`).join('')}<button type="button" class="tg fr-tg" data-ca="free" aria-pressed="${fr}">${fr ? '能力値を自由に設定中' : '自由'}</button></div>
+    ${fr ? `<div class="fr">${bars}</div>` : `<div class="stats">${box}</div>`}<div class="dm-sep"></div>
     ${W_ ? wFields(within({ atk: null }, calc), true) : catFields()}
     <button type="button" class="calc-link reset" data-ca="reset">最初の状態に戻す</button></div>`, 'dm-sheet');
 }
@@ -734,6 +744,9 @@ function on(a, el) {
   if (a === 'rel-sw' && RS.open) { const m = S.relSw || (S.relSw = {}), l = m[RS.open] || []; m[RS.open] = l.includes(v) ? l.filter(x => x !== v) : [...l, v]; }
   if (a === 'cid') { S.cid = v; S.swaps = []; if (v !== 'executor' && S.wtype === YOTO) { S.wtype = '刀'; S.wname = null; S.atk = null; } }
   if (a === 'lv') S.lv = +v;
+  if (a === 'free') { if (S.free) S.free = null; else { const st = stats(); S.free = Object.fromEntries(FREE.map(k => [k, Math.max(1, Math.min(99, st.v[IDX[k]] ?? 1))])); } }  // いまの値から始める
+  if (a === 'fr') setFree(el.dataset.k, Math.min(freeMax(), S.free?.[el.dataset.k] ?? 1) + (+v));
+  if (a === 'fr-in') setFree(el.dataset.k, +el.value);
   if (a === 'swap') S.swaps = S.swaps.includes(v) ? S.swaps.filter(x => x !== v) : [...S.swaps, v];
   if (a === 'kind' && v === STAT) { S.relStat = true; RS.open = null; }
   else if (a === 'kind' && S.relStat && v === S.kind) S.relStat = false;
@@ -787,4 +800,7 @@ document.addEventListener('change', e => { const t = e.target.closest('select[da
 // 探す欄：打つたびに一覧だけ書き換える（入力中の文字と、キーボードを消さないため）
 document.addEventListener('input', e => { const t = e.target.closest('[data-ca=pk-q]'); if (!inRoot(t)) return; PK.q = t.value; const l = document.getElementById('pk-list'); if (l) { l.innerHTML = pickerList(pkCtx()); l.scrollTop = 0; } });
 document.addEventListener('input', e => { const t = e.target.closest('[data-ca=sh-q]'); if (!inRoot(t)) return; UI.q = t.value; const l = document.getElementById('sh-list'); if (l) { l.innerHTML = sheetList(); l.scrollTop = 0; } });
+// 自由設定のつまみ：動かしている間も、右上の数字がいっしょに変わる（書き換えは1コマに1回）
+let frWait = 0;
+document.addEventListener('input', e => { const t = e.target.closest('[data-ca=fr-in]'); if (!inRoot(t)) return; setFree(t.dataset.k, +t.value); if (!frWait) frWait = requestAnimationFrame(() => { frWait = 0; paint(true); }); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && (PK.open || UI.sheet) && document.getElementById('calc-root')) { PK.open = false; UI.sheet = ''; paint(false); } });
