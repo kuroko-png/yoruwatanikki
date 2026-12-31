@@ -1,6 +1,11 @@
 // 文の折り方：会話や字幕を、言葉のまとまりの間でだけ折る（12/31 管理人「不自然なところで次の行に行くの、気持ち悪い」）
 // 折ってよい所に点をつけて（文の終わり 0 ＜「、」＜ 言葉の間）、合計がいちばん小さい折り方をえらぶ。端末の機能（iPhone には無い）にはたよらない
 'use strict';
+// 画面の高さ：iPhone のホーム画面版で、上の時計の分だけ短く伝わることがある（iPhone の不具合。1/1 管理人の画面で、下に余白ができた）。足りない分をはかって、足す
+let gapY = 0; const vh = () => innerHeight + gapY;
+if (navigator.standalone === true) { const R = document.documentElement, p = document.createElement('i'); R.classList.add('hs'); p.style.cssText = 'position:fixed;left:0;top:0;width:0;height:env(safe-area-inset-top,0px);visibility:hidden'; document.body.append(p);
+  const fit = () => { const d = (innerWidth > innerHeight ? Math.min : Math.max)(screen.width, screen.height) - innerHeight, g = d > 8 && Math.abs(d - p.offsetHeight) < 3 ? d : 0; if (g === gapY) return; gapY = g; R.style.setProperty('--g0', -g + 'px'); dispatchEvent(new Event('resize')); };
+  fit(); ['resize', 'orientationchange', 'pageshow', 'visibilitychange'].forEach(k => addEventListener(k, fit)); [60, 300, 900, 2000, 4000].forEach(t => setTimeout(fit, t)); }
 // 日記の中で動く時（<html data-nikki>）と、試作のページで動く時のちがいは、ここで決める。PIC＝絵と曲の置き場所（GitHub が重くならないよう、Cloudflare に置く）
 const NIKKI = 'nikki' in document.documentElement.dataset, PIC = !NIKKI ? '' : location.hostname === 'kuroko-png.github.io' ? 'https://yoruwatanikki-shitsuji.yoruwatari-card.workers.dev/v1/' : /^(localhost|127\.)/.test(location.hostname) ? '../tools/shitsuji/public/v1/' : '';
 if (PIC) document.head.insertAdjacentHTML('beforeend', '<style>' + ['mo', 'ki', 'hy', 'te', 'do'].map(n => `.s-${n}{background-image:url(${PIC}img/${n}.webp)}.s-${n}>i{background-image:url(${PIC}img/${n}_c.webp)}`).join('') + `.pic{background-image:url(${PIC}img/gd.webp)}</style>`);

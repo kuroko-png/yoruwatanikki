@@ -5,7 +5,7 @@ const Hon = (() => {
   let k = .4, bx = 0, by = 0, s0 = 1, at = null, anims = [], zoomA = null, done = false, going = false, ready = false, seen = false;
   const box = (e, x, y, w, h) => Object.assign(e.style, { left: bx + x * k + 'px', top: by + y * k + 'px', width: w * k + 'px', height: h * k + 'px' });
   function layout() { // 本の大きさと場所：下のボタン（横長の小さい画面では右のボタン）と、右上の音のしるしをよける
-    if (done) return; const W = innerWidth, H = innerHeight, side = H < 560 && W > H * 1.2, top = $('top').getBoundingClientRect().height + 2; document.body.classList.toggle('side', side); const c = $('btns').getBoundingClientRect();
+    if (done) return; const W = innerWidth, H = vh(), side = H < 560 && W > H * 1.2, top = $('top').getBoundingClientRect().height + 2; document.body.classList.toggle('side', side); const c = $('btns').getBoundingClientRect();
     let bw, cx, cy; if (side) { const h = H - 34; bw = Math.min(h * .73, W * .42); cx = Math.max(bw / 2 + 24, c.left / 2); cy = H / 2 - 5; } else { const h = c.top - 16 - top; bw = Math.min(W * .86, h * .73, 540); cx = W / 2 - bw * .012; cy = top + h / 2; }
     k = bw / 900; bx = cx - bw / 2; by = cy - bw * 2 / 3; box($('dai'), -80, -80, 1060, 1360); box($('hon'), 0, 0, 900, 1200); box($('shiori'), 640, 1174, 80, 170); box($('peji'), ...PG); $('hon').style.perspective = bw * 4.2 + 'px'; $('peji').style.fontSize = Math.max(13, 46 * k) + 'px';
     const pw = PG[2] * k, ph = PG[3] * k, px = bx + (PG[0] + PG[2] / 2) * k, py = by + (PG[1] + PG[3] / 2) * k; s0 = Math.max(pw / W, ph / H); at = { W, H, px, py, iy: (H - ph / s0) / 2, ix: (W - pw / s0) / 2 };
