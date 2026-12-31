@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ja" data-nikki>
+<head>
+<meta charset="utf-8">
+<title>執事人形の1日</title>
+<meta name="description" content="ナイトレインの円卓で、木の人形がすごす、ほのぼのした小さなゲーム。椅子を直して、庭に水をまいて、帰ってきた夜渡りのみやげ話を聞く。夜渡り日記の中で遊べる、非公式のファンゲーム">
+<meta name="theme-color" content="#6b4526">
+<meta name="format-detection" content="telephone=no">
+<link rel="icon" href="../icons/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="夜渡り日記">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stage">
+  <div id="tsukue"></div>
+  <img id="dai" src="hon/dai.webp" alt="">
+  <img id="shiori" src="hon/shiori.webp" alt="" hidden>
+  <div id="kami"></div>
+  <canvas id="cv" aria-label="円卓の間。指を置いてずらした向きに人形が歩く。矢印キーでも歩ける"></canvas>
+  <div id="peji"><i id="shiro"></i><i id="kage"></i><p id="line"></p></div>
+  <div id="hon" role="button" tabindex="0" aria-label="本をひらく"><div id="tobira"><img src="hon/tobira.webp" alt=""><img src="hon/tobira.webp" alt=""></div><div id="hyoshi"><img src="hon/lid.webp" alt=""><img src="hon/ura.webp" alt=""></div></div>
+</div>
+<div id="tags"></div>
+<div id="names" hidden></div>
+<button id="kaeru" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5L8 12l6.500 6.500"/></svg>日記</button>
+<button id="mark" hidden aria-label="話しかける"><svg viewBox="0 0 52 52"><path d="M26 6c12 0 20 6.500 20 16s-8 16-19 16l-8 8 .5-9C11.500 35 6 29.500 6 22 6 12.500 14 6 26 6z"/><g><circle cx="17" cy="22" r="2.600"/><circle cx="26" cy="22" r="2.600"/><circle cx="35" cy="22" r="2.600"/></g></svg></button>
+<div id="stick" aria-hidden="true"><i></i></div>
+<div id="top">
+  <div id="seats" role="img" aria-label="直した椅子の数"></div>
+  <div class="btns">
+    <button id="bBag" hidden aria-label="持ち物"><svg viewBox="0 0 24 24"><path d="M8.500 8C6 10.500 4 13.500 4 16.500 4 19.500 6.500 21 12 21s8-1.500 8-4.500c0-3-2-6-4.500-8.500M7.500 8h9M9 8L7.800 4.200q2.100 1 4.200 0 2.100 1 4.200 0L15 8"/></svg><i></i></button>
+    <button id="bView" aria-label="近くで見る" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.4 15.4l5.1 5.1M7.8 10.5h5.4"/><path class="in" d="M10.5 7.8v5.4"/></svg></button>
+    <button id="bMap" aria-label="島の地図" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3.500 6.500L9 4l6 2.500L20.500 4v13.500L15 20l-6-2.500L3.500 20zM9 4v13.500M15 6.500V20"/></svg></button>
+    <button id="bSnd" aria-label="設定（音とグラフィック）" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.1"/><path d="M10.300 3.500h3.400l.5 2.500 1.700.95 2.400-.85 1.700 2.950-1.900 1.650v1.900l1.900 1.650-1.700 2.950-2.400-.85-1.700.95-.5 2.500h-3.400l-.5-2.500-1.700-.95-2.400.85-1.700-2.950 1.900-1.650v-1.900L4 9.050 5.700 6.100l2.400.85L9.800 6z"/></svg><svg class="off" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9zM16 9l6 6M22 9l-6 6"/></svg></button>
+  </div>
+</div>
+<button id="goal" hidden aria-live="polite"><small>つぎ</small><span></span></button>
+<div id="pin" hidden aria-hidden="true"><svg viewBox="0 0 36 36"><path d="M7 9q11 4 22 0-3 11-11 20Q10 20 7 9z"/></svg></div>
+<button id="act" hidden></button>
+<p id="say" role="status"></p>
+<div id="put" hidden><span></span><p>置きたい所を、さわる</p><button>やめる</button></div>
+<button id="bNiwa" hidden>庭いじり</button>
+<button id="bE" hidden aria-label="絵はがきをつくる"><svg viewBox="0 0 24 24"><path d="M3.500 6.500q8.500-1 17 0 .7 5.500 0 11-8.500 1-17 0-.7-5.500 0-11z"/><path d="M15.500 9h2.600v3h-2.600zM6 15.200l2.600-3.400 2 2 1.500-1.600 1.700 3"/></svg></button>
+<div id="niwa" hidden role="group" aria-label="庭いじり"><p role="status"></p><div class="opt"></div><div class="tools"></div></div>
+<div id="bag" hidden role="dialog" aria-label="持ち物"><div class="box"></div></div>
+<div id="mise" hidden role="dialog" aria-label="小壺商人のバザー"><div class="box"></div></div>
+<div id="nikki" hidden role="dialog" aria-label="人形の日誌"><div class="box"></div></div>
+<div id="song" hidden role="dialog" aria-label="設定"><div class="box"></div></div>
+<div id="utsushi" hidden role="dialog" aria-label="続きの控え"><div class="box"><button class="x" aria-label="とじる">×</button>
+  <h2>続きの控え</h2><p class="now"></p><textarea class="code" readonly rows="2" aria-label="控えの文字"></textarea><div class="two"><button class="copy">コピー</button><button class="file">ファイルにする</button></div>
+  <h2>控えから、もどす</h2><textarea class="in" rows="2" placeholder="控えの文字を、ここにはる" aria-label="控えの文字をはる所" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea><input type="file" accept=".txt,text/plain" hidden><button class="pick">ファイルをえらぶ</button><button class="ok" hidden>この続きに、もどす<small></small></button><button class="mae" hidden>ひとつ前の続きに、もどす<small></small></button><p class="msg" role="status"></p></div></div>
+<div id="cover">
+  <h1>執事人形の1日</h1>
+  <div id="btns">
+    <div id="bar"><i></i></div><p id="sub" role="status"></p>
+    <p id="hint" hidden></p>
+    <p id="osusume">BGMもこだわりました。<br>音込みで楽しむのをおすすめします</p>
+    <button id="go" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.500 9.500z"/><path class="on" d="M15.500 9a4 4 0 010 6M18 6.500a7.500 7.500 0 010 11"/><path class="off" d="M16 9.500l5 5M21 9.500l-5 5"/></svg><span>音を出す</span></button>
+    <div class="row"><button id="fresh" hidden>最初から</button><button id="hikaeB" hidden>控え</button><button id="allIn" hidden>ぜんぶ歩く<small>（試作用）</small></button></div>
+    <p id="hikoshiki">非公式のファンゲームです</p>
+  </div>
+</div>
+<div id="more"><button id="skip" hidden>6時間すすめる<small>（試作用）</small></button><button id="call" hidden>ここをすませる<small>（試作用）</small></button><button id="sora" hidden>空：いまの時刻<small>（試作用）</small></button></div>
+<div id="end" hidden><button id="again" hidden>壊す</button></div>
+<div id="talk" hidden><div class="box"><b id="talkName"></b><p id="talkText" aria-hidden="true"></p><div id="talkEra" role="group" aria-label="もてなしを選ぶ" hidden></div><i aria-hidden="true"></i><span id="talkAll" role="status"></span></div></div>
+<div id="hagaki" hidden role="dialog" aria-label="絵はがき"><div class="fuda"></div><div class="waku"></div><p class="t">指でずらして、枠におさめる</p><div class="b"><button data-h="x">やめる</button><button data-h="out" aria-label="ひろく">−</button><button data-h="go" class="go">うつす</button><button data-h="in" aria-label="ちかく">＋</button></div><div class="ok"><img alt=""><p>絵を長押ししても、保存できる</p><div><button data-h="x">とじる</button><button data-h="mou">とりなおす</button><button data-h="send" class="go">保存・共有</button></div></div></div>
+<div id="kiki" hidden><div class="page"></div></div>
+<script src="kumi.js"></script>
+<script src="atlas.js"></script>
+<script src="walk.js"></script>
+<script src="rooms.js"></script>
+<script src="nav.js"></script>
+<script src="shaders.js"></script>
+<script src="music.js"></script>
+<script src="sound.js"></script>
+<script src="garden.js"></script>
+<script src="bag.js"></script>
+<script src="niwa.js"></script>
+<script src="hon.js"></script>
+<script src="tales.js"></script>
+<script src="miyage.js"></script>
+<script src="senseki.js"></script>
+<script src="mise.js"></script>
+<script src="hyo.js"></script>
+<script src="pan.js"></script>
+<script src="deki.js"></script>
+<script src="people.js"></script>
+<script src="sora.js"></script>
+<script src="seki.js"></script>
+<script src="te.js"></script>
+<script src="world.js"></script>
+<script src="utsushi.js"></script>
+<script src="hi.js"></script><script src="game.js"></script>
+</body>
+</html>

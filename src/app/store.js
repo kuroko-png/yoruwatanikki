@@ -77,6 +77,7 @@ export function readJsonFile(file) {
   return file.text().then(t => {
     const j = JSON.parse(t);
     if (!j || (j.app !== 'yowatari-nikki' && !j.data && !j.runs)) throw new Error('夜渡り日記のバックアップではありません');
-    return normalize(j.data ?? j);
+    const d = j.data ?? j;
+    return { ...normalize(d), shitsuji: d.shitsuji };  // shitsuji＝ミニゲームの続き（あれば）
   });
 }

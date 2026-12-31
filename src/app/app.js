@@ -739,9 +739,19 @@ async function unseal(text, key) {
   return JSON.parse(new TextDecoder().decode(bytes));
 }
 // 保存するもの：戦績・遺物・プリセット・設定（自動バックアップとみんなの戦績の設定、選びかけの記録は端末ごとなので除く）
-const cloudPayload = () => { const { cloud: _c, online: _o, recDraft: _d, ...rest } = db.prefs; return { runs: db.runs, relics: db.relics, presets: db.presets, prefs: rest }; };
+const cloudPayload = () => { const { cloud: _c, online: _o, recDraft: _d, ...rest } = db.prefs; return { runs: db.runs, relics: db.relics, presets: db.presets, prefs: rest, ...dollPack() }; };
+// ミニゲーム「執事人形の1日」（shitsuji/）の続き：別のページが端末に残しているものを、控えに一緒に入れる・戻す（1/1 管理人）。中身はゲームが読むときに確かめる
+const DOLL_KEY = 'shitsuji-1';
+const dollPack = () => { try { const t = localStorage.getItem(DOLL_KEY); return t && t.length < 1e6 ? { shitsuji: t } : {}; } catch { return {}; } };
+function dollBack(t) {
+  if (typeof t !== 'string' || t.length > 1e6) return;
+  try { const o = JSON.parse(t); if (!o || !(o.v >= 1) || !Array.isArray(o.me)) return;
+    const now = localStorage.getItem(DOLL_KEY); if (now) localStorage.setItem(DOLL_KEY + '-mae', now); localStorage.setItem(DOLL_KEY, t); } catch { /* 読めないものは戻さない */ }
+}
 // 送るかどうかは、ミニゲームの進み具合を除いた中身が変わったかで決める（ミニゲームは数秒ごとに変わるので、それだけでは送らない。ほかが変わったときに一緒に送る）
-const cloudSig = payload => { const { kotsubo: _k, ...p } = payload.prefs; return sigOf(JSON.stringify({ ...payload, prefs: p })); };
+//   「執事人形の1日」は、遊んだ日が変わったときだけ（1日1回まで）。遊んだことがない人の印は、前と同じになる
+const cloudSig = payload => { const { kotsubo: _k, ...p } = payload.prefs, { shitsuji: d, ...rest } = payload; return sigOf(JSON.stringify({ ...rest, prefs: p })) + (d ? ':' + dollDay() : ''); };
+const dollDay = () => { try { return JSON.parse(localStorage.getItem('shitsuji-kazoe') || 'null')?.d || '1'; } catch { return '1'; } };
 const sigOf = str => { let h = 5381; for (let i = 0; i < str.length; i++) h = (h * 33 + str.charCodeAt(i)) | 0; return `${str.length}:${h}`; };
 let cloudTimer = null, cloudDue = 0, cloudBusy = false;
 // 予定より遅らせない（変更が続いても、最初の変更から15秒以内には保存する）
@@ -750,7 +760,7 @@ const scheduleCloud = (ms = 15000) => { const at = Date.now() + ms; if (cloudTim
 async function cloudSave() {
   const cl = cloud();
   if (!cl.on || cloudBusy || !navigator.onLine || !crypto.subtle) return;
-  if (!db.runs.length && !db.presets.length) return;  // まだ何もないときは保存しない
+  if (!db.runs.length && !db.presets.length && !dollPack().shitsuji) return;  // まだ何もないときは保存しない
   const payload = cloudPayload(), sig = cloudSig(payload);
   if (sig === cl.sig) return;
   cloudBusy = true;
@@ -857,7 +867,7 @@ function restoreSheet() {
   const sh = S.sheet, f = sh.found;
   const body = f
     ? `<div class="card import-preview"><span class="title"><span>見つかりました</span></span>
-        <span class="sub">戦績 ${f.data.runs.filter(r => !r.deleted).length}件・ビルド ${f.data.presets.filter(p => !p.deleted).length}件（${esc(new Date(f.updatedAt).toLocaleString('ja-JP'))} に保存）</span></div>
+        <span class="sub">戦績 ${f.data.runs.filter(r => !r.deleted).length}件・ビルド ${f.data.presets.filter(p => !p.deleted).length}件${f.data.shitsuji ? '・執事人形の1日の続き' : ''}（${esc(new Date(f.updatedAt).toLocaleString('ja-JP'))} に保存）</span></div>
        <p class="hint">戻すと、この端末の今のデータは、このバックアップの内容に置き換わります。これからは、このコードで自動バックアップを続けます。</p>
        <div class="form-actions"><button class="ghost" data-act="sClose">やめる</button><button class="primary" data-act="restoreDo">戻す</button></div>`
     : `<input type="text" id="restore-code" value="${esc(sh.code || '')}" placeholder="例：K7QM-82XP-4HZD-W9TA" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24">
@@ -1964,7 +1974,7 @@ function menuSheet() {
       ${item('exportCsv', 'これまでの戦績をCSVで書き出す', `戦績 ${n}件を、Excelなどで開ける形にします`)}
       ${DEV_HOST ? item('loadSample', S.confirmDel === 'sample' ? 'もう一度押すとサンプルに置き換えます' : 'サンプルデータを入れる', '（開発用）今のデータは消えて、試し用の戦績64件とプリセット3件になります', S.confirmDel === 'sample' ? 'danger' : '') : ''}
       ${item('adminOpen', '管理人モード', adminKey() ? 'オン' : '', 'dim-item')}
-      ${item('wipe', S.confirmDel === 'wipe' ? 'もう一度押すとすべて削除します' : 'すべてのデータを削除', '戦績とビルドをすべて消します。元に戻せません', 'danger')}
+      ${item('wipe', S.confirmDel === 'wipe' ? 'もう一度押すとすべて削除します' : 'すべてのデータを削除', '戦績・ビルド・ミニゲームの続きをすべて消します。元に戻せません', 'danger')}
       <p class="menu-credit">夜渡り日記は非公式のファンアプリです。<br>データ出典：<a href="https://kamikouryaku.net/nightreign_eldenring/" target="_blank" rel="noopener">神攻略wiki</a><br>敵詳細データ：Elden Ring Nightreign - PvE Stats<br>©Bandai Namco Entertainment Inc. / ©2024 FromSoftware, Inc.</p>
     </div></div>`;
 }
@@ -2126,6 +2136,11 @@ document.addEventListener('click', e => {
     case 'tab': leaveMatch(); if (v === 'enemies' && S.tab === v && S.know) S.know.topic = '';  // 知識タブを開いているときにもう一度押すと、項目の一覧に戻る
       if (!S.edit || v !== 'builds') { S.look = null; S.lookFrom = ''; S.bInfo = ''; if (v === 'builds' && S.tab === v) { S.pubType = null; S.pubLimit = 0; } }  // ビルドタブを開いているときにもう一度押すと、一覧の一番上に戻る
       if (S.edit && v !== 'builds') S.edit = null; S.tab = v; S.sheet = null; S.lossPick = false; scrollTop(); break;  // 作りかけは prefs().draft に残っている
+    case 'shitsujiOpen': {  // ミニゲーム「執事人形の1日」：別のページ。ひらいたことがない端末は、電波がないとひらけない
+      const go = () => { countEvent('shitsuji'); try { sessionStorage.setItem('yn-tab', 'enemies'); } catch { /* 戻ったときは記録タブから */ } save(db); location.href = 'shitsuji/index.html'; };
+      if (navigator.onLine || !window.caches) return go();
+      caches.match('shitsuji/index.html', { ignoreSearch: true }).catch(() => null).then(r => r ? go() : toast('電波の届く所で、ひらいてください')); return;
+    }
     case 'kotsuboOpen': if (S.tab === 'kotsubo') return; if (S.edit) S.edit = null; S.kotsuboFrom = S.tab; S.tab = 'kotsubo'; S.sheet = null; startKotsubo(); scrollTop(); break;
     case 'kotsuboBack': S.tab = S.kotsuboFrom || 'record'; scrollTop(); break;
     case 'menu': S.sheet = { type: 'menu' }; break;
@@ -2137,7 +2152,7 @@ document.addEventListener('click', e => {
     case 'guideClose': prefs().onboarded = true; if (CHANGELOG[0]) prefs().seenNews = CHANGELOG[0].v; S.sheet = null; break;  // はじめての人には、今の版をもう見たことにする
     case 'install': installPrompt?.prompt(); installPrompt = null; return;
     case 'exportJson':
-      exportJson(db).then(res => {
+      exportJson({ ...db, ...dollPack() }).then(res => {
         if (res === 'cancelled') { toast('保存をやめました'); return; }
         prefs().lastBackupAt = Date.now(); prefs().lastBackupRuns = liveRuns().length; prefs().backupSnoozeUntil = 0;
         render(); toast(res === 'shared' ? 'バックアップを渡しました' : 'バックアップを保存しました');
@@ -2151,7 +2166,8 @@ document.addEventListener('click', e => {
       replaceDb(seed()); db.runs.forEach(r => { r.sample = true; }); S.confirmDel = null; S.sheet = null; toast('サンプルデータを入れました'); break;
     case 'wipe':
       if (S.confirmDel !== 'wipe') { S.confirmDel = 'wipe'; break; }
-      replaceDb({ runs: [], relics: [], presets: [] }); S.confirmDel = null; S.sheet = null; toast('すべてのデータを削除しました'); break;
+      replaceDb({ runs: [], relics: [], presets: [] }); try { Object.keys(localStorage).filter(k => k.startsWith('shitsuji-')).forEach(k => localStorage.removeItem(k)); } catch { /* 消せなくても進む */ }
+      S.confirmDel = null; S.sheet = null; toast('すべてのデータを削除しました'); break;
     case 'pickDate': { const d = v === 'today' ? today() : v; f.date = d; f.dateMode = d === today() ? 'today' : 'pick'; if (!S.editRun) keepDate(d); if (v === 'today') S.dayStripX = 0; break; }
     case 'pickMode': prefs().pickMode = v === 'btn' ? 'btn' : 'wheel'; break;
     case 'pickLord': if (!pickLord(v)) return; scrollAfter('#pick-char'); break;
@@ -2553,6 +2569,7 @@ document.addEventListener('click', e => {
     case 'restoreDo': {
       const { found, code } = S.sheet || {}; if (!found) return;
       replaceDb({ runs: found.data.runs || [], relics: found.data.relics || [], presets: found.data.presets || [], prefs: { ...(found.data.prefs || {}), onboarded: true } });
+      dollBack(found.data.shitsuji);
       prefs().cloud = { on: true, code: fmtCode(code), confirmed: true, savedAt: Date.now(), sig: cloudSig(cloudPayload()), failed: false };
       S.sheet = null; S.tab = 'record'; scrollTop(); toast(`戻しました（戦績 ${liveRuns().length}件）`); break;
     }
@@ -2732,6 +2749,10 @@ if (!S.sheet) try { const t = JSON.parse(sessionStorage.getItem('ptr-tab') || 'n
   if (t && TABS.some(x => x.id === t.tab)) S.tab = t.tab;
   else if (t && t.tab === 'kotsubo') { S.kotsuboFrom = TABS.some(x => x.id === t.from) ? t.from : 'record'; S.tab = 'kotsubo'; startKotsubo(); }
 } catch { /* 読めなければ、いつもどおり記録タブから */ }
+// 「執事人形の1日」から戻ってきたとき：知識タブ（ゲームの日誌の机から来たときは記録タブ）を開く。画面が残っていた場合（iPhone など）は pageshow だけが来る
+const dollTab = () => { try { const t = sessionStorage.getItem('yn-tab'); sessionStorage.removeItem('yn-tab'); return TABS.some(x => x.id === t) ? t : null; } catch { return null; } };
+{ const t = dollTab(); if (t && !S.sheet) S.tab = t; }
+addEventListener('pageshow', e => { if (!e.persisted) return; const t = dollTab(); if (t && t !== S.tab) { S.tab = t; S.sheet = null; render(); scrollTop(); } if (cloud().on) scheduleCloud(3000); });
 // 壺渡りの共有カード（X）から来たとき（…/#kotsubo）は、壺渡りを開く。アドレスの #kotsubo は消しておく（12/15 管理人）
 if (location.hash === '#kotsubo') {
   history.replaceState(null, '', location.pathname + location.search);
@@ -2770,7 +2791,7 @@ document.addEventListener('change', e => {
   if (e.target.dataset?.hf) { S.hist[e.target.dataset.hf] = e.target.value; S.openRun = null; render(); return; }
   if (e.target.id !== 'importFile' || !e.target.files[0]) return;
   readJsonFile(e.target.files[0])
-    .then(next => { replaceDb(next); S.sheet = null; render(); toast(`復元しました（戦績 ${next.runs.filter(r => !r.deleted).length}件）`); })
+    .then(({ shitsuji, ...next }) => { replaceDb(next); dollBack(shitsuji); S.sheet = null; render(); toast(`復元しました（戦績 ${next.runs.filter(r => !r.deleted).length}件）`); })
     .catch(err => toast('復元できませんでした：' + err.message));
 });
 

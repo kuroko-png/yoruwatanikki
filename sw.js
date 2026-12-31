@@ -8,7 +8,7 @@ const FILES = [
   ...['events', 'bases', 'relics', 'buffs', 'items', 'weapons', 'skills', 'sorceries', 'incantations'].map(id => `./src/data/dex_${id}.js`), './icons/dex.svg',
   './src/data/lords.js', './src/data/characters.js', './src/data/effects.js',
   './src/data/vessels.js', './src/data/relics.js', './src/data/ngwords.js', './src/data/privacy.js', './src/data/labels.js', './src/data/help.js', './src/data/changelog.js', './src/data/enemies.js', './src/data/night_bosses.js',
-  './icons/favicon.png', './icons/logo.png', ...['record', 'history', 'stats', 'builds', 'enemies', 'knowledge'].map(id => `./icons/tabs/${id}.png`), './icons/kotsubo/jar.svg', './icons/kotsubo/relics.webp', './icons/know/unknown.png', ...['event', 'relic', 'weapon', 'quiz', 'calc', 'base', 'shop', 'jar'].map(id => `./icons/know/${id}.svg`), './icons/icon-192.png', './icons/icon-512.png', './icons/icon-512-maskable.png', './icons/apple-touch-icon.png',
+  './icons/favicon.png', './icons/logo.png', ...['record', 'history', 'stats', 'builds', 'enemies', 'knowledge'].map(id => `./icons/tabs/${id}.png`), './icons/kotsubo/jar.svg', './icons/kotsubo/relics.webp', './icons/know/unknown.png', ...['event', 'relic', 'weapon', 'quiz', 'calc', 'base', 'shop', 'jar', 'doll'].map(id => `./icons/know/${id}.svg`), './icons/icon-192.png', './icons/icon-512.png', './icons/icon-512-maskable.png', './icons/apple-touch-icon.png',
   // 夜の王・夜渡りのアイコン（tools/make_unit_icons.py で作る）
   ...['gladius', 'adel', 'gnoster', 'maris', 'libra', 'fulghor', 'caligo', 'final', 'harmonia', 'strages'].map(id => `./icons/lords/${id}.png`),
   ...['wylder', 'guardian', 'ironeye', 'duchess', 'raider', 'revenant', 'recluse', 'executor', 'scholar', 'undertaker'].map(id => `./icons/chars/${id}.png`),
@@ -35,7 +35,8 @@ self.addEventListener('fetch', e => {
       }
       return res;
     // つながらないとき：保存しておいた版を使う。アプリの画面そのもの（ページを開くとき）だけは、なければ index.html で代わりにする
+    // ミニゲーム（shitsuji/）は FILES に入れていない（重いので、ひらいた人だけ）。まだひらいたことがなければ日記にもどす
     // （通信の受け取り口などに index.html を返すと、読み込みに失敗し続けてしまうため）
-    }).catch(() => caches.match(req, { ignoreSearch: true }).then(r => r || (req.mode === 'navigate' ? caches.match('./index.html') : Response.error())))
+    }).catch(() => caches.match(req, { ignoreSearch: true }).then(r => r || (req.mode !== 'navigate' ? Response.error() : /\/shitsuji\//.test(req.url) ? Response.redirect(new URL('./index.html', self.registration.scope).href) : caches.match('./index.html'))))
   );
 });

@@ -24,11 +24,12 @@ export const KNOW_TOPICS = [
 // 一覧の大枠（12/22 てち「あそぶ・知る みたいな大枠」）。項目を足したら、ここのどれかにも入れる
 const KNOW_GROUPS = [
   ['使う', ['boss', 'calc', 'shop']],
-  ['遊ぶ', ['quiz', 'kotsubo']],
+  ['遊ぶ', ['quiz', 'kotsubo', 'shitsuji']],
   ['知る', ['enemies', 'events', 'bases', 'zukan', 'effects']],
 ];
 // 知識の項目ではないが一覧に出すもの：押すと別の画面へ（12/22 てち「遊ぶに壺渡りも」）
-const KNOW_LINKS = { kotsubo: { id: 'kotsubo', name: '壺渡り', icon: 'icons/know/jar.svg', act: 'kotsuboOpen' } };
+const KNOW_LINKS = { kotsubo: { id: 'kotsubo', name: '壺渡り', icon: 'icons/know/jar.svg', act: 'kotsuboOpen' },
+  shitsuji: { id: 'shitsuji', name: '執事人形の1日', icon: 'icons/know/doll.svg', act: 'shitsujiOpen' } };  // ミニゲーム（別のページ：shitsuji/）。1/1 管理人
 const topicOf = () => KNOW_TOPICS.find(t => t.id === H.ui().topic);
 export const knowledgeSub = () => topicOf()?.sub || 'ゲームの知識を調べる';
 

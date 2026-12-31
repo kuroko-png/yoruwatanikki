@@ -1,0 +1,7 @@
+# ミニゲーム「執事人形の1日」の絵と曲の置き場所（Cloudflare Workers の静的ファイル）。ページは GitHub の shitsuji/ にある
+# 絵そのもの（public/）は GitHub に載せない。このフォルダで npx wrangler deploy で送る
+name = "yoruwatanikki-shitsuji"
+compatibility_date = "2026-12-01"
+
+[assets]
+directory = "./public"
