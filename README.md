@@ -59,5 +59,6 @@ src/css/style.css     見た目
 src/app/app.js        画面と操作
 src/app/store.js      保存・バックアップ・CSV
 src/data/             表記・ゲームのデータ
+bgm/                  BGM「夜風のしるべ」（tools/make_bgm.py で作り直せます。アプリではまだ使っていません）
 dev.py, start.bat     開発用サーバー
 ```
