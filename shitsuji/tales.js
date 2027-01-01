@@ -57,8 +57,8 @@ const Tales = (() => {
   const keys = s => KEY.filter(w => s.includes(w)), last_ = {}; let last = -1; // last_＝人と相手ごとに、前に話したほう
   const ok = t => !!t && !!BOSS[t.b] && Array.isArray(t.m), pick = (a, n) => a[(n | 0) % a.length];
   // L（出撃した人）が帰ってきた：相手と勝ち負けをひとつ決めて、それぞれに持たせる。e＝自分の話、j・f＝だれの、どちらの活躍か
-  function trip(L) {
-    let b; do b = rnd() * BOSS.length | 0; while (b === last); last = b; const w = rnd() < .6 ? 1 : 0, ev = Miyage.EVER(b) && rnd() < .3 ? 1 : 0, o = {}, used = []; const s = rnd() * 60 | 0;
+  function trip(L, b_, w_) { // b_・w_＝相手と勝ち負けが、もう決まっている時。ナメレスの名前は、あの夜（seki.js の Yoru）を越えるまで出さない
+    let b = b_; if (b === undefined) do b = rnd() * BOSS.length | 0; while (b === last || b === 7 && !told.yoru); last = b; const w = w_ ?? (rnd() < .6 ? 1 : 0), ev = Miyage.EVER(b) && rnd() < .3 ? 1 : 0, o = {}, used = []; const s = rnd() * 60 | 0;
     L.forEach((k, i) => { const v = VOICE[k]; if (!v) return; const id = k + '_' + b, bad = e => keys(v.ep[b][e] + MIYAGE[k].e2[b][e]).filter(x => used.includes(x)).length * 4 + (last_[id] === e ? 3 : 0) + rnd(), e = bad(0) <= bad(1) ? 0 : 1; last_[id] = e; used.push(...keys(v.ep[b][e] + MIYAGE[k].e2[b][e])); const j = L.length > 1 ? L[(i + 1) % L.length] : -1, fd = j + '_' + w, f = last_['f' + fd] === undefined ? rnd() * 2 | 0 : 1 - last_['f' + fd]; last_['f' + fd] = f; o[k] = { b, w, v: ev, m: L.filter(q => q !== k), n: s + i, e, j, f }; }); return o;
   }
   // x＝おなじ出撃の話を、もうだれかに聞いた、v＝常夜だった。人形のもてなし → 夜の話 → 仲間の話 → 勝ち負け → 人形への言葉（miyage.js）

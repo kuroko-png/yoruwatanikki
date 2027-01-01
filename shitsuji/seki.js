@@ -8,7 +8,7 @@ const Seki = (() => {
   const CALL = [[1, '人形さん。……すこしだけ、いいですか'], [1, 'お願いが、あるのです。……目を、閉じていてください'], [1, 'いいと言うまで、あけてはだめですよ'], [0, '人形は、四つの手で、しっかりと目をかくした', 'nod'],
     [0, 'たくさんの足音が、こっそりと、近づいてくるようだ', 'dark'], [S(5), 'おい、押すなって。……まだ、見えてねえよな？'], [S(2), '無頼漢。きみの声が、いちばん大きい'], [S(3), '……しっ。そこ、すこし、かたむいてる'], [S(6), '早くしろ。……私を、待たせるな'], [0, 'ことり、と、何かが置かれたようだ', 'koto'], [S(4), '……はい。もう、いいですよ']];
   const GIFT = () => [[0, '円卓のまわりに、みんながいる', 'open'], [S(1), 'おどろかせて、すまない。……みなで、話しあってな'], [S(1), 'ここの席は、ぜんぶ、おまえが直してくれた。……何度も、何度もだ'],
-    [S(9), tally.chair > 9 ? `記録によれば、直した椅子は、${tally.chair}こ。……お礼のほうが、まるで追いついていないのだよ` : '直した椅子を、かぞえていたのだがね。……お礼のほうが、まるで追いついていないのだよ'], [S(2), 'きみの立てた灯籠を目印に、わたしたちは、いつも帰ってこられた'], [S(3), '夜の中で、ここの灯りを思い出す。……おまえが待ってると思えば、足は前に出る'], [S(8), '……おまえが来てから、絵に、色が増えた。……感謝している'], [S(10), 'あなたの働く音は、祈りに似ています。……わたしは、あの音に、救われてきました'], [S(7), 'お人形さんのいる円卓は、あたたかいの。……だから、みんな、ここで話がしたくなるのよ'],
+    [S(9), tally.chair > 9 ? `記録によれば、直した椅子は、${tally.chair}こ。……お礼のほうが、まるで追いついていないのだよ` : '直した椅子を、かぞえていたのだがね。……お礼のほうが、まるで追いついていないのだよ'], [S(2), 'きみの立てた灯籠を目印に、わたしたちは、いつも帰ってこられた'], [S(3), '夜の中で、ここの灯りを思い出す。……おまえが待ってると思えば、足は前に出る'], [S(4), 'あの夜を越えて、わかりました。……帰る席があるから、みんな、勝てたのだと'], [S(8), '……おまえが来てから、絵に、色が増えた。……感謝している'], [S(10), 'あなたの働く音は、祈りに似ています。……わたしは、あの音に、救われてきました'], [S(7), 'お人形さんのいる円卓は、あたたかいの。……だから、みんな、ここで話がしたくなるのよ'],
     [S(6), '……何を、ぐずぐずしている。……早く、見せてやれ'], [S(4), 'ふふ、そうですね。……人形さん。これを、あなたに'], [0, '円卓に、小さな椅子が、ひとつふえている', 'isu'],
     [S(5), 'みんなで、作ったんだぜ。……壊すのは、得意なんだがよ。作るのは、むずかしいもんだな'], [S(1), '脚の長さが、どうしても、そろわなかった。……すまない'], [S(8), '……背もたれの花は、わたしが描いた。……庭園の、花だ'], [S(6), '言ったはずだ。おまえの席も、作っていい、と。……待ちくたびれたぞ'], [S(4), '七つめの席です。……あなたも、ここの、大切な仲間ですから'],
     [0, '人形は、そっと、椅子をなでた', 'nod'], [0, '木の胸のおくが、ことりと、鳴った'], [S(7), 'あら。……お人形さん、とっても、うれしそう'], [S(5), 'この席だけは、だれにも壊させねえからよ。……おれも、ふくめてな'], [S(2), 'さあ。今日は、だれも出撃しない。……みなで、ゆっくり話をしよう'], [S(4), '人形さん。……いつも、ほんとうに、ありがとう'], [0, '人形は、ふかく、ふかく、おじぎをした', 'nod']];
@@ -16,8 +16,8 @@ const Seki = (() => {
   const PARTY = { 1: '……すわらないのか。おまえの席だぞ', 2: '座ぶとんには、わたしの羽根を入れておいた。……すわり心地は、どうだ', 3: '脚を削ったのは、おれだ。……狙いは、外してないはずなんだが', 4: 'ないしょにするのが、いちばん大変でした。……みなさん、声が大きくて', 5: 'じつはよ、三つ、だめにした。……釘の打ちすぎだ。ないしょだぜ', 6: '早く、すわれ。……命令だ。……どうだ。……そうか。なら、いい', 7: '夜になると、背もたれのお花が、すこしだけ光るわ。……おまじないを、しておいたの', 8: '……花を描く時、手が、ふるえた。……おまえの椅子だからな', 9: '設計図は、わたしが引いた。……図のとおりに、だれも作ってくれなかったがね', 10: '長く使えますように、と。……みなさんで、いっしょに祈りました' };
   const REST = ['すこし、かたむいている。……でも、これだけは、直さないことにした', 'いい、すわり心地のようだ', '大祝福の光が、あたたかいようだ', '背もたれの花を、そっと、なでてみた', '座ぶとんは、ふかふかのようだ', '夜渡りたちの声が、まだ、のこっているようだ', 'ここは、人形の席だ'];
   let st = 0, wt = 0, party = null, heard = {}, dk = 0, dg = 0, sit = 0, focus = 0, gleam = 0, left = 0, n = 0; // st＝1 呼びに来る 2 話している 3 みんながいる。dk＝目を閉じている度合い（dg へ近づく）、sit＝腰かけている
-  const due = () => !told.seki && !!done.entaku && CHAIN.every(g => done[g]) && People.all && !Ame.hold(), on = () => st > 0 || due();
-  const near = k => { const a = CAM + RING[k] * Math.PI / 180; for (const r of [2.66, 2.74, 2.56, 2.84, 2.46, 2.92, 2.36]) for (const d of [0, .06, -.06, .12, -.12, .18, -.18]) { const x = r * Math.cos(a + d), z = r * Math.sin(a + d); if (freeAt(x, z)) return [x, z]; } return [2.6 * Math.cos(a), 2.6 * Math.sin(a)]; };
+  const due = () => !told.seki && !!told.yoru && !!done.entaku && CHAIN.every(g => done[g]) && People.all && !Ame.hold(), on = () => st > 0 || due();
+  const near = (k, d_ = RING[k]) => { const a = CAM + d_ * Math.PI / 180; for (const r of [2.66, 2.74, 2.56, 2.84, 2.46, 2.92, 2.36]) for (const d of [0, .06, -.06, .12, -.12, .18, -.18]) { const x = r * Math.cos(a + d), z = r * Math.sin(a + d); if (freeAt(x, z)) return [x, z]; } return [2.6 * Math.cos(a), 2.6 * Math.sin(a)]; };
   const files = () => told.seki || on() ? Math.hypot(me.x, me.z) < 14 ? ['sk', 'sk_d', ...(st === 2 ? ORDER.flatMap(k => [`r${k}`, `r${k}_d`]) : [])] : [] : [];
   const face = a => { const h = Math.atan2(me.z - a.z, me.x - a.x), d = Math.atan2(Math.sin(h - CAM), Math.cos(h - CAM)); a.h = CAM + clamp(d, -1.45, 1.45); }; // 絵は、手前むきから真横まで
   function gather(c) { // 目を閉じているあいだに、みんなが集まる
@@ -34,8 +34,8 @@ const Seki = (() => {
   function step(dt) {
     dk = calm ? dg : clamp(dk + Math.sign(dg - dk) * dt * 1.35, 0, 1); if (gleam > 0) gleam -= dt; if (sit) { sit += dt; if (me.path.length || me.mv > 0 || room !== 'entaku' || People.scene) up(); else if (sit > 9 && sayT <= 0 && !People.chat) { sit = 1; say(REST[++n % REST.length], 5); } }
     if (party) { for (const k in party) { const p = party[k]; if (p.hop > 0) p.hop -= dt; p.y = p.y0 + (p.hop > 0 && !calm ? Math.abs(Math.sin(p.hop / .42 * Math.PI)) * .09 : 0); if (!People.chat) face(p); } if (st === 3) { left = room === 'entaku' ? 0 : left + dt; if (Math.hypot(me.x, me.z) > 9 || left > 25) over(); } }
-    if (!st) { if (!Hagaki.on && due() && room === 'entaku' && chairs.every(c => c.ok) && sayT <= 0 && !People.chat && !People.scene && !People.busy && !People.actors.length && !People.thx && !Care.busy && !Bag.busy && !Bag.open && cam.view < 2 && cam.wide <= 0) { if ((wt += dt) > 1.6) { wt = 0; st = 1; People.visit(); say('レディが、やってきたようだ', 3.6); } } else wt = 0; }
-    else if (st === 1) { if (!Hagaki.on && People.rest[4] && !People.actors.length && room === 'entaku' && !People.chat && !People.busy && !Care.busy && !Bag.busy && !Bag.open && cam.view < 2) begin(); else if (!People.rest[4] && !People.actors.length && !People.busy) { st = 0; } }
+    if (!st) { if (!Hagaki.on && !Kiki.isOpen && due() && room === 'entaku' && chairs.every(c => c.ok) && sayT <= 0 && !People.chat && !People.scene && !People.busy && !People.actors.length && !People.thx && !Care.busy && !Bag.busy && !Bag.open && cam.view < 2 && cam.wide <= 0) { if ((wt += dt) > 1.6) { wt = 0; st = 1; People.visit(); say('レディが、やってきたようだ', 3.6); } } else wt = 0; }
+    else if (st === 1) { if (!Hagaki.on && !Kiki.isOpen && People.rest[4] && !People.actors.length && room === 'entaku' && !People.chat && !People.busy && !Care.busy && !Bag.busy && !Bag.open && cam.view < 2) begin(); else if (!People.rest[4] && !People.actors.length && !People.busy) { st = 0; } }
   }
   // ── すわる ──
   function sitDown() { if (sit) return; me.path = []; me.h = H_; sit = 1; Sound.put(); buzz(8); say(told.suwaru ? REST[++n % REST.length] : REST[0], 6); told.suwaru = 1; save(); }
@@ -47,7 +47,7 @@ const Seki = (() => {
     if (dk > 0) fx(F, 12, cam.x, cam.y, W / cam.s, H / cam.s, -46, [lerp(Math.hypot(W, H) / cam.s * .62, -1.4, ease(dk)), 1], [cam.x, cam.y]); }
   const line = k => st === 3 && party && PARTY[k] ? [[1, PARTY[k]]] : null;
   const view = () => { if (st !== 2 || !party) return null; if (focus) return { s: Math.min(W / 3.6, H / 5.4), x: dot(POS.x, .7, POS.z, RT), y: dot(POS.x, .7, POS.z, UP) }; return { s: Math.min(W / 6.9, H / 8.8), x: dot(0, .8, 0, RT), y: dot(0, .8, 0, UP) }; };
-  return { near, texts: () => [CALL, GIFT(), PARTY, REST], POS, SEE, files, step, sprites, effects, ev, view, line, up, at: k => party && party[k], unread: k => st === 3 && !!party && !heard[k], hear(k) { heard[k] = 1; }, get on() { return on(); }, get st() { return st; }, get sit() { return sit > 0; }, get party() { return party; }, skip() { over(); } };
+  return { near, RING, texts: () => [CALL, GIFT(), PARTY, REST], POS, SEE, files, step, sprites, effects, ev, view, line, up, at: k => party && party[k], unread: k => st === 3 && !!party && !heard[k], hear(k) { heard[k] = 1; }, get on() { return on(); }, get st() { return st; }, get sit() { return sit > 0; }, get party() { return party; }, skip() { over(); } };
 })();
 
 // ── 雨の日（12/31 管理人「1〜4、全部やろう」の3）：ときどき雨がふって、みんなが円卓に集まる。その日だけの話が聞ける。損をすることは、何も起きない ──
@@ -110,17 +110,17 @@ const Ame = (() => {
   function step(dt) {
     live += dt; const to = on ? 1 : 0; if (r !== to) r = calm ? to : clamp(r + Math.sign(to - r) * dt / 6, 0, 1); if (niji > 0) niji -= dt; if (wait > 0) wait -= dt;
     if (on) { age += dt; if (!force) left -= dt; if (calm_()) gather(dt); if (left <= 0 && !People.chat && kst !== 1 && !People.actors.length && !Object.keys(coming).length) stop(); else { if (!hush && age > 7 && !inn() && Object.keys(ring).length && sayT <= 0 && !People.chat) { hush = 1; say('みんな、円卓に集まっているようだ', 4.5); } talkAll(); } }
-    else { if (calm_() && sayT <= 0 && !Bag.busy && !Care.busy && !Bag.open && !Niwa.tool && cam.view < 2 && cam.wide <= 0 && !Hagaki.on && due()) start(); part(dt); }
+    else { if (!Yoru.held() && calm_() && sayT <= 0 && !Bag.busy && !Care.busy && !Bag.open && !Niwa.tool && cam.view < 2 && cam.wide <= 0 && !Hagaki.on && due()) start(); part(dt); }
     first = false; const c = People.chat; if (c && kst === 1 && c.i !== li) { li = c.i; const p = ring[c.k]; if (p && c.L[c.i]?.[0]) p.hop = .42; }
     for (const k in ring) { const p = ring[k], d = Math.hypot(me.x - p.x, me.z - p.z), a = c && c.k === p.k || !c && d < 1.7 ? Math.atan2(me.z - p.z, me.x - p.x) : Math.atan2(-p.z, -p.x), q = Math.atan2(Math.sin(a - CAM), Math.cos(a - CAM)), g = CAM + clamp(q, -1.45, 1.45); p.h += Math.atan2(Math.sin(g - p.h), Math.cos(g - p.h)) * Math.min(1, dt * 4); if (p.hop > 0) p.hop -= dt; p.y = Nav.h(p.x, p.z) + (p.hop > 0 && !calm ? Math.abs(Math.sin(p.hop / .42 * Math.PI)) * .09 : 0); }
   }
   function talkAll() { // 円卓に着いたら、みんなの話し声が聞こえてくる（1回の雨に、ひとつ）
-    if (kst || Hagaki.on || age < 6 || !inn() || Math.hypot(me.x, me.z) > 3.3 || sayT > 0 || People.chat || People.actors.length || Object.keys(coming).length || !calm_() || Bag.busy || Care.busy || Bag.open || cam.view > 1 || cam.wide > 0 || me.idle < .5) return; const ok = KAI.map((g, i) => i).filter(i => KAI[i].m.every(k => ring[k] || k === 1 && here(1))), u = ok.filter(i => !(used >> i & 1)), i = (u.length ? u : ok.length ? [ok[n % ok.length]] : [])[0]; if (i === undefined) { kst = 2; return; } kst = 1; li = -1; kai = i; People.guest(KAI[i].m[0], KAI[i].L.map(l => [...l]), () => { kst = 2; used |= 1 << i; kai = null; save(); People.ui(); }); }
+    if (kst || Hagaki.on || Kiki.isOpen || age < 6 || !inn() || Math.hypot(me.x, me.z) > 3.3 || sayT > 0 || People.chat || People.actors.length || Object.keys(coming).length || !calm_() || Bag.busy || Care.busy || Bag.open || cam.view > 1 || cam.wide > 0 || me.idle < .5) return; const ok = KAI.map((g, i) => i).filter(i => KAI[i].m.every(k => ring[k] || k === 1 && here(1))), u = ok.filter(i => !(used >> i & 1)), i = (u.length ? u : ok.length ? [ok[n % ok.length]] : [])[0]; if (i === undefined) { kst = 2; return; } kst = 1; li = -1; kai = i; People.guest(KAI[i].m[0], KAI[i].L.map(l => [...l]), () => { kst = 2; used |= 1 << i; kai = null; save(); People.ui(); }); }
   // 話す：その日の話 → ひとこと
   const unread = k => on && kst !== 1 && (k === 0 ? here(0) && !said.m && Object.keys(ring).length > 0 && !People.main(0) : (!!ring[k] || k === 1 && here(1) && Object.keys(ring).length > 0) && day[k] !== undefined && !said[k]);
   function line(k) {
     if (!on || !(ring[k] || k < 2 && Object.keys(ring).length)) return null; if (!unread(k)) { if (People.main(k) || People.more(k)) return null; const a = said['w' + k] = ((said['w' + k] ?? n) + 1) % 2; return { L: [[1, MORE[k][a]]] }; }
-    if (!k) return { L: MIKO.map(s => [1, s]), fin() { said.m = 1; save(); } }; const i = day[k]; return { L: [Mote.ask(n + k), ...TALK[k][i].L.map(l => typeof l === 'string' ? [1, l] : [...l])], fin() { said[k] = 1; h[k] = (h[k] | 0) | 1 << i; if (!told.kiki) { told.kiki = 1; setTimeout(() => { if (!People.chat && !People.scene) say('聞いた話が、本になった。袋から読める', 5); }, 1600); } if (!People.came.some(unread) && kst > 1 && !force) left = Math.min(left, seats() ? 90 : 25); save(); } };
+    if (!k) return { L: MIKO.map(s => [1, s]), fin() { said.m = 1; save(); } }; const i = day[k]; return { L: [...TALK[k][i].L.map(l => typeof l === 'string' ? [1, l] : [...l])], fin() { said[k] = 1; h[k] = (h[k] | 0) | 1 << i; if (!told.kiki) { told.kiki = 1; setTimeout(() => { if (!People.chat && !People.scene) say('聞いた話が、本になった。袋から読める', 5); }, 1600); } if (!People.came.some(unread) && kst > 1 && !force) left = Math.min(left, seats() ? 90 : 25); save(); } };
   }
   // ── 見た目：空と光をくもらせて、雨つぶと、虹を描く ──
   const tint = g => { if (r <= 0) return g; const q = ease(r), b = clamp((g.a[1] - .5) / .4, 0, 1), m = (a, c, t) => a.map((v, i) => lerp(v, c[i], t)); return { a: g.a.map((v, i) => v * lerp(1, [.80, .85, .93][i] + (1 - b) * .10, q)), l: Math.max(g.l, .62 * q), s: g.s * (1 - q), k: m(g.k, [g.k[0] * .86, g.k[1] * .90, g.k[2] * .95], q), c: m(g.c, [208 * (.55 + .45 * b), 213 * (.57 + .43 * b), 219 * (.62 + .38 * b)], q * .85) }; };
@@ -136,5 +136,178 @@ const Ame = (() => {
   function load(o) { on = false; r = 0; ring = {}; coming = {}; niji = live = 0; first = true; force = false; kst = 0; age = 0; said = {}; day = {}; wait = 120 + rnd() * 200; h = {}; n = o?.n | 0; end = +o?.e || 0; used = o?.u | 0; for (const k in o?.h || {}) if (TALK[k]) h[k] = o.h[k] & 3; if (o?.o > 5) { on = true; r = 1; left = Math.min(+o.o, LONG); age = 30; kst = o.k ? 2 : 0; for (const k in o.d || {}) if (TALK[k]) day[k] = o.d[k] & 1; for (const k of o.s || []) said[k] = 1; } }
   const pack = () => ({ n, e: end, u: used, h, ...(on && !force ? { o: Math.round(left), d: day, k: kst > 1 ? 1 : 0, s: Object.keys(said).filter(k => !/^w/.test(k)) } : {}) });
   return { TALK, MORE, KAI, MIKO, start, stop, step, put, free, line, unread, tint, sun, sky, rain, effects, view, load, pack, talks: k => (TALK[k] || []).map(x => ({ t: x.t, L: x.L.map(l => typeof l === 'string' ? [1, l] : l) })), heard: (k, i) => !!((h[k] | 0) >> i & 1), at: k => ring[k], lost(k) { delete coming[k]; if (!on) delete ring[k]; },
-    hold: () => on || ma() || Object.keys(ring).length > 0 || Object.keys(coming).length > 0, get next() { const L = People.came.filter(unread); return L.length ? L.sort((a, b) => People.close(a) - People.close(b))[0] : -1; }, get coming() { return Object.keys(coming).map(Number); }, get on() { return on; }, get r() { return r; }, get left() { return left; }, set left(v) { left = v; }, get n() { return n; }, set n(v) { n = v; }, get niji() { return niji; }, set niji(v) { niji = v; }, get kst() { return kst; }, set kst(v) { kst = v; }, set wait(v) { wait = v; }, set hold_(v) { r = v; }, set force(v) { if (v && !on) { start(1e9); force = true; } else if (!v && force) { left = 0; force = false; } }, get force() { return force; }, get party() { return ring; } };
+    hold: () => on || ma() || Object.keys(ring).length > 0 || Object.keys(coming).length > 0, get next() { const L = People.came.filter(unread); return L.length ? L.sort((a, b) => People.close(a) - People.close(b))[0] : -1; }, get coming() { return Object.keys(coming).map(Number); }, get on() { return on; }, get r() { return r; }, get left() { return left; }, set left(v) { left = v; }, get n() { return n; }, set n(v) { n = v; }, get niji() { return niji; }, set niji(v) { niji = v; }, get kst() { return kst; }, set kst(v) { kst = v; }, set wait(v) { wait = v; }, set hold_(v) { r = v; }, set force(v) { if (v && !on && !Yoru.on()) { start(1e9); force = true; } else if (!v && force) { left = 0; force = false; } }, get force() { return force; }, get party() { return ring; } };
+})();
+
+// ── ナメレスの夜（1/1 管理人「10人揃ったらナメレスに挑む進行に」）：10人がそろうと、はじめてその名前が出る。したくを手伝う → 3人を送りだす → 灯りをともして待つ → 負けて帰る → 手当て → こんどは椅子を壊して出ていく → 椅子を直して待つ → 勝って、朝が来る → 人形の席 ──
+// 人形は戦わない。送りだして、待って、直す。だれを選んでも、損も得もない。1回目はかならず負ける（失うものは、何もない）
+// 夜の王ナメレスのこと（名前・膝をついたあとに大剣を抜いて立ち上がる）は神攻略wiki。せりふは仮のもの
+const YORU = (() => {
+  const S = k => 10 + k, N = (s, e) => [0, s, e];
+  return {
+    // 10人がそろった夜
+    c1: won => [N('みんなが、円卓をかこんでいる'), [S(2), 'うむ。……みな、そろったな'], [S(9), '十人が、いちどに円卓をかこむ。……記録のうえでは、はじめてのことなのだよ'], [S(4), '人形さんも、こちらへ。……あなたにも、聞いてほしいのです'], [S(1), 'そろったら、話すと決めていた。……夜の、いちばん奥にいるもののことだ'],
+      [S(7), 'あの子にはね、名前がないの。……だから、みんな、こう呼ぶわ'], [S(10), '夜の王、ナメレス。……と'], N('灯りが、いっせいに、ゆれたようだ', 'yure'), [S(3), '……いまのは、風だ。……風だと、思っておけ'], [S(8), '……まだ、だれも、勝ったことがない'], ...(won ? [[S(9), 'だが、きみの読む日記には、もう、勝った夜が書いてあるね。……心づよい話だよ']] : []),
+      [S(6), 'それが、どうした。……私は行く。とうに、決めている'], [S(5), 'へへ。ひとりも、しりごみしねえのな。……もちろん、おれもだぜ'], [S(1), '人形。……したくを、手伝ってくれるか。みなの分だ'], N('人形は、胸をはって、うなずいた', 'nod'), [S(4), 'では、それぞれの場所で、お待ちしていますね']],
+    // したく：ひとりに、小さな頼みごとをひとつ
+    shi: {
+      1: ['ひとつ、頼みがある。鉤爪の綱だ。……結び目が、ゆるんでいる', 'いつもは、自分で結ぶ。……だが、今夜のは、おまえに結んでほしい', N('人形は、四つの手で、きゅっと、かたく結んだ', 'fit'), '……いい結び目だ。どこまで行っても、ここと、つながっている気がする', '足がすくんだら、この結び目を、にぎることにする。……ありがとう'],
+      2: ['うむ、来てくれたか。盾を、みがいてほしいのだ', '自分の顔を、映したいのではない。……今夜、映したいのは、べつのものでな', N('人形は、布で、まるく、まるく、みがいた', 'fit'), 'おお……。灯りが、映っている。きみの顔も、いっしょにな', 'これでいい。盾の内がわに、帰る場所がある。……わたしは、けっして、下がらぬよ'],
+      3: ['……ちょうどいい。矢を、数えてくれ。おれが数えると、いつも、一本足りない', N('人形は、矢を、一本ずつ、ならべていった', 'koto'), '……三十と、もう一本？　……その細いのは、おまえが削ったのか', '枝だな。まっすぐだ。……羽根まで、ついてる', '……これは、最後まで、とっておく。外せない矢が、一本あるのは、いい'],
+      4: ['お待ちしていました。……髪を、たばねていただけますか。手が、すこし、ふるえてしまって', N('人形は、長い指で、ていねいに、髪をたばねた', 'fit'), 'ふしぎですね。……あなたがさわると、ふるえが、止まるのです', 'わたしは、ずっと、ここで見送るほうでした。……だから、知っています', '待つのは、行くのとおなじくらい、こわいのだと', 'それを、あなたに、おねがいするのですね。……ありがとう、人形さん'],
+      5: ['おう、こっちだ。……したくっつってもな、おれは、こぶしがありゃあ、それでいい', 'けどよ、ひとつだけ。この酒、あずかっといてくれ。とっておきの、一本だ', N('人形は、酒のびんを、だいじに、かかえた', 'nod'), '帰ったら、みんなで飲むんだ。……いいか、勝っても、負けてもだぞ', '飲みてえ酒が、待ってる。……それだけで、足ってのは、帰るほうを向くもんさ'],
+      6: ['来たか。……竪琴の弦が、一本、切れた。張れ', N('人形は、新しい弦を、そっと、張りなおした', 'fit'), '……うむ。前より、いい音だ。……なぜ、おまえが、うれしそうな顔をする', 'よいか。私が出ているあいだ、海の音を、聞いておけ。……私の、かわりにだ', '音が聞こえるかぎり、私は帰る。……忘れるな。命令だ'],
+      7: ['あら、いらっしゃい。……あなたに、ほしいものがあるの。木くずを、ひとつまみ', '椅子を直すときに出る、あれよ。……ええ、それ。あなたの、手のひらの', N('人形は、手のひらの木くずを、小さな袋に入れた', 'koto'), 'おまもりにするの。どんな魔法より、よく効くわ。……「こわれても、もとどおり」っていう、おまじない', '夜の奥は、とっても、さむいの。……でも、これは、あたたかいわね'],
+      8: ['……来たか。……この絵を、円卓の壁に、かけておいてほしい', '……夜の奥の、空だ。……だが、まだ、色がない。……あそこには、朝が、来たことがない', N('人形は、まっ白な空の絵を、そっと、うけとった', 'nod'), '……朝の色を、見てきたら、塗る。……だから、あけておく', '……塗るときは、となりに、いてくれ。……おまえの見た色も、聞きたい'],
+      9: ['よく来てくれた。したく、というより、相談なのだがね。……このページを、見てくれたまえ', '夜の王、ナメレス。……わかっていることを、ぜんぶ書いた。見てのとおり、まっ白だ', N('人形は、ページのすみに、小さな円卓の絵をかいた', 'koto'), 'ほう。……これは、円卓だね。そうか。夜のことはわからなくとも、帰る場所は、わかっている', 'うむ、じつに、りっぱな資料だ。……地図というのは、まず、家からかくものなのだよ'],
+      10: ['……お待ちしていました。灯りを、ひとつ、えらんでいただけますか', 'みなさんが出ているあいだ、ずっと、ともしておく灯りです。……わたしには、えらべなくて', N('人形は、いちばん小さな灯りを、指さした', 'nod'), 'まあ。……いちばん、小さいのを。……消えそうなものほど、放っておけないのですね。あなたは', 'いつもは、帰らない人のために祈ります。……今夜は、帰ってくる人のために、祈りますね'],
+    },
+    // 1回目：だれを送りだすか
+    s1: [N('みんなが、円卓に、もどってきた'), [S(2), 'したくは、すんだ。……おかげで、みな、いい顔をしている'], [S(9), '出るのは、三人。のこりは、灯りをまもる。……昔からの、決まりでね'], [S(6), '私だ。……私に、決まっている'], [S(5), 'おれだって言ってんだろ！'], [S(1), '……このとおりでな。人形、おまえが決めてくれ。……おまえのえらんだ三人なら、だれも、文句は言わない'], N('だれを、送りだそう', 'erabu')],
+    s1b: [N('人形は、三人の手を、ひとつずつ、にぎった', 'nod'), N('六つの椅子は、きちんと、ならんだままだ'), N('今夜は、だれも、椅子を壊さないようだ')],
+    pick: { 1: '……ああ。おれで、いいんだな', 2: '承知した。きみのえらんだ盾だ。……はじぬ働きを、してこよう', 3: '……いい目だ。的をえらぶのが、うまい', 4: 'はい。……行ってまいります。そんな顔を、しないでください', 5: 'へへっ、見る目があるじゃねえか！　まかせとけ', 6: '当然だ。……私をえらばぬなら、しかるところだったぞ', 7: 'あら、わたし？　……ふふ。おめかし、していかなくちゃ', 8: '……わたしで、いいのか。……わかった', 9: 'ほう、わたしかね。……では、白いページを、うめに行くとしよう', 10: '……はい。お役目、たしかに、お受けします' },
+    bye: { 1: '灯りを、見ていてくれ。……それだけで、いい', 2: '風がいい。……翼が、よくひらく。留守を、頼んだぞ', 3: '……冷えるぞ。中で、待っててもいいんだからな', 4: '時計を、持っていきます。……あなたと、おなじ時間のままで', 5: 'じゃあな！　酒、先に飲むんじゃねえぞ！', 6: 'ふりむかぬぞ。……ふりむいたら、行けなくなる。……なんでもない。忘れろ', 7: '夜に、ごあいさつしてくるわ。……いい子で、待っていてね', 8: '……行ってくる。……花に、水を、頼む', 9: '手帳は、置いていくよ。……つづきを書くために、帰ってくるのだからね', 10: 'あなたの上に、灯りがありますように。……行ってまいります' },
+    b1: [N('三人が、丘の先に立った'), N('人形は、四つの手を、いっぱいにふった', 'nod')],
+    // 待つ夜
+    w1: {
+      1: ['……待つというのは、長いな。……剣を振っているほうが、ずっと楽だ', 'おまえは、いつも、こうしていたのか。おれたちが、出ていくたびに', N('人形は、こくりとうなずいた', 'nod'), '……そうか。……知らなかった。つぎからは、もうすこし、急いで帰る'],
+      2: ['見張りには、なれている。……だが、今夜は、耳まで、とぎすましてしまうな', '羽根の下に、入るか。……風よけくらいには、なる', N('人形は、羽根の下に、ちょこんと、おさまった', 'nod'), 'うむ。……まもるものが、そばにあると、夜も、いくらか短い'],
+      3: ['……しっ。……いや、波だ。……さっきから、波の音まで、足音に聞こえる', '夜の奥にいるとな。灯籠の灯りが、針の先みたいに見えるんだ', '小さくても、見まちがえたことはない。……おまえのつけた灯りは、すこし、あたたかい色をしてる'],
+      4: ['お茶を、持ってきました。……三つ、多めに。すぐ、飲めるように', N('人形は、湯気のたつ器を、そっと、手でかこんだ', 'nod'), '冷めてしまったら、いれなおせばいいのです。……何度でも', 'あなたが、椅子にしてきたことと、おなじですね。……わたし、ずっと、見ていましたから'],
+      5: ['くそっ、じっとしてるのは、性に合わねえ。……なあ、なんか、壊れたもん、ねえか', '……ねえよな。今夜は、だれも、なんにも、壊さなかったもんな', 'まあいいや。……ここに、いろよ。おまえの、こつこついう音、聞いてると、落ちつくんだ'],
+      6: ['……おそい。……波が、もう、三百と、二つだ', '数えてなど、いない。……聞こえただけだ', N('復讐者は、人形のマントのはしを、ぎゅっと、にぎっている'), '……はなれるな。……寒いのだ。……木は寒くならん、などと言うなよ'],
+      7: ['ねえ、お人形さん。待っているあいだに、いいことを教えてあげる', 'だれかを待つ灯りはね、ふつうの灯りより、ずっと遠くまで、とどくのよ', 'ほんとうよ。……だから、わたしたち、いつも、まいごにならなかったでしょう？'],
+      8: ['……暗い。……何も、描けない。……だが、見ている', '……おまえの灯りで、ここだけ、色がある。……草の、緑。……マントの、赤', '……夜の中で、最後まで、のこる色は、何だと思う', '……その、赤だ。……だから、目を、はなせない'],
+      9: ['計算では、そろそろ、帰ってくる時刻なのだがね。……計算が、まちがっているのだ、きっと', '……正直に言おう。こわくて、計算が、できないのだよ。……学者、失格だね', N('人形は、学者の手を、ぽんぽんと、たたいた', 'nod'), '……ありがとう。……うむ。きみの手のあたたかさは、計算が、いらないね'],
+      10: ['……祈っていました。……でも、ことばが、とちゅうで、なくなってしまって', 'あなたは、いつも、どうやって待っているのですか', N('人形は、灯籠を指さして、それから、自分の胸を指さした', 'nod'), '……灯りを、ともして。……信じて、いる。……ええ。それは、祈りと、おなじです'],
+    },
+    w1b: { 1: '……灯りは、消えていないな。……よし', 2: 'うむ。まだだ。……だが、かならず来る', 3: '……まだだ。……聞こえたら、教える', 4: 'だいじょうぶ。……だいじょうぶです', 5: '……もうちょいだ。……もうちょい', 6: '……そこに、いろ', 7: '星が、すこし、動いたわ', 8: '……見ている', 9: '……もう一度、計算してみよう', 10: '……祈りの、つづきを' },
+    lose: { 1: '……すまない。……とどかなかった', 2: '……負けた。……だが、三人とも、歩いて帰ってきたぞ', 3: '……射る間も、なかった。……あの一本は、まだ、ここにある', 4: '……ただいま、もどりました。……だめでした', 5: '……へへ。……こてんぱんだ。……笑えねえや', 6: '……何も、言うな。……何も、言うな……', 7: '……こわい夜だったわ。……あなたの灯りが見えるまで、ずっと', 8: '……膝を、ついた。……終わったと、思った。……そこからが、夜だった', 9: '……「終わり」と、書いてしまったのだよ。……早すぎた', 10: '……祈る声も、とどきませんでした。……でも、灯りだけは、見えていました' },
+    kae: { 1: '……よく、帰ってきた。……中へ、入ろう', 2: 'わたしの翼に、つかまれ。……三人くらい、なんでもない', 3: '……歩けるか。……肩を、貸す', 4: 'おかえりなさい。……さあ、お茶が、はいっていますよ', 5: 'ばかやろう、帰ってくりゃ、上等だ！　……ほら、酒だ、酒', 6: '……おそい。……心配など、していない。早く、中へ入れ', 7: 'おかえりなさい。……冷えたでしょう。いらっしゃい', 8: '……帰って、きた。……それで、いい', 9: '三人とも、そろっている。……それが、いちばん大事な記録だよ', 10: '……ああ。帰ってきて、くださった。……それだけで、じゅうぶんです' },
+    // 手当て
+    te: {
+      1: [N('人形は、ほどけかけた綱を、もういちど、結びなおした', 'fit'), '……結び目は、切れなかった。……何度も、これをにぎったよ', '膝をついたんだ、あいつは。……勝ったと、思った。……そうしたら、大剣を抜いて、立ち上がった', '負けた夜が、こんなに静かなのは、はじめてだ。……だれも、責めない。おまえも', '……席が、あたたかい。……おまえ、ずっと、あたためていたのか'],
+      2: [N('人形は、みだれた羽根を、一枚ずつ、ととのえた', 'fit'), 'すまぬな。……盾も、傷だらけにしてしまった。せっかく、みがいてくれたのに', 'だが、見てくれ。まんなかだけ、傷がない。……きみが、いちばんみがいてくれた所だ', N('人形は、そこを、もういちど、そっと、ふいた', 'nod'), '……負けて帰っても、手当てをしてくれる者がいる。……ならば、何度でも、立てるというものだ'],
+      3: [N('人形は、弓の弦をゆるめて、指に、布をまいた', 'fit'), '……指か。……気づいてたのか。だれにも、言ってないのに', '狙いは、外してない。……夜そのものを、射ってるみたいだった', '……つぎは、外さない。……そう言うたびに、おまえは、うなずくよな', N('人形は、うなずいた', 'nod'), '……ほらな。……だから、おれは、また行けるんだ'],
+      4: [N('人形は、みだれた髪を、もういちど、ていねいにたばねた', 'fit'), '……ほどけてしまいました。せっかく、結んでいただいたのに', '膝をついたあとに、あの人は、立ち上がったのです。……わたし、時計を見てしまいました', '止まって、いませんでした。……ほら。あなたと、おなじ時間のままです', '……もうすこし、そうしていてください。……こんなに、安心するなんて'],
+      5: [N('人形は、あずかっていた酒を、杯に、なみなみとついだ', 'koto'), '……おう。……約束だもんな。負けても、飲むって', N('無頼漢は、ひとくち飲んで、しばらく、だまっていた'), '……うめえ。……くそ。負けた酒が、こんなにうめえのは、おまえのせいだぞ', 'のこりは、とっとけ。……つぎは、勝って飲む'],
+      6: [N('人形は、よごれた服のすそを、そっと、はらった', 'fit'), '……払えとは、言っていない。……いや。つづけろ', '弦が、切れた。……のこったのは、おまえの張った、一本だけだ', '私は、くやしい。……くやしいのだ。……だれにも、言うな', N('人形は、だまって、となりに、しゃがんだ', 'nod'), '……うむ。……そこに、いろ。……命令ではない。……頼んでいる'],
+      7: [N('人形は、冷えた手に、あたたかい器を、にぎらせた', 'koto'), 'ふふ……。あったかい。……指のさきが、もどってきたわ', 'おまもりね、ちゃんと効いたのよ。……だって、ほら。こわれたけれど、帰ってきたもの', 'あの子ね、とっても、さびしい目をしていたわ。……だれにも、待っていてもらえない目', '……わたしたちには、あなたがいる。……ちがいは、それだけかもしれないわね'],
+      8: [N('人形は、刀のよごれを、布で、ゆっくりとぬぐった', 'fit'), '……礼を言う。……手が、まだ、動かない', '……空は、最後まで、黒かった。……絵は、まだ、塗れない', N('人形は、壁の、白い空の絵を、指さした', 'nod'), '……ああ。……まだ、あいている。……なら、また、行ける'],
+      9: [N('人形は、あずかっていた手帳を、そっと、さしだした', 'nod'), '……まもっていて、くれたのだね。……さて、何と書こうか', '「膝をついても、終わりではない」。……これは、あの者の、強さの記録だ', N('人形は、学者のことも、そっと、指さした', 'nod'), '……わたしも、かね？　……膝をついても、終わりではない。……なるほど。たしかに、そのとおりだ'],
+      10: [N('人形は、小さな灯りを、葬儀屋の前に、そっと置いた', 'koto'), '……これは。……消えずに、いたのですね。いちばん、小さな灯りが', 'わたしは、あの夜の中で、祈りかけて、やめました。……お別れのことばに、なってしまいそうで', 'でも、この灯りを見て、わかりました。……まだ、言っていないことばが、あるのです', '「ただいま」、です。……つぎは、ちゃんと、笑って言いますね'],
+    },
+    teb: { 1: '……だれも、責めやしない。……おれも、何度も負けた', 2: '生きて帰った。……それを、勝ちとよんでも、よいと思うのだ', 3: '……先に、あいつらを、みてやってくれ', 4: 'お茶を、いれておきますね。……手当てを、おねがいします', 5: '……なあ、なんか、ひっかかるんだよな。……なんだっけな', 6: '……私はいい。あの三人を、みてやれ', 7: '傷薬を、こねておくわ。……あなたの手が、いちばん効くけれど', 8: '……しずかに、しておいて、やろう', 9: '記録は、あとだ。……いまは、きみの手のほうが、必要だよ', 10: '……祈りは、とどいていました。……三人とも、ここにいますから' },
+    tec: { 1: '……もう、だいじょうぶだ。……ありがとう', 2: 'うむ。羽根が、かるくなった。……すまぬな', 3: '……もう、痛くない。……うそじゃない', 4: 'もう、ふるえていません。……あなたの、おかげです', 5: '……へへ。もう、笑えるぜ', 6: '……もう、よい。……よいが、まだ、そこにいろ', 7: 'すっかり、あたたまったわ。……ありがとう', 8: '……手が、動くように、なった', 9: '字が、まっすぐ書けるようになったよ。……ありがとう', 10: '……落ちつきました。……あなたの、灯りのおかげです' },
+    // 2回目：椅子を、壊していく
+    c2: [N('しばらく、だれも、何も言わなかった'), [S(5), '……なあ。ずっと、ひっかかってたんだがよ'], [S(5), '今夜、だれも、椅子を壊してねえよな'], N('みんなが、六つの椅子を見た'), [S(9), '……ほんとうだ。記録をはじめてから、一度もなかったことだよ'], [S(4), 'みなさん、きちんと、していましたものね。……おとなしすぎる、くらいに'], [S(3), '……かたくなってたな。おれたち'], [S(2), 'うむ。あれは、帰りを信じている者の、出かたではなかった'],
+      [S(7), 'ふふ。……壊していくのはね、「あとは、おねがい」っていう、おまじないだったのよ'], [S(6), 'ばかばかしい。……だが、たしかに、調子が出なかった'], [S(1), '……人形。……その。……また、壊していっても、いいだろうか'], N('人形は、六つの椅子を、ゆっくりと、見まわした', 'nod'), N('それから、木づちを、高くかかげてみせた', 'koto'), [S(5), 'へへっ……！　そうこなくっちゃな！'], [S(10), '直してくださる人が、いる。……だから、わたしたちは、安心して行けるのですね'], [S(8), '……もう一度、行こう。……つぎは、だれだ'], N('だれを、送りだそう', 'erabu')],
+    c2b: [N('のこる者は、先に、丘の見張りに立つようだ')],
+    bye2: { 1: '直った椅子に、すわりに帰る。……約束だ', 2: 'すまぬが、派手にやらせてもらうぞ。……あとを、頼む', 3: '……つぎは、外さない。……見てろ', 4: 'ふふ。……では、えんりょなく、壊してまいりますね', 5: 'よっしゃあ！　いちばん、でけえ音、立ててやるぜ！', 6: '直しておけ。……私の席を、いちばん先にだ', 7: 'ふふ。とびきり、にぎやかに、壊していくわね', 8: '……では、ころがる。……よく、見ていてくれ', 9: '壊れ方は、観察ずみだ。……直し方のほうは、きみに、まかせるよ', 10: '椅子のことは……。今夜は、あやまりません。……おねがいします' },
+    w2: {
+      1: ['……ことり、ことり、と。……椅子のはまる音は、いい音だな', '夜の中でも、ときどき、あの音を思い出す。……帰る場所の、音だ', 'あいつらも、いまごろ、思い出している。……そう思う'],
+      2: ['うむ。派手に、やっていったな。……あれでこそだ', '心配は、しておらぬ。……いや、している。しているが、さっきとは、ちがうのだ', '今夜は、きみがいそがしい。……それだけで、みな、帰ってくる気がするではないか'],
+      3: ['……さっきより、風がいい', '椅子を壊して、走って出ていった。……いつもの、夜だ', '……いつもの夜なら、あいつらは、負けない。……おまえが、待ってるからな'],
+      4: ['みごとに、壊れましたね。……ふふ。なんだか、ほっとしてしまいました', 'あなたが直しているのを見ると、わたしも、だいじょうぶだと思えるのです', '直るものは、こわくない。……あなたが、教えてくれたのですよ'],
+      5: ['がははは！　見たかよ、あの、ふっとび方！', '……おれも、行きたかったなあ。……いや、いいんだ。待つのも、仕事だ', 'おまえが、何十回も、やってきた仕事だもんな。……すげえよ、おまえは'],
+      6: ['手を、止めるな。……私の席は、脚を、まちがえるなよ', '……さっきの夜は、こわかった。いまは、こわくない。……なぜだろうな', 'おまえが、いつもどおりだからだ。……ほめている。つづけろ'],
+      7: ['聞こえる？　夜が、ざわざわしているわ。……椅子の音に、びっくりしたのね', 'あの子は、きっと、知らないのよ。……こわれても、また、すわれるってこと', 'だれかが、教えてあげなくちゃね。……ふふ。だから、教えに行ったのよ'],
+      8: ['……木くずが、舞っていた。……灯りに、光って、きれいだった', '……描いておいた。……椅子を直す、おまえだ', '……この絵には、朝の色は、いらない。……もう、明るい'],
+      9: ['記録。椅子、六つ全壊。……じつに、みごとな壊れっぷりだ', 'しかし、ふしぎだね。……おなじ夜で、おなじ相手だというのに、もう、こわくないのだよ', '変わったのは、ひとつだけ。……きみに、仕事があることだ。これは、大発見かもしれないよ'],
+      10: ['壊れる音が、鐘のように聞こえました。……おかしいでしょうか', 'さっきの夜は、お別れのしたくのようでした。……いまは、ちがいます', 'これは、「ただいま」の、したくです。……ね、そうでしょう'],
+    },
+    w2b: { 1: '……つづけてくれ。……いい音だ', 2: 'うむ。よい夜だ。……よい夜に、なる', 3: '……風が、変わった', 4: 'お茶は、もう、いれてあります。……三つ、多めに', 5: 'へへ。……帰ってきたら、酒だ、酒', 6: '……早く、帰ってこい。……ひとりごとだ', 7: 'もうすぐよ。……もうすぐ', 8: '……空を、見ている', 9: '計算では、もうすぐだ。……今度は、信じてよさそうだよ', 10: '……おかえりなさい、の、練習をしています' },
+    // 朝
+    b2: [N('朝の光の中に、三つの影が立っている')],
+    win: { 1: '……帰ったぞ。……勝った。……勝ったんだ', 2: '打ち勝ったとも！　……見よ、羽根の先まで、朝の色だ', 3: '……最後の一本。……当たったよ。……おまえの、矢だ', 4: 'もどりました！　……ああ、髪が、また。……ふふ、もう、いいのです', 5: 'うおおお！　勝った勝った勝ったぁ！　……酒だ！　あの酒、出せ！', 6: '……勝った。……見ろ。……私を、見ろ。……ほめろ！', 7: 'うふふ……。ねえ、見て、お人形さん。……夜が、ねむったわ', 8: '……見た。……朝の、色を。……早く、塗りたい。……となりに、来てくれ', 9: '記録だ、記録！　日付と、天気……天気は、晴れだ！', 10: '……お祈りは、さいごに、「ありがとう」に、なりました' },
+    oka: { 1: '……ああ。……よく、帰ってきた', 2: 'みごとだ！　……いかん、翼が、勝手にひらいてしまう', 3: '……波じゃない。……足音だ。ちゃんと、三つ', 4: 'おかえりなさい。……おかえりなさい……！', 5: 'やりやがった……！　やりやがったぞ、あいつら！', 6: '……おそい。……おそいぞ、ばかもの……', 7: '朝って、こんな匂いだったのね。……おかえりなさい', 8: '……空に、色が、ある', 9: '……すまない。字が、にじんで、書けないのだよ', 10: '……はい。……はい。……おかえりなさい' },
+    b2b: [N('人形は、四つの手を、ぜんぶあげて、とびはねた', 'hop'), N('長い、長い夜が、明けたようだ', 'asa'), [S(4), '人形さん。……あなたが待っていてくれたから、みんな、帰ってこられたのですよ']],
+    tada: { 1: '……ただいま', 2: 'ただいま、もどったぞ', 3: '……ただいま', 4: 'ただいま、人形さん', 5: 'ただいまだ、相棒！', 6: '……ただいま。……言ってやったぞ', 7: 'ただいま、お人形さん', 8: '……ただいま', 9: 'ただいま。……いいことばだね、これは', 10: '……ただいま、もどりました' },
+    b2c: [N('人形は、ひとりずつ、ぎゅっと、手をにぎった', 'nod')],
+    // そのあとの、ふだんの話
+    ato: { 1: 'あの夜のことは、いまも夢に見る。……最後に、いつも、おまえの灯りが出てくる', 2: '盾をみがくたびに、あの夜を思い出す。……灯りが、映るからな', 3: '……おまえの削った矢は、とってある。……おまもりだ', 4: 'あの朝の空を、忘れられません。……また、いっしょに見てくださいね', 5: 'あの酒びんな、捨ててねえんだ。……花でも、生けといてくれよ', 6: 'あの朝は、まぶしかった。……目から水が出たのは、そのせいだ。……忘れろ', 7: 'おまもりの木くずね、いまも、ポケットにいるのよ', 8: '……空の絵は、塗りおえた。……すみに、おまえも、描いた', 9: 'ナメレスのページは、もう、白くないよ。……いちばん下に、きみの名前も、書いておいた', 10: 'いちばん小さな灯りは、いまも、ともっています。……もう、消えそうには、見えませんね' },
+  };
+})();
+const Yoru = (() => {
+  const S = k => 10 + k, $ = i => document.getElementById(i), W_ = k => People.WHO[k], UE = 1.6; // UE＝丘の先の高さ
+  const TIP = [-.1, -24.55], SOTO = [-1.9, -28.4], MAE = [[-1.35, -22.3], [.05, -22.75], [1.35, -22.35]], ME = [.25, -20.3], SEATS = [[2.62, -.25], [1.60, 2.30], [-2.52, .42], [.30, 2.86]];
+  const MIHARI = [[-3.1, -20.6], [3.3, -21.4], [-2.3, -18.3], [3.1, -18.7], [-3.2, -22.9], [1.5, -17.6], [4.1, -20.0]]; // 丘の見張り：のこった人が立つ所
+  let st = 0, ok = {}, hear = {}, mem = {}, team = [], lit = [1, 1, 1, 1], gone = [1, 1, 1, 1]; // st＝1 したく 3 灯りをともして待つ 4 手当て 5 椅子を直して待つ。mem＝読みかえすために、だれに何を聞いたか
+  let act = '', party = null, stage = null, lock = 0, cf = null, Q = [], dk = 0, dg = 0, sky = null, to = null, rate = 0, deep = 0, asa = 0, mt = 0, wt = 0, idle = 0, pale = 0, need = 0, due_ = false, dt_ = 0, sel = [], lis = null, yobi = [], shizu = false; // yobi＝これから歩いて入ってくる人
+  const on = () => st > 0 || !!act, held = () => on() || due_, rest = () => ORDER.filter(k => !team.includes(k)), later = (t, f) => { Q.push({ t, f }); }, all = o => ORDER.every(k => o[k]), n_ = o => ORDER.filter(k => o[k]).length;
+  const check = () => !told.yoru && !st && !act && !!done.entaku && CHAIN.every(g => done[g]) && People.all && !Ame.hold(), won = () => Senseki.runs().some(r => r.lordId === 'final' && r.result === 'win');
+  const bira = () => sayT <= 0 && !Kiki.isOpen && !Bag.open && !People.chat && !People.scene && !People.busy && !People.actors.length && !Care.busy && !Bag.busy && !Niwa.tool && cam.view < 2 && cam.wide <= 0 && !Hagaki.on, still = () => room === 'entaku' && chairs.every(c => c.ok) && !carry.length && !People.thx && Math.hypot(me.x, me.z) < 4.2 && bira();
+  // ── 場面づくり ──
+  const put = (k, g, x, z, h = CAM) => { party[k] = { k, n: W_(k).n, room: g, x, z, y: Nav.h(x, z), h, hop: 0 }; }, rs = L => L.flatMap(k => [`r${k}`, `r${k}_d`]);
+  function spot(x, z, used) { for (let r = 0; r < 3; r += .2) for (let i = 0; i < (r ? 14 : 1); i++) { const a = i / 14 * TAU, x1 = x + Math.cos(a) * r, z1 = z + Math.sin(a) * r; if (freeAt(x1, z1) && areaAt(x1, z1) === 'oka' && !used.some(u => Math.hypot(u[0] - x1, u[1] - z1) < .95)) { used.push([x1, z1]); return [x1, z1]; } } return [x, z]; }
+  function hill(L, used = [TIP.slice(), ...MAE.map(p => p.slice()), ME.slice()]) { const P = MIHARI.map(p => spot(...p, used)); L.forEach((k, i) => put(k, 'oka', ...P[i % P.length])); } // のこった人は、丘で見張り
+  function meAt(x, z, h) { const n = Nav.near(x, z); if (n >= 0) { x = gx(n % GN); z = gz(n / GN | 0); } me.x = x; me.z = z; me.y = Nav.h(x, z); me.h = h; me.path = []; me.det = null; }
+  function ring(move, mae) { party = {}; const R = { ...Seki.RING }; if (mae) [314, 66, 287].forEach((d, i) => { const j = ORDER.find(k => R[k] === d); R[j] = R[team[i]]; R[team[i]] = d; }); /* 手当ての時は、帰ってきた3人を手前に */ for (const k of ORDER) put(k, 'entaku', ...Seki.near(k, R[k])); if (move) meAt(2.72 * Math.cos(CAM + .56), 2.72 * Math.sin(CAM + .56), CAM + Math.PI); }
+  const stop = () => { halt(); me.path = []; me.det = null; me.ham = me.goHam = me.want = -1; me.bow = 0; hold = null; showStick(); keys.clear(); Bag.close(1); Niwa.close(); if (cam.view === 2) setView(cam.back); };
+  function cut(setup, then) { // 暗くして、場面をかえて、また明るくする
+    lock = 1; stop(); dg = 1; const c = cf = { setup, then, ok: 0, did: 0, t: 0 }; Promise.all([...new Set(rs(ORDER))].map(n => load1(n).catch(() => load1(n).catch(() => 0)))).then(() => { c.ok = 1; }); }
+  const talk = (k, L, fin) => People.guest(k, L.map(l => typeof l === 'string' ? [1, l] : [...l]), fin);
+  // ── 流れ ──
+  function first() { act = '1'; sky = 22.5; to = null; say('空が、きゅうに、暗くなったようだ', 3.6); Sound.door(); later(3.9, () => { stage = 'ring'; cut(() => ring(1), () => talk(4, YORU.c1(won()), () => cut(() => { party = null; stage = null; sky = null; }, () => { st = 1; ok = {}; act = ''; save(); People.ui(); say('みんなの、したくを手伝おう', 4.5); }))); }); }
+  function send() { act = '2'; sky = 22.5; to = null; say('みんなが、円卓に、もどってくるようだ', 3.4); Sound.door(); later(3.7, () => { stage = 'ring'; cut(() => ring(1), () => talk(2, YORU.s1, toHill)); }); }
+  function toHill() { stage = 'hill'; cut(() => { party = {}; hill(rest()); team.forEach((k, i) => put(k, 'oka', ...MAE[i])); meAt(...ME, CAM + Math.PI); }, () => talk(team[0], [YORU.b1[0], ...team.map(k => [S(k), YORU.bye[k]]), YORU.b1[1]], go)); }
+  const top_ = Nav.h(...TIP), leap = (x, z, y, up, sec) => ['leap', x, z, y, up, sec];
+  function go() { act = 'go'; lock = 1; stage = 'tip'; team.forEach((k, i) => { const p = party[k]; delete party[k]; People.away.add(k); People.actors.push({ ...People.actor(k, p.x, p.z, [['go', ...TIP], leap(...SOTO, -5, 2.3, 1.15), ['gone']], .3 + i * .75), h: p.h }); }); People.settle(); } // 丘の先から、夜へとびだしていく
+  function night() { st = 3; stage = null; lock = 0; hear = {}; lit = [0, 0, 0, 0]; gone = [0, 0, 0, 0]; idle = 0; People.settle(); save(); People.ui(); act = 'n'; say('三つの影が、夜の奥へ、消えていった', 4);
+    later(4.4, () => { Sound.mekuru(); [3, 2, 1, 0].forEach((i, n) => later(.2 + n * .4, () => { gone[i] = 1; const s = Care.S.oka[i]; puffs.push({ x: s.x, y: s.y + .8, z: s.z, t: 0, r: .26, s: rnd() }); })); say('風が吹いて、灯籠の灯りが、みんな消えたようだ', 4.6); }); later(9.4, () => { act = ''; say('帰り道が見えるように、灯りをともそう', 4.8); }); }
+  function light(i) { if (lit[i] || st !== 3) return; lit[i] = 1; idle = 0; const s = Care.S.oka[i], n = lit.filter(v => !v).length; Sound.put(); buzz([10, 30, 14]); setTimeout(() => Sound.flower(0), 160); for (let j = 0; j < 3; j++) puffs.push({ x: s.x + (rnd() - .5) * .4, y: s.y + .5 + j * .15, z: s.z + (rnd() - .5) * .4, t: -j * .05, r: .30, s: rnd() }); say(n ? `あと、${['', 'ひとつ', 'ふたつ', 'みっつ'][n]}` : '帰り道に、灯りがならんだ', n ? 2.4 : 4); save(); }
+  function back(w) { // 帰ってくる：w＝勝った朝
+    act = 'b'; stop(); lock = 1; stage = 'tip'; me.path = findPath(me.x, me.z, ...ME); if (w) { to = 7.4; rate = .17; say('海のむこうが、明るくなってきたようだ', 4.4); } else say('夜のむこうに、影が見えるようだ', 3.8); let ready = 0; const come = () => { if (!ready) return later(.3, come); act = 'b2'; if (w) Sound.garden(); team.forEach((k, i) => People.actors.push({ ...People.actor(k, ...SOTO, [leap(...TIP, top_, w ? 2.6 : .5, w ? 1.1 : 1.7), ['go', ...MAE[i]], ['yoru']], .1 + i * (w ? .6 : 1.5)), y: -5 - Nav.h(...SOTO), slow: w ? 1 : .40 })); };
+    Promise.all(team.map(People.fetch)).then(() => { ready = 1; }); later(w ? 5.2 : 4, come); }
+  function came(a) { const g = areaAt(a.x, a.z) || 'oka'; People.away.delete(a.k); party ||= {}; put(a.k, g, a.x, a.z, a.h); People.settle(); if (act === 'b2' && team.every(k => party[k])) { act = 'b3'; stage = 'hill'; me.path = []; st === 3 ? lost() : morning(); } }
+  function lost() { const r = rest(); talk(team[0], [...team.map(k => [S(k), YORU.lose[k]]), [S(r[0]), YORU.kae[r[0]]], [0, '人形は、三人の荷物を、四つの手で、ぜんぶ持った', 'nod'], [S(r[1]), YORU.kae[r[1]]]], () => { stage = 'ring'; cut(() => ring(1, 1), () => { st = 4; hear = {}; act = ''; stage = null; wt = 0; save(); People.ui(); say('三人の、手当てをしよう', 4.6); }); }); }
+  function again() { act = 'c2'; stage = 'ring'; talk(5, YORU.c2, () => cut(() => { party = {}; hill(rest()); for (const k of team) if (k !== 1) put(k, 'entaku', ...Seki.near(k)); stage = null; }, async () => { lock = 1; act = 'r'; await Promise.all(team.map(People.fetch)); lock = 0; st = 5; hear = {}; pale = 0; idle = 0; People.sally(team); for (const k of team) delete party[k]; act = 'r2'; save(); })); }
+  async function walkIn() { const L = yobi = rest().slice(0, 3); await Promise.all(L.map(People.fetch)); act = ''; later(1, () => { yobi = []; }); if (st !== 5) return; if (room !== 'entaku' || chairs.every(c => c.ok)) { if (!chairs.every(c => c.ok)) L.forEach((k, i) => put(k, 'entaku', ...SEATS[i])); People.settle(); return; } const F = [...SEATS].sort((a, b) => Math.hypot(b[0] - me.x, b[1] - me.z) - Math.hypot(a[0] - me.x, a[1] - me.z)); Sound.door(); say('のこった夜渡りが、円卓に、もどってきたようだ', 4.2); L.forEach((k, i) => { delete party[k]; People.actors.push(People.actor(k, 0, -6.4, [['line', 0, -3.35], ['line', 0, -2.70], ['go', ...F[i]], ['yoru']], .2 + i * .7)); }); People.settle(); }
+  function morning() { const r = rest(), L = [YORU.b2[0], ...team.map(k => [S(k), YORU.win[k]]), ...r.slice(0, 3).map(k => [S(k), YORU.oka[k]]), ...YORU.b2b, ...team.map(k => [S(k), YORU.tada[k]]), YORU.b2c[0]]; talk(team[0], L, () => { stage = null; cut(() => { told.yoru = 1; st = 0; party = null; People.away.clear(); meAt(1.55, 2.55, CAM + Math.PI); People.seat(team, Tales.trip(team, 7, 1)); }, () => { act = ''; mt = 0; asa = 0; save(); People.ui(); say('三人の、みやげ話を聞こう', 4.6); }); }); }
+  // 続きから：いまの段階の立ち位置に、みんなを立たせる
+  function place() { need = 0; act = ''; stage = null; lock = 0; if (st < 3) { party = null; return; } sky = 22.5; to = null; if (st === 4) ring(0, 1); else { party = {}; hill(rest()); if (st === 5 && !chairs.every(c => c.ok)) rest().slice(0, 3).forEach((k, i) => put(k, 'entaku', ...SEATS[i])); } if (st === 5 && chairs.every(c => c.ok)) { pale = 1; sky = 4.7; } People.settle(); People.ui(); }
+  function step(dt) {
+    { const q = !!lock && !People.chat; if (q !== shizu) { shizu = q; document.body.classList.toggle('shizuka', q); } } { const d = dt * 1.5; dk = calm || Math.abs(dg - dk) <= d ? dg : dk + Math.sign(dg - dk) * d; } if (need) place();
+    for (const q of [...Q]) if ((q.t -= dt) <= 0) { Q.splice(Q.indexOf(q), 1); q.f(); }
+    if (sky !== null && to !== null) { if (sky > to) sky -= 24; sky = Math.min(to, sky + dt * rate); if (sky === to) to = null; } const d_ = sky !== null && (sky >= 19 || sky < 4.3) ? 1 : 0; deep += (d_ - deep) * (1 - Math.exp(-dt * .9)); if (deep < .004 && !d_) deep = 0; asa += ((act === 'b2' || act === 'b3') && st === 5 ? dt * .25 : -dt * .4); asa = clamp(asa, 0, 1);
+    if (cf) { if (!cf.did && dk >= 1 && cf.ok) { cf.did = 1; cf.setup(); People.settle(); const g = areaAt(me.x, me.z); if (g && g !== room) arriveAt(g); cam.s = 0; cam.wide = 0; } else if (cf.did && dg) { cf.t += dt; if (cf.t > .5 && (!World.loading || cf.t > 5)) dg = 0; } else if (cf.did && !dg && dk <= .3) { const f = cf.then; cf = null; lock = 0; f(); } return; }
+    if (party) { const c = People.chat; for (const k in party) { const p = party[k], d = Math.hypot(me.x - p.x, me.z - p.z), q = p.room === 'entaku' && !c && d > 2.4 ? [0, 0] : [me.x, me.z], a = Math.atan2(q[1] - p.z, q[0] - p.x), g = CAM + clamp(Math.atan2(Math.sin(a - CAM), Math.cos(a - CAM)), -1.45, 1.45); p.h += Math.atan2(Math.sin(g - p.h), Math.cos(g - p.h)) * Math.min(1, dt * 4); if (p.hop > 0) p.hop -= dt; p.y = Nav.h(p.x, p.z) + (p.hop > 0 && !calm ? Math.abs(Math.sin(p.hop / .42 * Math.PI)) * .09 : 0); } }
+    if (act === 'go' && !People.actors.length) { act = 'go2'; later(.8, night); } if (act === 'r2' && !People.scene) { act = 'r3'; later(3.2, walkIn); }
+    if ((dt_ -= dt) < 0) { dt_ = .3; due_ = check(); } if (act) { wt = 0; return; }
+    if (!st) { if (due_ && still()) { if ((wt += dt) > 1.6) { wt = 0; first(); } } else wt = 0; if (sky !== null) { mt += dt; if (mt > 900 || mt > 3 && !People.untold().length && !Seki.on && !Object.keys(People.rest).length) sky = null; } return; } // 勝った朝は、みやげ話と人形の席がすむまで、朝のまま
+    if (st === 1) { if (all(ok) && still()) { if ((wt += dt) > 1.2) { wt = 0; send(); } } else wt = 0; return; }
+    const oka = room === 'oka' && me.z < -14.7; // 丘の上にいる
+    if (st === 3) { if (lit.every(v => v) && oka && bira()) { idle += dt; const n = rest().filter(k => hear[k]).length; if (idle > (n > 6 ? 2 : n > 2 ? 40 : 90)) back(0); } }
+    else if (st === 4) { if (team.every(k => hear[k]) && room === 'entaku' && Math.hypot(me.x, me.z) < 4.2 && bira()) { if ((wt += dt) > 1.3) { wt = 0; again(); } } else wt = 0; }
+    else if (st === 5 && chairs.every(c => c.ok) && !People.scene) { if (!pale && bira()) { pale = 1; to = 4.7; rate = .5; say('空の色が、すこし、変わってきたようだ', 4.6); } if (Math.hypot(me.x, me.z) > 7.6 && !People.actors.length && Object.values(party).some(p => p.room === 'entaku')) { hill(rest()); People.settle(); } if (pale && oka && bira()) { if ((idle += dt) > 1.6) back(1); } else if (!oka) idle = 0; }
+  }
+  // ── 話す ──
+  const todo = k => st === 1 ? !ok[k] : st === 3 || st === 5 ? !hear[k] && !team.includes(k) : st === 4 ? team.includes(k) && !hear[k] : false;
+  function line(k) { if (!on() || !ORDER.includes(k)) return null; const get = (L, b, f) => ({ L, fin() { mem[k] |= b; f(); save(); } }), one = s => ({ L: [s] });
+    if (act) return one(st === 5 ? YORU.w2b[k] : YORU.w1b[k]); if (st === 1) return ok[k] ? null : get(YORU.shi[k], 1, () => { ok[k] = 1; if (all(ok)) say('みんなのしたくが、そろったようだ', 4.2); });
+    if (st === 3) return hear[k] ? one(YORU.w1b[k]) : get(YORU.w1[k], 2, () => { hear[k] = 1; idle = 0; }); if (st === 4) return !team.includes(k) ? one(YORU.teb[k]) : hear[k] ? one(YORU.tec[k]) : get(YORU.te[k], 4, () => { hear[k] = 1; }); return hear[k] ? one(YORU.w2b[k]) : get(YORU.w2[k], 8, () => { hear[k] = 1; }); }
+  const say_ = k => { const n = W_(k).n; return st === 4 ? (team.includes(k) ? `${n}は、つかれているようだ` : `${n}は、心配しているようだ`) : st === 5 && party?.[k]?.room === 'entaku' ? `${n}は、椅子が直るのを見ているようだ` : `${n}は、夜のむこうを見ているようだ`; };
+  function goal() { // つぎにすること（bag.js の案内）。undefined＝いつもの案内、null＝何も出さない、'isu'＝椅子を直す
+    if (!on()) return due_ && room !== 'entaku' ? Bag.to('entaku', '円卓の間へもどる') : undefined; if (act || lock) return null; const near = L => L.sort((a, b) => Math.hypot(People.pl(a).x - me.x, People.pl(a).z - me.z) - Math.hypot(People.pl(b).x - me.x, People.pl(b).z - me.z))[0], go_ = (k, t) => Bag.to(People.pl(k).room, t, { who: k }), L = ORDER.filter(todo).filter(k => People.here(k)), k = near(L), home = () => room === 'entaku' ? null : Bag.to('entaku', '円卓の間へもどる'), hill_ = t => Bag.to('oka', t, { x: ME[0], y: Nav.h(...ME) + .6, z: ME[1] });
+    if (st === 1) return k ? go_(k, `${W_(k).n}の、したくを手伝う`) : home(); if (st === 4) return k ? go_(k, `${W_(k).n}の、手当てをする`) : home();
+    if (st === 3) { const M = Care.S.oka.map((s, i) => i).filter(i => !lit[i]).sort((a, b) => Math.hypot(Care.S.oka[a].x - me.x, Care.S.oka[a].z - me.z) - Math.hypot(Care.S.oka[b].x - me.x, Care.S.oka[b].z - me.z)); if (M.length) { const s = Care.S.oka[M[0]]; return { t: '灯籠に、灯りをともす', x: s.x, y: s.y + .55, z: s.z, grp: 'tomosu' }; } return k ? go_(k, `${W_(k).n}と、帰りを待つ`) : hill_('丘の上で、帰りを待つ'); }
+    return chairs.every(c => c.ok) ? hill_('丘の上で、帰りを待つ') : 'isu'; }
+  // ── だれを送りだすか：10人から3人 ──
+  const era = $('talkEra'); function draw() { const n = 3 - sel.length; era.innerHTML = ORDER.map(k => `<button data-y="${k}" aria-pressed="${sel.includes(k)}"${!n && !sel.includes(k) ? ' disabled' : ''}>${Kiki.figure(k, 44)}<small>${W_(k).n}</small></button>`).join('') + `<button data-y="go" class="go"${n ? ' disabled' : ''}>${n ? `あと、${['', 'ひとり', 'ふたり', '三人'][n]}` : '送りだす'}</button>`; }
+  function erabu(c) { c.era = 1; sel = st === 4 ? [...team] : []; draw(); era.className = 'yoru'; era.hidden = false; $('talk').classList.add('erabu'); }
+  function tap(y) { const c = People.chat; if (!c?.era) return; if (y !== 'go') { const k = +y; if (sel.includes(k)) sel = sel.filter(j => j !== k); else if (sel.length < 3) sel.push(k); Sound.pick(); buzz(6); const f = document.activeElement?.dataset?.y; draw(); if (f) era.querySelector(`[data-y="${f}"]`)?.focus(); return; } if (sel.length < 3) return; c.era = 0; era.hidden = true; era.className = ''; $('talk').classList.remove('erabu'); team = [...sel]; team.forEach(People.fetch); const two = st === 4; c.L.push(...team.map(k => [S(k), (two ? YORU.bye2 : YORU.pick)[k]]), ...(two ? YORU.c2b : YORU.s1b).map(l => [...l])); c.n = c.x.length; Sound.put(); buzz(10); People.next(); }
+  function ev(e, c) { // 会話の行で起きること
+    if (e === 'erabu') return erabu(c); if (e === 'fit') { Sound.fit(); me.nod = .5; } else if (e === 'koto') { Sound.put(); me.nod = .5; } else if (e === 'hop') { me.nod = .7; Sound.all(); } else if (e === 'asa') Sound.bloom(5); else if (e === 'yure') { Sound.oku(); dg = .45; later(.55, () => { dg = 0; }); } const p = party && party[c.k]; if (p && c.L[c.i][0]) p.hop = .42; }
+  // ── 見た目 ──
+  const tint = g => deep <= 0 ? g : { ...g, a: g.a.map((v, i) => v * lerp(1, [.70, .74, .84][i], deep)), k: g.k.map((v, i) => v * lerp(1, [.74, .78, .88][i], deep)) };
+  const view = () => { if (!stage || !(lock || People.chat)) return null; const up = People.chat ? 74 : 20; if (stage === 'ring') return { s: Math.min(W / 6.9, H / 8.8), x: dot(0, .8, 0, RT), y: dot(0, .8, 0, UP), up }; const tip = stage === 'tip', c = tip ? [-.2, UE + 1.3, -23.3] : [0, UE + .9, -21.5]; return { s: tip ? Math.min(W / 7.8, H / 10) : Math.min(W / 8.4, H / 11), x: dot(...c, RT), y: dot(...c, UP), up }; };
+  function effects(F, fx) { if (asa > 0) { const c = [-1.0, UE + 1.0, -26.2]; fx(F, 15, dot(...c, RT), dot(...c, UP), 7.5, 5.2, dot(...c, FW) + 1, [asa * .75]); } if (dk > 0) fx(F, 12, cam.x, cam.y, W / cam.s, H / cam.s, -46, [lerp(Math.hypot(W, H) / cam.s * .62, -1.4, ease(dk)), 1], [cam.x, cam.y]); }
+  const see = L => lis ||= L.map((s, i) => ({ g: 'oka', x: s.x, y: s.y + .15, z: s.z, t: '灯す', r: 1.35, r1: 1, now: 1, see: 1, on: () => st === 3 && !act && !lit[i], run: () => light(i) })); // 消えた灯籠
+  const files = () => [...[...(team.length && (lock || act) ? team : []), ...yobi].flatMap(k => [`n${k}`, `n${k}_d`]), ...(cf || act && !['go', 'n'].includes(act) ? rs(ORDER) : [])];
+  const pack = () => st ? { s: st, o: ORDER.filter(k => ok[k]), h: ORDER.filter(k => hear[k]), t: team, l: lit.join(''), m: mem } : Object.keys(mem).length ? { m: mem } : undefined, set = L => Object.fromEntries((L || []).filter(k => ORDER.includes(k)).map(k => [k, 1]));
+  function load(o) { st = 0; act = ''; party = null; stage = null; lock = 0; cf = null; Q = []; dk = dg = 0; sky = to = null; deep = asa = 0; pale = 0; wt = idle = 0; mt = 0; due_ = false; ok = set(o?.o); hear = set(o?.h); mem = {}; yobi = []; for (const k of ORDER) if (o?.m?.[k] & 15) mem[k] = o.m[k] & 15; team = (o?.t || []).filter((k, i, L) => ORDER.includes(k) && L.indexOf(k) === i).slice(0, 3); lit = [0, 1, 2, 3].map(i => o?.l?.[i] === '0' ? 0 : 1); gone = [1, 1, 1, 1]; if (!told.yoru && [1, 3, 4, 5].includes(o?.s) && ORDER.every(k => People.came.includes(k)) && (o.s < 3 || team.length === 3)) { st = o.s; need = 1; for (const k of team) if (st === 3 || st === 5) People.away.add(k); else People.away.delete(k); } }
+  // 聞いた話の本：この夜に、その人から聞いた話を、ひとつのページに
+  const TAN = { 1: 'shi', 2: 'w1', 4: 'te', 8: 'w2' }, MEI = { 1: 'したくの時', 2: 'はじめの夜', 4: '帰ってきて', 8: '二度めの夜' }, text = k => { const L = []; for (const b of [1, 2, 4, 8]) if (mem[k] & b) L.push([0, MEI[b], 'dai'], ...YORU[TAN[b]][k].map(l => typeof l === 'string' ? [1, l] : [l[0], l[1]])); return L; };
+  function skip() { if (act || lock || People.chat) return; if (st === 1) { ok = set(ORDER); save(); } else if (st === 3) { lit = [1, 1, 1, 1]; hear = set(ORDER); save(); } else if (st === 4) { hear = set(ORDER); save(); } else if (st === 5 && !chairs.every(c => c.ok)) mend(); } // 試作用：いまの段階を、すぐにすませる
+  return { step, line, unread: k => !act && todo(k), ev, tap, goal, tint, view, effects, see, files, pack, load, skip, came, held, on, text, say: say_, off: s => s.g === 'oka' && (() => { const i = Care.S.oka.indexOf(s); return st === 3 && !!gone[i] && !lit[i]; })(), at: k => party && party[k], more: k => told.yoru ? [YORU.ato[k]] : [], read: k => !!told.yoru && !!mem[k], get lock() { return !!lock; }, get act() { return act; }, get st() { return st; }, get sky() { return sky === null ? null : (sky + 24) % 24; }, get team() { return team; }, get ok() { return ok; }, get hear() { return hear; }, get lit() { return lit; }, get mem() { return mem; }, get count() { return n_(ok); }, get party() { return party; }, get due() { return due_; } };
 })();

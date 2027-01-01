@@ -72,13 +72,13 @@ const Hagaki = (() => {
   async function send() { if (!blob) return; const f = file(); if (navigator.canShare?.({ files: [f] }) && matchMedia('(pointer: coarse)').matches) try { await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === 'AbortError') return; } const a = document.createElement('a'); a.href = url; a.download = f.name; document.body.append(a); a.click(); a.remove(); }
   btn.onclick = open; box.onclick = e => { const b = e.target.closest('button'); if (!b) return; Sound.start(); const k = b.dataset.h; if (k === 'x') close(); else if (k === 'in') zoom(1.25); else if (k === 'out') zoom(.8); else if (k === 'go' && !shot && !box.className) shot = true; else if (k === 'mou') { box.className = ''; Sound.patter(0, .8); } else if (k === 'send') send(); };
   addEventListener('resize', () => { if (on) setTimeout(() => { lay(); keep(); }, 60); }); addEventListener('keydown', e => { if (!on) return; if (e.key === 'Escape') close(); e.stopPropagation(); }, true);
-  return { open, close, zoom, grab, make, ui() { const h = !(mode === 'play' && done.entaku && !People.chat && !People.scene && cam.view < 2 && !Bag.open && Bag.placing < 0 && !Niwa.tool); if (btn.hidden !== h) btn.hidden = h; if (!h && !told.eha && sayT <= 0 && !me.path.length && me.idle > 1 && (Niwa.objs.length > 3 || Ame.niji > 0 && room === 'oka')) once('eha', '右上の絵をさわると、いまの景色を、絵はがきにできる', 6); }, get on() { return on; }, get shot() { return shot; }, set shot(v) { shot = v; }, get rect() { return r; }, get s() { return s; }, get x() { return x; }, get y() { return y; }, get blob() { return blob; } };
+  return { open, close, zoom, grab, make, ui() { const h = !(mode === 'play' && done.entaku && !Yoru.lock && !People.chat && !People.scene && cam.view < 2 && !Bag.open && Bag.placing < 0 && !Niwa.tool); if (btn.hidden !== h) btn.hidden = h; if (!h && !told.eha && sayT <= 0 && !me.path.length && me.idle > 1 && (Niwa.objs.length > 3 || Ame.niji > 0 && room === 'oka')) once('eha', '右上の絵をさわると、いまの景色を、絵はがきにできる', 6); }, get on() { return on; }, get shot() { return shot; }, set shot(v) { shot = v; }, get rect() { return r; }, get s() { return s; }, get x() { return x; }, get y() { return y; }, get blob() { return blob; } };
 })();
 
 // ── 遊んだ人の数（12/31 管理人「どれくらいの人が遊んでくれたのか、続けてくれているのか、分かるように」）：日記の「画面を見た数」と同じ受け取り口へ、数だけを送る ──
 // 端末の番号・名前・遊んだ中身は送らない。どれも1台1日1回（new・s は1台1回だけ）。日記の置き場所（HOST）でだけ数えるので、試作のページでは何も起きない
 //   b:day＝遊んだ端末／b:new＝はじめて遊んだ端末／b:c:週＝遊び始めた週（月曜の日付。続けている人の割合を出すため）／b:gap:日数＝前に遊んだ日から何日ぶりか（30日以上・はじめては30）
-//   b:t:分＝その日に、その分数より長く遊んだ端末／b:s:人数＝その人数めの夜渡りが来た端末（どこまで進んだか）
+//   b:t:分＝その日に、その分数より長く遊んだ端末／b:s:人数＝その人数めの夜渡りが来た端末（どこまで進んだか）／b:y:1＝ナメレスの夜がはじまった端末・b:y:2＝朝が来た端末
 const Kazoe = (() => {
   const K = 'shitsuji-kazoe', HOST = 'kuroko-png.github.io', TO = 'https://script.google.com/macros/s/AKfycbwj1IcWjrrl-Jc12G3IPYp8TTYUJTMeYiZurQqs0eBfib_ltNz1nKZTZB3-FoUJ59ICog/exec', MIN = [1, 5, 15, 30, 60], DAY = 864e5;
   const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, num = s => Date.parse(s + 'T00:00:00Z') / DAY, week = s => { const t = new Date(s + 'T12:00:00'); t.setDate(t.getDate() - (t.getDay() + 6) % 7); return ymd(t); };
@@ -87,7 +87,7 @@ const Kazoe = (() => {
   function look() { // 1秒に1回：日が変わったか・何分遊んだか・何人来たか
     if (!v) { try { v = JSON.parse(localStorage.getItem(K)); } catch { } if (!v || typeof v !== 'object' || !v.q) v = { f: '', d: '', m: 0, s: 0, q: {} }; }
     const d = ymd(now()); let hit = 0; if (v.d !== d) { const g = v.d ? Math.round(num(d) - num(v.d)) : 30; v.d = d; v.m = 0; if (!v.f) { v.f = d; add('new'); } add('day'); add('c:' + week(v.f)); add('gap:' + Math.max(1, Math.min(30, g))); hit = 1; }
-    v.m++; if (v.m % 60 === 0 && MIN.includes(v.m / 60)) { add('t:' + v.m / 60); hit = 1; } const n = People.came.filter(k => k).length; while (v.s < n) { add('s:' + ++v.s); hit = 1; } if (hit || v.m % 10 === 0) keep();
+    v.m++; if (v.m % 60 === 0 && MIN.includes(v.m / 60)) { add('t:' + v.m / 60); hit = 1; } const n = People.came.filter(k => k).length; while (v.s < n) { add('s:' + ++v.s); hit = 1; } const y = told.yoru ? 2 : Yoru.st ? 1 : 0; while ((v.y | 0) < y) { v.y = (v.y | 0) + 1; add('y:' + v.y); hit = 1; } if (hit || v.m % 10 === 0) keep();
   }
   function flush() { if (!on || !v || !navigator.onLine) return; const t = num(ymd(now())); for (const d of Object.keys(v.q)) { const c = v.q[d]; delete v.q[d]; if (Object.keys(c).length && t - num(d) < 3 && t >= num(d)) { keep(); if (on) post({ type: 'views', day: d, counts: c, clientId: 'views' }); } } keep(); } // 送ったことにしてから送る（二重に数えないほうを優先）。3日より前の分は、受け取り口が数えないので捨てる
   document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); }); addEventListener('pagehide', flush);

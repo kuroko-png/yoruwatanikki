@@ -77,7 +77,7 @@ const Bag = (() => {
   function guide_() {
     if (!told.meet && !done.entaku) return room === 'entaku' ? null : { ...to('entaku', '灯りのあるほうへ、行ってみる'), late: 2 };
     const P_ = People, whole = chairs.every(c => c.ok), her = P_.her(), W_ = k => P_.pl(k), talk = (k, t) => to(W_(k).room, t, { who: k }), back = () => room === 'entaku' ? null : to('entaku', '円卓の間へもどる');
-    if (!done.entaku) { return whole ? null : fix(); }
+    if (!done.entaku) { return whole ? null : fix(); } const yo = Yoru.goal(); if (yo !== undefined) return yo === 'isu' ? fix() : yo;
     const c = chore(), water = () => { if (room !== 'teien') return to('teien', '庭園に、水をやりに行く'); const d = Garden.part() > .4 && Garden.dry(); return d ? { t: '残りの所に、水をまく', grp: 'mizu', x: d.x, y: .3, z: d.z } : { t: '歩いて、庭に水をまく', grp: 'mizu' }; }; if (c && room === 'teien') return c;
     if (P_.watch.st === 1) return to('entaku', '床で光るものを拾う', { x: P_.watch.x, y: .6, z: P_.watch.z }); if (P_.watch.st === 2 && P_.here(0)) return talk(0, '懐中時計を、巫女に渡す'); if (P_.here(0) && P_.main(0)) return talk(0, '巫女と話す');
     if (P_.thx && !P_.away.has(4)) return back(); const s = P_.stay; if (s && P_.here(s.k)) return talk(s.k, P_.talked[s.k] ? `${s.n}の話を聞く` : `${s.n}と話す`); if (P_.actors.length) return back();
@@ -88,7 +88,7 @@ const Bag = (() => {
   $('goal').onclick = () => { Sound.start(); if (!goal || People.chat || People.scene) return; if (goal.bag) return show(-1, 'mono'); if (goal.x === undefined) return; peek(goal.x, goal.z, 2.4); };
   let shown = '', pinOn = false, cur = '', still = 0, was = '', t1 = 0; const px = (x, y, z) => { const k = innerWidth / W; return [((dot(x, y, z, RT) - cam.x) * cam.s + W / 2) * k, (H / 2 - (dot(x, y, z, UP) - cam.y) * cam.s) * k]; };
   function hud() {
-    const play = mode === 'play' && cam.view < 2 && !People.scene && !People.chat, own = total(seed) + total(flower), g = Seki.party ? null : goal, has = own > 0 || !!told.seed || !!done.senko || Object.keys(Niwa.stock).length > 0; if ($('bBag').hidden === has) $('bBag').hidden = !has; if (own !== badge) { badge = own; $('bBag').lastElementChild.textContent = own || ''; }
+    const play = mode === 'play' && cam.view < 2 && !People.scene && !People.chat && !Yoru.lock, own = total(seed) + total(flower), g = Seki.party ? null : goal, has = own > 0 || !!told.seed || !!done.senko || Object.keys(Niwa.stock).length > 0; if ($('bBag').hidden === has) $('bBag').hidden = !has; if (own !== badge) { badge = own; $('bBag').lastElementChild.textContent = own || ''; }
     // 出来事（来る・帰る・出撃・霧が晴れる）と字幕が終わって、ひと息ついてから出す。すんだら、すぐに消す。同じ仕事のつづきは、すこし早めに
     if (play && has && done.senko && !told.deki && sayT <= 0 && quiet <= 0 && cam.wide <= 0 && !People.actors.length && !People.busy && !open) once('deki', '袋をさわると、できることがわかる', 4.5); const key = g ? g.t : '', dt = clamp(T - t1, 0, .1); t1 = T; if (key !== cur) { cur = key; still = 0; } if (play && quiet <= 0 && sayT <= 0 && cam.wide <= 0 && !People.actors.length && !People.busy) still += dt; const ok = g && quiet <= 0 && (shown === key || still >= (g.late || (g.grp && g.grp === was ? .6 : 1.8))), s = play && ok ? key : ''; if (s) was = g.grp || ''; if (s !== shown) { shown = s; const e = $('goal'); e.hidden = !s; if (s) { Kumi.set(e.lastElementChild, s, { w: () => innerWidth - 74 }); e.classList.remove('new'); void e.offsetWidth; e.classList.add('new'); } } $('bBag').classList.toggle('call', !!(s && g.bag));
     // 目印：つぎに行く所の上に。画面の外なら、はしに出してそちらを指す
