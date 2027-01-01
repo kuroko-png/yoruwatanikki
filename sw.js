@@ -1,10 +1,10 @@
 // オフラインでも開けるようにするための service worker。
 // 画面やデータのファイルを直したら、下の VERSION を1つ上げてください（利用者の端末で新しい版に入れ替わります）。
-const VERSION = 'v81';
+const VERSION = 'v82';
 const CACHE = `yowatari-nikki-${VERSION}`;
 const FILES = [
   './', './index.html', './manifest.webmanifest',
-  './src/css/style.css', './src/app/app.js', './src/app/store.js', './src/app/scan.js', './src/app/kotsubo.js', './src/app/knowledge.js', './src/app/dex.js', './src/app/calc.js', './src/app/quiz.js', './src/app/builds.js', './src/app/typeguess.js', './src/app/wantnames.js', './src/app/stats.js', './src/app/rundrag.js', './src/app/lord_analysis.js', './src/app/merchant.js', './src/data/merchants.js', './src/data/quiz_en.js', './src/app/buildsum.js', './src/app/buildimg.js', './src/app/shareimg.js', './src/data/calc.js', './src/data/calc_weapons.js', './src/css/calc.css', './src/css/stats.css', './src/data/boss_clues.js',
+  './src/css/style.css', './src/app/app.js', './src/app/store.js', './src/app/scan.js', './src/app/kotsubo.js', './src/app/knowledge.js', './src/app/dex.js', './src/app/calc.js', './src/app/quiz.js', './src/app/builds.js', './src/app/typeguess.js', './src/app/wantnames.js', './src/app/stats.js', './src/app/share.js', './src/app/rundrag.js', './src/app/lord_analysis.js', './src/app/merchant.js', './src/data/merchants.js', './src/data/quiz_en.js', './src/app/buildsum.js', './src/app/buildimg.js', './src/app/shareimg.js', './src/data/calc.js', './src/data/calc_weapons.js', './src/css/calc.css', './src/css/stats.css', './src/data/boss_clues.js',
   ...['events', 'bases', 'relics', 'buffs', 'items', 'weapons', 'skills', 'sorceries', 'incantations'].map(id => `./src/data/dex_${id}.js`), './icons/dex.svg',
   './src/data/lords.js', './src/data/characters.js', './src/data/effects.js',
   './src/data/vessels.js', './src/data/relics.js', './src/data/ngwords.js', './src/data/privacy.js', './src/data/labels.js', './src/data/help.js', './src/data/changelog.js', './src/data/enemies.js', './src/data/night_bosses.js',

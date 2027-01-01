@@ -15,6 +15,7 @@
  *  - 戦績（みんなの勝率）：参加をオンにした人の戦績だけ。名前などは受け取らず、端末ごとのランダムなIDだけ
  *  - 誤植の報告：敵の名前と、書かれた文章
  *  - 自動バックアップ：端末の記録を、アプリ側で暗号化したもの。鍵（引き継ぎコード）は送られてこないので、ここでは中身を読めない
+ *  - スマホとPCの共有（shares。1/1）：つないだ端末どうしの戦績とビルド。バックアップと同じく、アプリ側で暗号化したもの。鍵（共有コード）は送られてこない
  *  - みんなに公開したビルド（builds）：不適切な言葉を含むものは受け付けない。問題のある行は消してよい
  *  - 機能の実装リクエスト（requests）
  *  - みんなのビルドへのリアクション（votes：👍😂💡の3つ〔12/24。前の🔥🤯は👍に入れて数える〕。1人が何種類でも付けられ、押し直すと取り消し。新しく付けるのは1端末1日20回まで。前の「いいね」も👍として数える）
@@ -145,6 +146,9 @@ function ngHit_(text) {
   return NG_ANY.some(w => hira.includes(w)) || NG_KATA.some(w => t.includes(w.toLowerCase()));
 }
 const BACKUP_COLS = ['id', 'updatedAt', 'size', 'data（暗号化・長いときは右の列へ続く）'];
+// スマホとPCの共有（1/1 おたより3回）：1つの共有コードにつき1行。rev＝書き換えるたびに変わる数。
+// 書き換えるときは「読んだときの rev」を付けてもらい、そのあいだに別の端末が書いていたら断る（アプリが読み直して、混ぜてから送り直す）。だから、あとから送ったほうが前の分を消してしまうことがない
+const SHARE_COLS = ['id', 'updatedAt', 'size', 'rev', 'data（暗号化・長いときは右の列へ続く）'];
 // みんなの問題（クイズ。12/16）：だれでも4択の問題を送れる。管理人が ok にしたものだけ一覧に出す。作った人の名前は持たない
 // quizzes：id・届いた時刻・端末・問題文・正解・まちがい1〜3・解説・状態（空＝まだ見ていない／ok＝公開／ng＝出さない）・状態を変えた時刻・アプリの版
 const QUIZ_COLS = ['id', 'receivedAt', 'clientId', 'q', 'ok', 'ng1', 'ng2', 'ng3', 'note', 'status', 'judgedAt', 'appVersion'];
@@ -155,8 +159,10 @@ const QANS_COLS = ['clientId', 'answers', 'updatedAt'];
 const QANS_PER_POST = 50, QANS_MAX_LEN = 45000;  // 1つのセルは5万字まで（1問11字なので約4,000問）
 const quizAns_ = () => { const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('quiz_answers'), n = sh ? sh.getLastRow() - 1 : 0; return n > 0 ? sh.getRange(2, 1, n, 2).getDisplayValues() : []; };
 // 自分の問題：公開中のものだけ、新しい順に、初めて答えた人の数（n）と正解した人の数（r）。作った本人の答えは数えない。数えた結果は2分置いておく
-function quizMine_(clientId) {
-  const all = quizText_().filter(v => String(v[9]) === 'ok'), mine = all.filter(v => String(v[2]) === clientId);
+// ids＝同じ人の、ほかの端末の番号（引き継ぐ前の端末・つないだ端末。1/1 おたより「ブラウザを変えると、自分の問題が見られない」）
+const ids8_ = (clientId, v) => { const m = {}; m[clientId] = 1; (Array.isArray(v) ? v : []).slice(0, 8).forEach(x => { const t = str_(x, 40); if (t) m[t] = 1; }); return m; };
+function quizMine_(clientId, ids) {
+  const me = ids8_(clientId, ids), all = quizText_().filter(v => String(v[9]) === 'ok'), mine = all.filter(v => me[String(v[2])] === 1);
   if (!mine.length) return { ok: true, list: [] };
   const cache = CacheService.getScriptCache(); let cnt = null;
   try { const c = cache.get('quizans'); if (c) cnt = JSON.parse(c); } catch (e) { cnt = null; }
@@ -239,6 +245,15 @@ function backupRow_(sh, id) {
   return hit ? hit.getRow() : 0;
 }
 
+// 長い文字を、head（番号・時刻など）の右へ分けて1行に書く。row＝0 なら新しい行。すべて「文字」として入れる（= や + で始まっても計算式にしない）
+function putLong_(sh, row, head, data) {
+  const chunks = data.match(new RegExp('[\\s\\S]{1,' + BACKUP_CHUNK + '}', 'g')), width = head.length + chunks.length;
+  if (!row) row = sh.getLastRow() + 1;
+  if (sh.getMaxColumns() < width) sh.insertColumnsAfter(sh.getMaxColumns(), width - sh.getMaxColumns());
+  sh.getRange(row, 1, 1, Math.max(sh.getLastColumn(), width)).clearContent();
+  sh.getRange(row, 1, 1, width).setNumberFormat('@').setValues([head.concat(chunks)]);
+}
+
 function sheet_(name, cols) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let sh = ss.getSheetByName(name);
@@ -270,7 +285,7 @@ function doPost(e) {
     if (QSCORE_MODES.indexOf(mode) < 0) return json_({ ok: false, error: 'bad mode' });
     return json_(qBoards_(mode, clientId, false));
   }
-  if (body.type === 'quiz_mine') return json_(quizMine_(clientId));  // 自分の問題の正答率。見るだけなので、これも順番待ちをしない（12/23）
+  if (body.type === 'quiz_mine') return json_(quizMine_(clientId, body.ids));  // 自分の問題の正答率。見るだけなので、これも順番待ちをしない（12/23）
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
@@ -298,14 +313,27 @@ function doPost(e) {
       }
       const data = typeof body.data === 'string' ? body.data : '';
       if (!data || data.length > BACKUP_MAX) return json_({ ok: false, error: 'bad size' });
-      const chunks = data.match(new RegExp('[\\s\\S]{1,' + BACKUP_CHUNK + '}', 'g'));
-      if (!row) row = sh.getLastRow() + 1;
-      const width = 3 + chunks.length;
-      if (sh.getMaxColumns() < width) sh.insertColumnsAfter(sh.getMaxColumns(), width - sh.getMaxColumns());
-      sh.getRange(row, 1, 1, Math.max(sh.getLastColumn(), width)).clearContent();
-      // すべて「文字」として入れる（= や + で始まっても計算式にしない）
-      sh.getRange(row, 1, 1, width).setNumberFormat('@').setValues([[id, now.toISOString(), String(data.length), ...chunks]]);
+      putLong_(sh, row, [id, now.toISOString(), String(data.length)], data);
       return json_({ ok: true });
+    }
+    // スマホとPCの共有（1/1）。share_get：rev が今と同じなら中身は返さない（same）。share_put：rev が今とちがえば書かない（conflict）。rev は、数が変わったかだけを見る
+    if (body.type === 'share_get' || body.type === 'share_put' || body.type === 'share_del') {
+      const id = str_(body.id, 64);
+      if (!/^[0-9a-f]{64}$/.test(id)) return json_({ ok: false, error: 'bad id' });
+      const sh = sheet_('shares', SHARE_COLS), row = backupRow_(sh, id), rev = row ? Number(sh.getRange(row, 4).getDisplayValue()) || 0 : 0, had = Number(body.rev) || 0;
+      if (body.type === 'share_get') {
+        if (!row) return json_({ ok: true, found: false, rev: 0 });
+        if (had === rev) return json_({ ok: true, found: true, rev: rev, same: true });
+        const vals = sh.getRange(row, 1, 1, sh.getLastColumn()).getDisplayValues()[0];
+        return json_({ ok: true, found: true, rev: rev, updatedAt: vals[1], data: vals.slice(4).join('') });
+      }
+      if (body.type === 'share_del') { if (row && had === rev) sh.deleteRow(row); return json_({ ok: true }); }  // 最後の1台がやめたとき
+      const data = typeof body.data === 'string' ? body.data : '';
+      if (!data || data.length > BACKUP_MAX) return json_({ ok: false, error: 'bad size' });
+      if (had !== rev) return json_({ ok: false, conflict: true, rev: rev });
+      const next = Math.max(rev + 1, now.getTime());  // 時刻を使う（行がなくなって作り直しても、前と同じ数にならないように）
+      putLong_(sh, row, [id, now.toISOString(), String(data.length), String(next)], data);
+      return json_({ ok: true, rev: next });
     }
     // 管理人の操作：合言葉（ADMIN_KEY）が合うときだけ。op＝check（合言葉の確認）／neta（value：yes・no・空で指定を外す）／ban（非公開）／del（削除）
     if (body.type === 'admin') {
@@ -509,7 +537,7 @@ function doPost(e) {
     }
     // みんなの問題の初回の答え（12/23）：ans＝[[番号, 正解1／不正解0], …]。公開中の問題だけ、同じ端末の同じ問題は最初の1回だけ足す
     if (body.type === 'quiz_ans') {
-      const open = {}; quizText_().forEach(v => { if (String(v[9]) === 'ok') open[String(v[0])] = 1; });
+      const me = ids8_(clientId, body.ids), open = {}; quizText_().forEach(v => { if (String(v[9]) === 'ok' && (String(v[2]) === clientId || me[String(v[2])] !== 1)) open[String(v[0])] = 1; });  // 自分がほかの端末で作った問題の答えは足さない（1/1）
       const ans = (Array.isArray(body.ans) ? body.ans : []).slice(0, QANS_PER_POST).filter(x => Array.isArray(x) && open[String(x[0])]);
       if (!ans.length) return json_({ ok: true, added: 0 });
       const sh = sheet_('quiz_answers', QANS_COLS), hit = sh.getRange('A:A').createTextFinder(clientId).matchEntireCell(true).findNext();

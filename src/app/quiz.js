@@ -373,14 +373,14 @@ let ansBusy = false;
 function sendAns() {
   const part = (stats(KEY_ANS).wait || []).slice(0, 50); if (!part.length || ansBusy) return;
   ansBusy = true;
-  H.post({ type: 'quiz_ans', ans: part }).then(r => { if (!r?.ok) throw new Error(); const s = stats(KEY_ANS), sent = new Set(part.map(x => x[0])); s.wait = (s.wait || []).filter(x => !sent.has(x[0])); saveAns(s); })
+  H.post({ type: 'quiz_ans', ans: part, ids: H.ids() }).then(r => { if (!r?.ok) throw new Error(); const s = stats(KEY_ANS), sent = new Set(part.map(x => x[0])); s.wait = (s.wait || []).filter(x => !sent.has(x[0])); saveAns(s); })
     .catch(() => { /* 次に送る */ }).finally(() => { ansBusy = false; });
 }
-// 自分の問題：公開された自分の問題と、初回の正答率（受け取り口が端末の番号で探す）
+// 自分の問題：公開された自分の問題と、初回の正答率（受け取り口が端末の番号で探す。引き継ぐ前の端末・つないだ端末の番号でも探す。1/1 おたより）
 const O = { list: null, err: false, loading: false };
 function ownLoad() {
   if (O.loading) return; O.loading = true; O.err = false;
-  H.post({ type: 'quiz_mine' }).then(d => { if (!d?.ok || !Array.isArray(d.list)) throw new Error(); O.list = d.list; }).catch(() => { O.err = true; }).finally(() => { O.loading = false; if (Q.stage === 'own') paint(); });
+  H.post({ type: 'quiz_mine', ids: H.ids() }).then(d => { if (!d?.ok || !Array.isArray(d.list)) throw new Error(); O.list = d.list; }).catch(() => { O.err = true; }).finally(() => { O.loading = false; if (Q.stage === 'own') paint(); });
 }
 // みんなの問題 → 遊ぶ形（選択肢はその場で混ぜる）
 function mineList() {

@@ -68,7 +68,7 @@ export const DLC_BOSSES = ['傷ついたデーモン＆うろ底のデーモン'
 
 // 襲撃イベントと発生イベント（同じ遠征では、どちらか片方しか起きない。秤を持った商人は別）
 // lords：そのイベントが起きる夜の王。kind：raid=襲撃 / occur=発生
-// DLCの襲撃イベント（三つ首の獣・霧の裂け目・安寧者たち）は、深き夜ではどの標的でも起きる（deepAny）。浅き夜のときだけ絞り込みに使う
+// DLCの襲撃イベント（三つ首の獣・霧の裂け目・安寧者たち）は、深き夜ではどの標的でも起きる（deepAny）。絞り込みには使わない（1/1 管理人）
 export const CLUE_EVENTS = [
   { id: 'fell', kind: 'raid', name: '忌み鬼', lords: ['adel', 'gnoster', 'final', 'strages'] },
   { id: 'bugs', kind: 'raid', name: '知性の蟲', lords: ['maris', 'libra', 'final', 'strages'] },
@@ -82,7 +82,7 @@ export const CLUE_EVENTS = [
   { id: 'mausoleum', kind: 'occur', name: '歩く霊廟', lords: ['maris', 'caligo', 'harmonia'] },
   // 新たなる脅威：夜ボスを倒したあと、別の夜ボスが続けて出る。DLC導入時の深き夜では、地変「大空洞」なら下の caveLords でも起きる
   { id: 'threat', kind: 'occur', name: '新たなる脅威', lords: ['adel', 'fulghor', 'harmonia', 'strages'], caveLords: ['gladius', 'maris', 'caligo', 'final'] },
-  // DLCの襲撃イベント（12/4 追加。wiki「襲撃イベント」）：lords は浅き夜で起きる夜の王。deepAny＝深き夜ではどの夜の王でも起きる（チェッカーで「浅き夜」を選んだときだけ絞る）
+  // DLCの襲撃イベント（12/4 追加。wiki「襲撃イベント」）：lords は浅き夜で起きる夜の王。deepAny＝深き夜ではどの夜の王でも起きる（チェッカーでは押しても絞らない。記録のイベントの候補には使う）
   { id: 'beast', kind: 'raid', name: '三つ首の獣', lords: ['harmonia', 'strages'], deepAny: true },
   { id: 'rift', kind: 'raid', name: '霧の裂け目', lords: ['harmonia', 'strages'], deepAny: true },
   { id: 'peace', kind: 'raid', name: '安寧者たち', lords: ['strages'], deepAny: true },

@@ -72,7 +72,7 @@ export function knowledgeAct(a, v) {
   // ボタン式の1日目・2日目（もう一度押すと外す）。1日目を選んだら2日目の欄へ動かす
   if (a === 'knowD1') { const was = c.d1; knowledgeWheel('bjD1', c.d1 === v ? '' : v); if (c.d1 && c.d1 !== was) H.scrollAfter('#bj-d2'); return true; }
   if (a === 'knowD2') { c.d2 = c.d2 === v ? '' : v; if (c.d2) H.scrollAfter('#bj-result'); return true; }
-  const key = { knowEv: 'ev', knowShift: 'shift', knowNight: 'night' }[a];
+  const key = { knowEv: 'ev', knowShift: 'shift' }[a];
   if (!key) return false;
   c[key] = c[key] === v ? '' : v;  // もう一度押すと外す
   return true;
@@ -91,7 +91,7 @@ let QUIZ = null, quizLoading = false;
 function viewQuiz() {
   if (!QUIZ && !quizLoading) {
     quizLoading = true;
-    import('./quiz.js').then(m => { QUIZ = m; m.initQuiz({ esc: H.esc, post: H.post, getJSON: H.getJSON, toast: H.toast, countEvent: H.countEvent }); m.loadQuiz(); const r = document.getElementById('quiz-root'); if (r) r.innerHTML = m.quizInner(); },
+    import('./quiz.js').then(m => { QUIZ = m; m.initQuiz({ esc: H.esc, ids: H.ids, post: H.post, getJSON: H.getJSON, toast: H.toast, countEvent: H.countEvent }); m.loadQuiz(); const r = document.getElementById('quiz-root'); if (r) r.innerHTML = m.quizInner(); },
       err => { console.error(err); quizLoading = false; const r = document.getElementById('quiz-root'); if (r) r.innerHTML = '<p class="hint">読み込めませんでした。通信のよい所で開き直してください。</p>'; });
   }
   return `<div id="quiz-root" class="quiz">${QUIZ ? QUIZ.quizInner() : '<p class="hint">読み込み中…</p>'}</div>`;
@@ -131,18 +131,18 @@ function day2Options(d1) {
   return dlcLast(uniq([...NIGHT_PAIRS.filter(r => r[1].includes(d1)).flatMap(d2Of), ...NAMELESS_PAIRS.filter(([a]) => a === d1).flatMap(([, b]) => b)]));
 }
 // その王でこのイベントが起きるか（新たなる脅威は、大空洞ならほかの王でも起きる）
-// DLCの襲撃イベント（deepAny）は、浅き夜と選んだときだけ絞る（深き夜・分からないときは、どの夜の王でもありえる）
-const evFits = (ev, id, shift, night) => !ev || (ev.deepAny && night !== 'normal') || ev.lords.includes(id) || (shift === '大空洞' && (ev.caveAny || (ev.caveLords || []).includes(id)));  // caveAny＝大空洞ではどの夜の王でも（狂い火）
+// DLCの襲撃イベント（deepAny）は、深き夜ではどの夜の王でも起きるので、押しても絞らない（1/1 管理人。ボス不明は深き夜だけなので「夜」を選ぶ欄もなくした）
+const evFits = (ev, id, shift) => !ev || ev.deepAny || ev.lords.includes(id) || (shift === '大空洞' && (ev.caveAny || (ev.caveLords || []).includes(id)));  // caveAny＝大空洞ではどの夜の王でも（狂い火）
 
 // 選んだ手がかりで、夜の王ごとに「ありえる」か（決まりは boss_clues.js の上の説明のとおり）
 export function judgeBoss(c) {
   const ev = CLUE_EVENTS.find(e => e.id === c.ev);
   const fits = r => (!c.d1 || r[1].includes(c.d1)) && (!c.d2 || d2Of(r).includes(c.d2));
   const res = {};
-  LORDS.forEach(l => { res[l.id] = l.id !== 'final' && NIGHT_PAIRS.some(r => r[0] === l.id && fits(r)) && evFits(ev, l.id, c.shift, c.night); });
+  LORDS.forEach(l => { res[l.id] = l.id !== 'final' && NIGHT_PAIRS.some(r => r[0] === l.id && fits(r)) && evFits(ev, l.id, c.shift); });
   // ナメレス：DLCの夜ボスは出ない。発生イベントは起きない（大空洞の新たなる脅威だけ例外）。
   // 1日目・2日目がほかの王の組み合わせにあって、ナメレスの組み合わせにないなら外す。どの王の組み合わせにもないならナメレス
-  let nm = !DLC.has(c.d1) && !DLC.has(c.d2) && evFits(ev, 'final', c.shift, c.night) && !(NOT_NAMELESS_SHIFT[c.d1] || []).includes(c.shift);
+  let nm = !DLC.has(c.d1) && !DLC.has(c.d2) && evFits(ev, 'final', c.shift) && !(NOT_NAMELESS_SHIFT[c.d1] || []).includes(c.shift);
   if (nm && c.d1 && c.d2) {
     const known = NAMELESS_PAIRS.some(([a, b]) => a === c.d1 && b.includes(c.d2));
     const inLordTable = NIGHT_PAIRS.some(r => r[1].includes(c.d1) && d2Of(r).includes(c.d2));
@@ -162,7 +162,7 @@ function viewBossChecker() {
   const name = n => n === OTHER ? 'その他' : esc(n).replace('＆', '＆<wbr>');
   const d1s = opt(DAY1_ORDER), d2s = opt([...day2Options(c.d1), ...(c.d1 ? [OTHER] : [])]);
   const ev = CLUE_EVENTS.find(e => e.id === c.ev);
-  const picked = [{ normal: '浅き夜', deep: '深き夜' }[c.night], ev?.name, c.shift].filter(Boolean);
+  const picked = [ev?.name, c.shift].filter(Boolean);
   const evChips = kind => CLUE_EVENTS.filter(e => e.kind === kind).map(e => chip('knowEv', e.id, esc(e.name), c.ev === e.id)).join('');
   const grid = (act, xs, cur) => H.pickGrid(act, xs, cur, n => n === OTHER ? 'その他' : n);
   return `<div class="card-sec bj-card">
@@ -175,9 +175,8 @@ function viewBossChecker() {
       <div class="bj-detail ${c.detail ? 'open' : ''}">
         <button class="sec-toggle" data-act="knowDetail" aria-expanded="${!!c.detail}"><span>イベント・地変など</span>${picked.length ? `<small>${picked.map(esc).join('・')}</small>` : ''}<span class="chev"></span></button>
         ${c.detail ? `<div class="bj-detail-body">
-          <p class="flag-label">夜</p><div class="chips">${[['normal', '浅き夜'], ['deep', '深き夜']].map(([v, l]) => chip('knowNight', v, l, c.night === v)).join('')}</div>
           <p class="flag-label">襲撃イベント</p><div class="chips">${evChips('raid')}</div>
-          ${ev?.deepAny && c.night !== 'normal' ? '<p class="hint">三つ首の獣・霧の裂け目・安寧者たちは、深き夜ではどの夜の王でも起きます。「浅き夜」を選ぶと絞り込めます。</p>' : ''}
+          ${ev?.deepAny ? '<p class="hint">どの夜の王でも起きるので、絞り込めません</p>' : ''}
           <p class="flag-label">発生イベント</p><div class="chips">${evChips('occur')}</div>
           <p class="flag-label">地変</p><div class="chips">${CLUE_SHIFTS.map(s => chip('knowShift', s, s, c.shift === s)).join('')}</div>
         </div>` : ''}

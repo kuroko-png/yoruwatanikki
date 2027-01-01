@@ -23,6 +23,7 @@ const G = (id, label, icon, test) => [id, label, icon, test];
 const isAny = (...xs) => v => xs.includes(v);
 const stackBadge = v => v === '◯' ? '<span class="dex-badge ok">重ね◯</span>' : v === '✕' ? '<span class="dex-badge ng">重ね✕</span>' : '';
 const LORD_ID = Object.fromEntries(LORDS.map(l => [l.name, l.id]));
+const anyDeep = r => r[0] === 'raid' && r[2];  // DLCの襲撃イベント（三つ首の獣・霧の裂け目・安寧者たち）：深き夜ではどの夜の王でも起きる（12/30 おたより）
 const lordList = names => names.map(n => `<span class="dex-lord">${H.ico('lord', LORD_ID[n])}${H.esc(n)}</span>`).join('');
 export const DEX = {
   // 拠点（おたより 11/29）：大拠点・小拠点・攻略拠点・大空洞の4つ。開くと説明・属性・潜在する力・合計ルーン・出るボス
@@ -41,10 +42,10 @@ export const DEX = {
     file: 'dex_events', pages: ['襲撃イベント', '地変', '火口', '山嶺', '腐れ森', '隠れ都ノクラテオ'], ph: '名前・報酬で探す（例：忌み鬼、恩寵）',
     info: '襲撃イベントは、探索中にボスなどが襲ってくるイベントです。勝つと特別な「潜在する力」がもらえ、失敗すると不利になることがあります。地変は、地形が変わったときにもらえる恩寵です。DLCを入れた深き夜では、どの夜の王でも「三つ首の獣」「霧の裂け目」「安寧者たち」が起きることがあります。',
     cats: [['raid', '襲撃イベント', 'burst'], ['shift', '地変', 'map']], bigCats: true, inCat: (r, c) => r[0] === c, groups: [],
-    name: r => r[1], badge: r => r[2] ? '<span class="dex-badge">DLC</span>' : '', text: r => [r[1], r[3], r[4], r[5].join(' '), r[6].join(' '), r[7], r[8].join(' ')].join(' '),
+    name: r => r[1], badge: r => r[2] ? '<span class="dex-badge">DLC</span>' : '', text: r => [r[1], r[3], r[4], r[5].join(' '), (anyDeep(r) ? Object.keys(LORD_ID) : r[6]).join(' '), r[7], r[8].join(' ')].join(' '),
     body: r => `<div class="dex-kv"><span>${r[0] === 'shift' ? '恩寵' : '報酬'}</span><b>${H.esc(r[3])}</b></div><p class="dex-text">${H.esc(r[4])}</p>
       ${r[5].length ? `<div class="dex-kv"><span>起きる夜の王</span><b class="dex-lords">${lordList(r[5])}</b></div>` : ''}
-      ${r[6].length ? `<div class="dex-kv"><span>深き夜だけ</span><b class="dex-lords">${lordList(r[6])}</b></div>` : ''}
+      ${anyDeep(r) ? '<div class="dex-kv"><span>深き夜では</span><b>どの夜の王でも起きる</b></div>' : r[6].length ? `<div class="dex-kv"><span>深き夜だけ</span><b class="dex-lords">${lordList(r[6])}</b></div>` : ''}
       ${r[7] ? kv(r[0] === 'raid' ? '失敗すると' : '注意', r[7]) : ''}
       ${r[8].length ? `<div class="dex-kv"><span>コツ</span><b></b></div><ul class="dex-notes">${r[8].map(x => `<li>${H.esc(x)}</li>`).join('')}</ul>` : ''}
       ${r[9] ? `<div class="dex-kv"><span>取引の選択肢</span><b></b></div><ul class="dex-notes">${r[9].map(([a, b]) => `<li><b>${H.esc(a)}</b>：${H.esc(b)}</li>`).join('')}</ul>` : ''}

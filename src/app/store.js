@@ -22,7 +22,8 @@ export function save(data) {
   try {
     const text = JSON.stringify({ version: VERSION, savedAt: Date.now(), data });
     if (text === lastSaved) return;
-    localStorage.setItem(KEY, text);
+    try { localStorage.setItem(KEY, text); }
+    catch { localStorage.removeItem('yowatari-nikki-mae'); localStorage.setItem(KEY, text); }  // 空きが足りないときは、共有の「合わせる前」の控え（share.js）をあきらめて、今の記録を守る
     lastSaved = text;
   } catch (e) {
     console.warn('記録を保存できませんでした', e);

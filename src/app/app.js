@@ -15,6 +15,7 @@ import { scanRelics } from './scan.js';
 import { initKotsubo, viewKotsubo, kotsuboAct, kotsuboSub, startKotsubo, kotsuboBusy, takeKAnchor, REACT_PER_DAY } from './kotsubo.js';
 import { initLordAnalysis } from './lord_analysis.js';
 import { initRunDrag, runDragging } from './rundrag.js';
+import { initShare, shareOn, shareSync, scheduleShare, sharePack, shareBack, shareForget, shareLeave, shareTidy, shareSub, shareSheet, shareAct, allIds } from './share.js';
 import { initStats, statsState, viewStats, statsAct, statsDate, statsSheet, statsNow, resetGlobal } from './stats.js';
 import { initBuilds, viewPublic, viewMine, viewLook, pubBody, pubNow, pubAll, typeSet, statusBlock, statusInfo } from './builds.js';
 import { initKnowledge, viewKnowledge, knowledgeAct, knowledgeSub, knowledgeWheel, dexInput } from './knowledge.js';
@@ -311,12 +312,15 @@ function placeRun(id, { day, above, below, up }) {
 // 履歴の絞り込みに合う戦績（古い順）
 const histRuns = () => { const h = S.hist; return liveRuns().filter(r => (!h.lord || r.lordId === h.lord) && (!h.char || r.charId === h.char) && (h.result === 'all' || r.result === h.result)).sort(byTime); };
 // 記録した時刻（createdAt）がない前の戦績には、更新時刻を入れておく（ミニゲームの戦果ボーナスを、直した戦績で二重に数えないため）
+function tidyDb() {  // 開いたときと、ほかの端末の分を混ぜたあと（share.js）に使う
 db.runs.forEach(r => { if (!r.createdAt) r.createdAt = r.updatedAt || 0; });
 // プリセットの作成日時（createdAt）がない前のものは、取り込んだ時刻か、そのプリセットで最初に記録した戦績の時刻を入れる（どちらもなければ空のまま）
 // 手元のプリセット（前の版・作りかけも）の遺物も、開くたびに実在のものだけの形に作り直す（前に取り込んだ細工されたビルドへの備え）
 { const fix = o => { if (!o) return; ['normal', 'deep'].forEach(k => { if (o[k] != null) o[k] = cleanSlots(o[k], k); }); };
   db.presets.forEach(p => { fix(p); (p.history || []).forEach(fix); }); fix(db.prefs.draft?.data); }
 db.presets.forEach(p => { if (!p.createdAt) { const t = p.importedAt || Math.min(...db.runs.filter(r => r.presetId === p.id).map(r => r.createdAt || Infinity)); if (isFinite(t) && t) p.createdAt = t; } });
+}
+tidyDb();
 // 日時を「2026/11/24 14:05」の形に（今年なら年を省く）
 const fmtWhen = t => { if (!t) return ''; const d = new Date(typeof t === 'number' ? t : String(t)); if (isNaN(d)) return ''; const p2 = n => String(n).padStart(2, '0');
   return `${d.getFullYear() === new Date().getFullYear() ? '' : d.getFullYear() + '/'}${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${p2(d.getMinutes())}`; };
@@ -704,16 +708,17 @@ const validCode = str => normCode(str).length === 16 && [...normCode(str)].every
 const fmtCode = str => normCode(str).match(/.{1,4}/g)?.join('-') || '';
 const cloud = () => (prefs().cloud ||= { on: true, code: newCode(), confirmed: false, savedAt: 0, sig: '', failed: false });
 const te = new TextEncoder();
-let keyCache = null;
-async function cloudKeys(code) {
-  const c = normCode(code);
+let keyCache = null, keyCache2 = null;  // 自動バックアップの鍵・共有の鍵
+async function cloudKeys(code, kind = 'backup') {  // kind：backup＝自動バックアップ／share＝ほかの端末と共有（share.js）
+  const c = kind + '/' + normCode(code);
   if (keyCache?.c === c) return keyCache;
-  const idBuf = await crypto.subtle.digest('SHA-256', te.encode('yoru-no-konseki/backup-id/' + c));
+  if (keyCache2?.c === c) return keyCache2;
+  const idBuf = await crypto.subtle.digest('SHA-256', te.encode(`yoru-no-konseki/${kind}-id/` + normCode(code)));
   const id = [...new Uint8Array(idBuf)].map(b => b.toString(16).padStart(2, '0')).join('');
-  const base = await crypto.subtle.importKey('raw', te.encode(c), 'PBKDF2', false, ['deriveKey']);
-  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: te.encode('yoru-no-konseki/backup-key'), iterations: 150000, hash: 'SHA-256' },
+  const base = await crypto.subtle.importKey('raw', te.encode(normCode(code)), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: te.encode(`yoru-no-konseki/${kind}-key`), iterations: 150000, hash: 'SHA-256' },
     base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-  return (keyCache = { c, id, key });
+  return kind === 'share' ? (keyCache2 = { c, id, key }) : (keyCache = { c, id, key });
 }
 const toB64 = bytes => { let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(bin); };
 const fromB64 = str => Uint8Array.from(atob(str), ch => ch.charCodeAt(0));
@@ -739,7 +744,7 @@ async function unseal(text, key) {
   return JSON.parse(new TextDecoder().decode(bytes));
 }
 // 保存するもの：戦績・遺物・プリセット・設定（自動バックアップとみんなの戦績の設定、選びかけの記録は端末ごとなので除く）
-const cloudPayload = () => { const { cloud: _c, online: _o, recDraft: _d, ...rest } = db.prefs; return { runs: db.runs, relics: db.relics, presets: db.presets, prefs: rest, ...dollPack() }; };
+const cloudPayload = () => { const { cloud: _c, online: _o, recDraft: _d, share: _s, ids: _i, ...rest } = db.prefs, share = sharePack(); return { runs: db.runs, relics: db.relics, presets: db.presets, prefs: { ...rest, ...(share ? { share } : {}), ids: allIds() }, ...dollPack() }; };  // ids＝この人の端末の番号（戻したあとも「自分の問題」を見られるように。1/1）
 // ミニゲーム「執事人形の1日」（shitsuji/）の続き：別のページが端末に残しているものを、控えに一緒に入れる・戻す（1/1 管理人）。中身はゲームが読むときに確かめる
 const DOLL_KEY = 'shitsuji-1';
 const dollPack = () => { try { const t = localStorage.getItem(DOLL_KEY); return t && t.length < 1e6 ? { shitsuji: t } : {}; } catch { return {}; } };
@@ -750,7 +755,7 @@ function dollBack(t) {
 }
 // 送るかどうかは、ミニゲームの進み具合を除いた中身が変わったかで決める（ミニゲームは数秒ごとに変わるので、それだけでは送らない。ほかが変わったときに一緒に送る）
 //   「執事人形の1日」は、遊んだ日が変わったときだけ（1日1回まで）。遊んだことがない人の印は、前と同じになる
-const cloudSig = payload => { const { kotsubo: _k, ...p } = payload.prefs, { shitsuji: d, ...rest } = payload; return sigOf(JSON.stringify({ ...rest, prefs: p })) + (d ? ':' + dollDay() : ''); };
+const cloudSig = payload => { const { kotsubo: _k, ids: _i, ...p } = payload.prefs, { shitsuji: d, ...rest } = payload; return sigOf(JSON.stringify({ ...rest, prefs: p })) + (d ? ':' + dollDay() : ''); };
 const dollDay = () => { try { return JSON.parse(localStorage.getItem('shitsuji-kazoe') || 'null')?.d || '1'; } catch { return '1'; } };
 const sigOf = str => { let h = 5381; for (let i = 0; i < str.length; i++) h = (h * 33 + str.charCodeAt(i)) | 0; return `${str.length}:${h}`; };
 let cloudTimer = null, cloudDue = 0, cloudBusy = false;
@@ -772,7 +777,7 @@ async function cloudSave() {
   } catch (e) { cl.failed = true; } finally { cloudBusy = false; save(db); if (S.sheet?.type === 'menu' || S.sheet?.type === 'backup') renderSheet(); }
 }
 // アプリを閉じる・ほかのアプリに切り替えるときは、待たずに保存する
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { cloudSave(); sendViews(); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { cloudSave(); sendViews(); shareSync({ leave: true }); } else if (shareOn()) scheduleShare(600); });
 // 画面ごとの開かれた回数（管理人が、どの画面がよく見られているかを知るため）。送るのは「日付・画面の名前・回数」と「今日はじめて開いたか」だけ。
 // 端末の中にためておき、アプリを閉じる・ほかのアプリに切り替えるときにまとめて送る（受け取り口には端末の番号を残さない）。開発用の画面では送らない
 const VIEW_KEY = 'yowatari-views';
@@ -895,6 +900,7 @@ const runSig = r => `3|${r.editedAt || r.updatedAt}|${r.deleted ? 1 : 0}`;  // �
 // window.__devNet = true にしたときだけ通す（動作確認では、通信を仮のものに差し替えてから true にする）
 // 開発用の画面では、送る通信（POST）だけ止める。読むだけ（GET：みんなの統計など）は通して、本物の数字で確かめられるようにする（12/17）
 const net = (url, opt) => DEV_HOST && !window.__devNet && opt?.method && opt.method !== 'GET' ? Promise.reject(new TypeError('開発用の画面では、受け取り口に送りません')) : fetch(url, opt);
+const postAs = (id, body) => net(ONLINE_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...body, clientId: id || onlinePrefs().id }) }).then(r => r.json());  // id＝そのビルドをはじめに公開した端末（pubBy）。つないだ端末・引き継いだ端末から直しても、同じビルドとして書き換える
 async function postOnline(body) {
   const res = await net(ONLINE_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...body, clientId: onlinePrefs().id }) });
   return res.json();
@@ -1713,6 +1719,7 @@ function renderSheetInner() {
   if (!sh) { el.innerHTML = ''; return; }
   if (sh.type === 'menu') { el.innerHTML = menuSheet(); return; }
   if (sh.type === 'backup') { el.innerHTML = backupSheet(); return; }
+  if (sh.type === 'share') { el.innerHTML = shareSheet(); return; }
   if (sh.type === 'guide') { el.innerHTML = guideSheet(); return; }
   if (sh.type === 'help') { el.innerHTML = helpSheet(); return; }
   if (sh.type === 'import') { el.innerHTML = importSheet(); return; }
@@ -1911,7 +1918,7 @@ function cloudBox() {
     <button class="primary" data-act="cloudOn">オンにする</button></div>`;
   const status = cl.failed ? '<span class="bad">保存できませんでした（自動でやり直します）</span>' : `最後の保存：${agoText(cl.savedAt)}`;
   return `<div class="cloud-box compact"><div class="cloud-head"><b>自動バックアップ：オン<button class="info-btn" data-act="cloudInfo" aria-label="自動バックアップの注意" aria-expanded="${!!S.cloudInfo}">!</button></b><span class="hint">${status}</span></div>
-    ${S.cloudInfo ? '<p class="hint info-text">記録は、1台の端末でつけてください。2台でつけても、記録は合わさりません。同じコードを2台で使い続けると、バックアップは、あとから保存したほうの中身に置き換わります。</p>' : ''}
+    ${S.cloudInfo ? '<p class="hint info-text">2台で使うときは、データ管理の「ほかの端末と共有」でつないでください。同じ引き継ぎコードを2台で使い続けると、バックアップは、あとから保存したほうの中身に置き換わります。</p>' : ''}
     <div class="code-row"><span class="code" aria-label="引き継ぎコード">${esc(cl.code)}</span><button class="ghost small" data-act="codeCopy">${navigator.share ? '送る' : 'コピー'}</button></div>
     <div class="cloud-foot"><span class="hint">機種変更のときはこのコードで戻せます（なくすと戻せません）</span>
       ${cl.confirmed ? '<span class="hint ok">✓ 控え済み</span>' : '<button class="link-btn" data-act="codeConfirm">控えた</button>'}
@@ -1970,6 +1977,7 @@ function menuSheet() {
       ${item('shareApp', '夜渡り日記を共有する', 'アプリのURLをコピーして、友だちに送れます')}
       ${item('xOpen', '夜渡り日記の X', '@nightarchive_nr　更新やシーズンのお知らせ')}
       ${item('backupOpen', `バックアップ${backupState().due || codeNoticeDue() ? '<span class="badge new">！</span>' : ''}`, backupSub)}
+      ${item('shareOpen', 'ほかの端末と共有', shareSub())}
       ${item('privacyOpen', 'プライバシーについて', '何を保存・送信しているか、消し方など')}
       ${item('exportCsv', 'これまでの戦績をCSVで書き出す', `戦績 ${n}件を、Excelなどで開ける形にします`)}
       ${DEV_HOST ? item('loadSample', S.confirmDel === 'sample' ? 'もう一度押すとサンプルに置き換えます' : 'サンプルデータを入れる', '（開発用）今のデータは消えて、試し用の戦績64件とプリセット3件になります', S.confirmDel === 'sample' ? 'danger' : '') : ''}
@@ -1994,13 +2002,15 @@ function backupSheet() {
     </div></div>`;
 }
 function replaceDb(next) {
-  const was = db.prefs.online, wasCloud = db.prefs.cloud;
+  const was = db.prefs.online, wasCloud = db.prefs.cloud, wasShare = db.prefs.share, olds = next.prefs ? [...(next.prefs.ids || []), next.prefs.online?.id] : [];
   db.runs = next.runs; db.relics = next.relics; db.presets = next.presets; db.prefs = next.prefs || {};
   if (was) {  // 参加の状態と端末の番号はこの端末のものを引き継ぎ、なくなった戦績は「消した」扱いで送る
     const keep = new Set(db.runs.map(r => r.id));
     const gone = Object.keys(was.sent || {}).filter(id => !keep.has(id));
     db.prefs.online = { join: was.join, id: was.id, sent: {}, pendingDelete: [...new Set([...(was.pendingDelete || []), ...gone])] };
   }
+  shareLeave(wasShare); delete db.prefs.share;  // ほかの端末との共有は切る（置き換えた中身が、つないだ端末の記録を消したり戻したりしないように）
+  if (olds.length) db.prefs.ids = [...new Set(olds)].filter(x => typeof x === 'string' && x !== was?.id).slice(0, 7);
   if (wasCloud) db.prefs.cloud = { ...wasCloud, sig: '' };  // 引き継ぎコードは端末のもの。中身が変わったので次の機会に保存し直す
   S.edit = null; S.openRun = null; S.form = blankForm();
 }
@@ -2103,6 +2113,7 @@ function render(keepId) {
   save(db);
   if (prefs().online?.join || prefs().online?.pendingDelete?.length) scheduleSync();
   if (cloud().on) scheduleCloud();
+  scheduleShare();
 }
 // プリセットの作りかけ（編集中のもの）は、操作のたびに prefs().draft に残す。別のタブへ行ったり、アプリが閉じたりしても、
 // ビルドタブの「未完成」から続きを再開できる。何も選んでいない新規や、保存済みから何も変えていない編集は残さない
@@ -2128,7 +2139,7 @@ document.addEventListener('click', e => {
   { const at = S.sheet || S.stats; if (at.fOpen && !e.target.closest('.st-fbar')) { at.fOpen = ''; if (!t) { render(); return; } } }  // くわしい画面の中の絞り込みも同じ
   if (!t) return;
   const a = t.dataset.act, v = t.dataset.v, f = S.form;
-  if (a !== 'delRun' && a !== 'eDel' && a !== 'loadSample' && a !== 'wipe' && a !== 'draftDel' && a !== 'newPreset' && a !== 'onlineLeave' && a !== 'cloudOff' && a !== 'buildReport' && a !== 'adminOp') S.confirmDel = null;
+  if (a !== 'delRun' && a !== 'eDel' && a !== 'loadSample' && a !== 'wipe' && a !== 'draftDel' && a !== 'newPreset' && a !== 'onlineLeave' && a !== 'cloudOff' && a !== 'shareStop' && a !== 'shareUndo' && a !== 'buildReport' && a !== 'adminOp') S.confirmDel = null;
   const sa = statsAct(a, v, t); if (sa) { if (sa !== 'done') { render(); runAfterScroll(); } return; }  // 統計タブのボタン（stats.js）
   switch (a) {
     case 'matchGo': { const k = (S.know ||= {}); if (S.tab === 'record') { S.recY = lockY ?? scrollY; k.prev = k.topic || ''; } k.topic = v; k.from = 'record'; S.tab = 'enemies'; S.sheet = null; S.lossPick = false; scrollTop(); break; }
@@ -2144,6 +2155,7 @@ document.addEventListener('click', e => {
     case 'kotsuboOpen': if (S.tab === 'kotsubo') return; if (S.edit) S.edit = null; S.kotsuboFrom = S.tab; S.tab = 'kotsubo'; S.sheet = null; startKotsubo(); scrollTop(); break;
     case 'kotsuboBack': S.tab = S.kotsuboFrom || 'record'; scrollTop(); break;
     case 'menu': S.sheet = { type: 'menu' }; break;
+    case 'shareOpen': case 'shareInfo': case 'shareStart': case 'shareNow': case 'shareCopy': case 'shareFind': case 'shareJoin': case 'shareStop': case 'shareUndo': if (!shareAct(a)) return; break;
     case 'backupOpen': S.sheet = { type: 'backup' }; S.cloudInfo = false; S.confirmDel = null; break;
     case 'help': S.sheet = { type: 'help' }; break;
     case 'secretImage': S.sheet = { type: 'image' }; break;
@@ -2152,7 +2164,7 @@ document.addEventListener('click', e => {
     case 'guideClose': prefs().onboarded = true; if (CHANGELOG[0]) prefs().seenNews = CHANGELOG[0].v; S.sheet = null; break;  // はじめての人には、今の版をもう見たことにする
     case 'install': installPrompt?.prompt(); installPrompt = null; return;
     case 'exportJson':
-      exportJson({ ...db, ...dollPack() }).then(res => {
+      exportJson({ ...db, prefs: { ...db.prefs, share: undefined }, ...dollPack() }).then(res => {
         if (res === 'cancelled') { toast('保存をやめました'); return; }
         prefs().lastBackupAt = Date.now(); prefs().lastBackupRuns = liveRuns().length; prefs().backupSnoozeUntil = 0;
         render(); toast(res === 'shared' ? 'バックアップを渡しました' : 'バックアップを保存しました');
@@ -2166,7 +2178,7 @@ document.addEventListener('click', e => {
       replaceDb(seed()); db.runs.forEach(r => { r.sample = true; }); S.confirmDel = null; S.sheet = null; toast('サンプルデータを入れました'); break;
     case 'wipe':
       if (S.confirmDel !== 'wipe') { S.confirmDel = 'wipe'; break; }
-      replaceDb({ runs: [], relics: [], presets: [] }); try { Object.keys(localStorage).filter(k => k.startsWith('shitsuji-')).forEach(k => localStorage.removeItem(k)); } catch { /* 消せなくても進む */ }
+      replaceDb({ runs: [], relics: [], presets: [] }); try { Object.keys(localStorage).filter(k => k.startsWith('shitsuji-')).forEach(k => localStorage.removeItem(k)); } catch { /* 消せなくても進む */ } shareForget();
       S.confirmDel = null; S.sheet = null; toast('すべてのデータを削除しました'); break;
     case 'pickDate': { const d = v === 'today' ? today() : v; f.date = d; f.dateMode = d === today() ? 'today' : 'pick'; if (!S.editRun) keepDate(d); if (v === 'today') S.dayStripX = 0; break; }
     case 'pickMode': prefs().pickMode = v === 'btn' ? 'btn' : 'wheel'; break;
@@ -2402,23 +2414,24 @@ document.addEventListener('click', e => {
         d.history = [...(old.history || []), { rev: presetRev(old), ...buildSnapshot(old) }];
         d.rev = presetRev(old) + 1;
       }
+      d.editedAt = Date.now();  // ほかの端末と共有しているとき、あとから直したほうを残すため（1/1）
       const i = db.presets.findIndex(x => x.id === d.id);
       if (i < 0 && !d.createdAt) d.createdAt = Date.now();  // 新しく作ったときの日時
       i >= 0 ? (db.presets[i] = d) : db.presets.push(d);
       toast('保存しました'); S.edit = null; delete prefs().draft; S.look = d.id; S.bInfo = ''; scrollTop();  // 保存したら、そのビルドを見る画面へ（12/23）
       // みんなに公開：載せる・更新する・取り下げる
-      if (d.public) postOnline({ type: 'build_put', id: d.id, name: presetName(d), charId: d.charId || '', data: publicPayload(d) })
+      if (d.public) postAs(d.pubBy ||= onlinePrefs().id, { type: 'build_put', id: d.id, name: presetName(d), charId: d.charId || '', data: publicPayload(d) })
         .then(res => { if (res?.error === 'banned') { d.public = false; toast('このビルドは、管理人の判断で公開できなくなっています'); render(); return; } if (res?.error === 'ng') { d.public = false; toast('不適切な言葉が含まれているため、公開できませんでした'); render(); } else if (!res?.ok) throw new Error(); else { PUB.at = 0; toast('保存して、みんなに公開しました'); } })
         .catch(() => toast('公開できませんでした。通信できる所で、もう一度保存してください'));
-      else if (wasPublic) postOnline({ type: 'build_del', id: d.id }).then(() => { PUB.at = 0; toast('公開を取り下げました'); }, () => {});
+      else if (wasPublic) postAs(d.pubBy, { type: 'build_del', id: d.id }).then(() => { PUB.at = 0; toast('公開を取り下げました'); }, () => {});
       break;
     }
     case 'eDel': {
       if (S.confirmDel !== 'edit') { S.confirmDel = 'edit'; break; }
       const id = S.edit?.data.id || S.look; if (!presetById(id)) return;
-      if (presetById(id)?.public) postOnline({ type: 'build_del', id }).then(() => { PUB.at = 0; }, () => {});
+      if (presetById(id)?.public) postAs(presetById(id).pubBy, { type: 'build_del', id }).then(() => { PUB.at = 0; }, () => {});
       const target = presetById(id);
-      if (db.runs.some(r => r.presetId === id)) target.deleted = true;  // 戦績で使っていれば「削除済み」として残す
+      if (db.runs.some(r => r.presetId === id)) Object.assign(target, { deleted: true, editedAt: Date.now() });  // 戦績で使っていれば「削除済み」として残す
       else db.presets = db.presets.filter(p => p.id !== id);
       if (S.form.presetId === id) S.form.presetId = null;
       if (prefs().draft?.data.id === id) delete prefs().draft;
@@ -2428,7 +2441,7 @@ document.addEventListener('click', e => {
       // 保存済みの中身をコピーして、新しいプリセットとして作り始める（元のプリセットは変わらない）
       const from = presetById(S.edit?.data.id || S.look); if (!from) return;
       const src = structuredClone(from);
-      const { rev, history, deleted, imported, importedAt, createdAt, ...rest } = src;  // 複製したものは自分のプリセットになる
+      const { rev, history, deleted, imported, importedAt, createdAt, editedAt, pubBy, ...rest } = src;  // 複製したものは自分のプリセットになる
       const named = !rest.nameAuto && rest.name?.trim();
       S.edit = { type: 'preset', isNew: true, open: {}, data: { ...rest, id: uid(), name: named ? `${rest.name}（コピー）` : '', nameAuto: !named, public: false } };
       scrollTop(); toast('複製しました。直して保存すると新しいビルドになります'); break;
@@ -2505,8 +2518,8 @@ document.addEventListener('click', e => {
       if (ngHit(d.nameAuto ? '' : d.name) || ngHit(d.weaponName) || ngHit(note)) { toast('名前・武器名・説明に不適切な言葉が含まれているため、公開できません'); break; }
       if (!typeSet(d)) {  // 型がまだ：編集画面で型を選んでもらう（説明・ネタは引き継ぐ。保存すると公開される）
         S.edit = { type: 'preset', open: {}, data: { ...structuredClone(d), public: true, pubNote: note, neta: sh.neta ?? !!d.neta } }; S.look = null; S.sheet = null; toast('「型」を選んで保存すると、公開されます'); openTypePick(); break; }
-      Object.assign(d, { public: true, pubNote: note, neta: sh.neta ?? !!d.neta }); save(db); S.sheet = null;
-      postOnline({ type: 'build_put', id: d.id, name: presetName(d), charId: d.charId || '', data: publicPayload(d) })
+      Object.assign(d, { public: true, pubNote: note, neta: sh.neta ?? !!d.neta, editedAt: Date.now() }); save(db); S.sheet = null;
+      postAs(d.pubBy ||= onlinePrefs().id, { type: 'build_put', id: d.id, name: presetName(d), charId: d.charId || '', data: publicPayload(d) })
         .then(res => { if (res?.error === 'banned') { d.public = false; toast('このビルドは、管理人の判断で公開できなくなっています'); }
           else if (res?.error === 'ng') { d.public = false; toast('不適切な言葉が含まれているため、公開できませんでした'); }
           else if (!res?.ok) throw new Error(); else { PUB.at = 0; loadPublic(true); toast('みんなのビルドに公開しました'); }
@@ -2569,7 +2582,7 @@ document.addEventListener('click', e => {
     case 'restoreDo': {
       const { found, code } = S.sheet || {}; if (!found) return;
       replaceDb({ runs: found.data.runs || [], relics: found.data.relics || [], presets: found.data.presets || [], prefs: { ...(found.data.prefs || {}), onboarded: true } });
-      dollBack(found.data.shitsuji);
+      dollBack(found.data.shitsuji); shareBack(found.data.prefs?.share);
       prefs().cloud = { on: true, code: fmtCode(code), confirmed: true, savedAt: Date.now(), sig: cloudSig(cloudPayload()), failed: false };
       S.sheet = null; S.tab = 'record'; scrollTop(); toast(`戻しました（戦績 ${liveRuns().length}件）`); break;
     }
@@ -2732,6 +2745,15 @@ if (location.hash.startsWith('#build=')) {
   history.replaceState(null, '', location.pathname + location.search);
   S.tab = 'builds'; S.sheet = d ? { type: 'import', data: d } : { type: 'import', err: true };
 }
+// ほかの端末と共有（share.js）に、使う道具を渡す
+initShare({ S, db, prefs, esc, toast, agoText, uid, countEvent, online: onlinePrefs, cloud, keys: cloudKeys, seal, unseal, newCode, validCode, normCode, fmtCode, post: postOnline, save: () => save(db), tidy: tidyDb,
+  paint: always => { if (always || ['menu', 'share'].includes(S.sheet?.type)) renderSheet(); },
+  // 混ぜるのを待つとき：ビルドや戦績を直している途中・ほかの画面を開いているとき・文字を入れているとき（leave＝閉じるときは、文字の欄だけなら混ぜてよい）
+  hold: leave => !!(S.edit || S.editRun || runDragging() || (S.sheet && !['menu', 'backup', 'share', 'news', 'privacy'].includes(S.sheet.type)) || (!leave && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') && document.activeElement.type !== 'checkbox')),
+  // 混ぜたあと：消えたビルドを選んだままにしない
+  merged: () => { if (S.form.presetId && !activePresets().some(p => p.id === S.form.presetId)) S.form.presetId = null; if (S.look && !presetById(S.look) && S.buildView !== 'public') S.look = null; render(); },
+  back: d => { replaceDb({ ...d, prefs: db.prefs }); render(); } });
+shareTidy();
 // ミニゲームに、使う道具を渡す（動き出すのは、タイトル横の小壺から開いたとき）
 initKotsubo({ prefs, shareText: SHARE_TEXT, cardBase: CARD_BASE, countEvent, save: () => save(db), toast, render: () => render(), liveRuns, ico, esc, CHAR, LORD, tab: () => S.tab, ui: () => (S.kui ||= {}),
   // 壺渡りのランキング：送る（一覧は送った返事に付いてくる）・管理人の操作（合言葉は app.js の管理人モードのもの）
@@ -2743,7 +2765,7 @@ initStats({ S, LORD, CHAR, esc, pct, pressed, ico, net, render: () => render(), 
   today, daysAgo, onlinePrefs, loadPublic, PUB, EVENT, RUN_FLAG, SHIFT, MATCHM, MATE_STYLE, styleTop, scrollTop, readCache, writeCache });
 initLordAnalysis({ S, LORD, esc, pct, ico, net, renderSheet, ONLINE_URL, presetById, presetLabel: p => presetName(p) + (p.deleted ? '（削除済み）' : '') });
 initKnowledge({ ico, esc, pressed, wheel, viewEnemies, ui: () => (S.know ||= {}), render: () => render(), toKata, pickBtns, pickModeSwitch, pickGrid, scrollAfter,
-  post: postOnline, getJSON: prm => net(ONLINE_URL + '?' + new URLSearchParams(prm)).then(r => r.json()), toast, countEvent });  // post・getJSON・toast：クイズの「みんなの問題」（12/16）
+  ids: allIds, post: postOnline, getJSON: prm => net(ONLINE_URL + '?' + new URLSearchParams(prm)).then(r => r.json()), toast, countEvent });  // post・getJSON・toast：クイズの「みんなの問題」（12/16）
 // 読み込み直したとき（下に引いて更新・ブラウザの更新）は、そのとき開いていたタブに戻す（sessionStorage なので、アプリを閉じて開き直したときは記録タブから）
 if (!S.sheet) try { const t = JSON.parse(sessionStorage.getItem('ptr-tab') || 'null');  // 共有リンクで開いたとき（取り込み画面）は戻さない
   if (t && TABS.some(x => x.id === t.tab)) S.tab = t.tab;
@@ -2758,7 +2780,7 @@ if (location.hash === '#kotsubo') {
   history.replaceState(null, '', location.pathname + location.search);
   if (S.tab !== 'kotsubo') { S.kotsuboFrom = 'record'; S.tab = 'kotsubo'; S.sheet = null; startKotsubo(); }
 }
-render();
+render(); if (shareOn()) shareSync({ force: true });  // 開いたとき：つないだ端末の記録を取りに行く
 // アイコンを手元に置く：夜の王・夜渡りのアイコン（全部で約20枚・合わせて約0.3MB）を、起動の後に1回だけ読み込んで、
 // アプリの中に置いておく（blob の URL）。ふつうの URL の画像は、画面を作り直すたびに読み込み直されるため、
 // タブを切り替えるとアイコンが一瞬消えて点滅していた。手元に置いた画像は、作り直してもすぐに出る
