@@ -230,3 +230,5 @@ body.hiraku #kaeru{opacity:0;pointer-events:none}
    日記と同じく、ページを画面より少しだけ長くしておく。それでも短いままなら、kumi.js がはかった分（--g0）だけ、下へのばす */
 html.hs,html.hs body{height:auto;overflow:visible}html.hs body{min-height:calc(100vh + 1px);min-height:calc(100lvh + 1px)}
 #more,#put,#bNiwa,#niwa,#end{margin-bottom:var(--g0,0px)}
+/* 集合写真：枠の画面の入り口と、写したあとの「Xにポスト」 */
+#hagaki .min{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(max(20px,calc(env(safe-area-inset-bottom) + 12px)) + 58px);min-height:44px}#hagaki .min[hidden],#hagaki.mada .min,#hagaki.dekita .min{display:none}#hagaki .post{display:none;width:min(100%,312px);min-height:50px;font-size:16px}#hagaki.minna .post{display:block}#hagaki.minna [data-h=send]{min-width:48px;background:#faf4e6;border-color:var(--ink);border-width:1.7px}#hagaki.minna .ok img{max-height:calc(100% - 180px)}
