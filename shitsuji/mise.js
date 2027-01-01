@@ -1,26 +1,26 @@
-// 大講堂の勝者の記録（6時間おきに、人形が書き替える）・小壺商人のバザー・戦闘人形との会話（12/31 管理人）
+// 大講堂の勝者の記録（5分に1つずつ光が消えて、人形が書き替える）・小壺商人のバザー・戦闘人形との会話（12/31 管理人）
 // 「勝者の記録」「小壺商人のバザー」「マーク」は神攻略wiki で確かめた名前。値段と品ぞろえは仮のもの
 'use strict';
 let mark_ = 0; // 持っているマーク
 // ── 勝者の記録 ──
 const Kiroku = (() => {
-  const SPOT = [[-1.55, 8.0], [1.45, 8.5], [-1.35, 12.4], [1.55, 13.6], [-1.45, 16.6], [1.40, 17.3]], HOUR = 3600e3, EVERY = 6, PAY = 100, LV = [0, 0, 0, 0, 0, 0]; // LV＝光の強さ（絵だけ。0＝灰色）
-  let rec = [], next = 0, job = null, used = 0; // rec＝[古いか, 夜の王, 夜渡り…]、used＝もう書いた自分の戦績（createdAt）
+  const SPOT = [[-1.55, 8.0], [1.45, 8.5], [-1.35, 12.4], [1.55, 13.6], [-1.45, 16.6], [1.40, 17.3]], EVERY = 5 * 60e3 /* 1つ消えるまで（1/1 管理人「1つ5分で」。前は6時間に3つ） */, PAY = 100, LV = [0, 0, 0, 0, 0, 0]; // LV＝光の強さ（絵だけ。0＝灰色）
+  let rec = [], next = 0, job = null, used = 0, wrote = [0, 0, 0, 0, 0, 0]; /* wrote＝書いた時刻 */ // rec＝[古いか, 夜の王, 夜渡り…]、used＝もう書いた自分の戦績（createdAt）
   const make = () => { const r = Senseki.runs().filter(r => r.result === 'win' && r.createdAt > used).pop(); if (r) { used = r.createdAt; return [0, Senseki.LORD.indexOf(r.lordId), Senseki.ID[r.charId], ...(r.party === 'solo' ? [] : (r.mates || []).map(m => Senseki.ID[m]).filter(m => m))].slice(0, 5); } const L = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], o = [0, rnd() * Tales.BOSS.length | 0]; for (let i = 0; i < 3; i++) o.push(L.splice(rnd() * L.length | 0, 1)[0]); return o; };
   const text = r => `${r.slice(2).map(k => People.WHO[k].n).join('・')}が、『${Tales.BOSS[r[1]]}』を討った`, old = () => rec.filter(r => r[0]).length, on = () => !!done.hama;
-  function fade(n) { const L = rec.map((r, i) => r[0] ? -1 : i).filter(i => i >= 0); for (; n > 0 && L.length; n--) rec[L.splice(rnd() * L.length | 0, 1)[0]][0] = 1; }
+  function fade(n) { const q = SPOT.map(rnd), L = rec.map((r, i) => r[0] ? -1 : i).filter(i => i >= 0).sort((a, b) => wrote[a] - wrote[b] || q[a] - q[b]); for (const i of L.slice(0, n)) rec[i][0] = 1; } // 古く書いた記録から、光が消える
   function step(dt) {
-    if (!on()) return; const now = Date.now(); if (!rec.length) { rec = SPOT.map(() => { const L = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], o = [0, rnd() * Tales.BOSS.length | 0]; for (let i = 0; i < 3; i++) o.push(L.splice(rnd() * L.length | 0, 1)[0]); return o; }); fade(3); next = now + EVERY * HOUR; save(); }
-    if (now >= next) { const n = 1 + Math.floor((now - next) / (EVERY * HOUR)); fade(3 * Math.min(n, 2)); next += n * EVERY * HOUR; save(); } SPOT.forEach((s, i) => { LV[i] += ((rec[i][0] ? 0 : 1) - LV[i]) * (1 - Math.exp(-dt * 2.4)); });
+    if (!on()) return; const now = Date.now(); if (!rec.length) { rec = SPOT.map(() => { const L = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], o = [0, rnd() * Tales.BOSS.length | 0]; for (let i = 0; i < 3; i++) o.push(L.splice(rnd() * L.length | 0, 1)[0]); return o; }); fade(3); next = now + EVERY; save(); }
+    if (next > now + EVERY) next = now + EVERY; /* 前の版（6時間）の続き */ if (now >= next) { const n = 1 + Math.floor((now - next) / EVERY), o = old(); fade(n); next += n * EVERY; if (old() !== o) save(); } SPOT.forEach((s, i) => { LV[i] += ((rec[i][0] ? 0 : 1) - LV[i]) * (1 - Math.exp(-dt * 2.4)); });
     if (room === 'hall' && old() && !told.kiroku && sayT <= 0) once('kiroku', '記録の光が消えて、灰色になっているようだ', 5);
     if (job) { const j = job; j.t += dt; me.h = Math.atan2(SPOT[j.i][1] - me.z, SPOT[j.i][0] - me.x); if (j.t > .15 + j.n * .30 && j.n < 5) { j.n++; me.nod = .26; Sound.patter(0, .7); const [x, z] = SPOT[j.i]; puffs.push({ x: x + (rnd() - .5) * .3, y: .35, z: z + (rnd() - .5) * .2, t: 0, r: .16, s: rnd() }); } if (j.t > 1.8) { job = null; write(j.i); } }
   }
-  function write(i) { rec[i] = make(); mark_ += PAY; tally.rec = (tally.rec || 0) + 1; Sound.put(); buzz([10, 30, 14]); say(`${text(rec[i])}。マークを${PAY}もらった`, 5.5); if (!told.mark) { told.mark = 1; setTimeout(() => { if (mode === 'play' && !People.chat) say('マークは、小壺商人のバザーで使える', 4.5); }, 5800); } save(); }
+  function write(i) { rec[i] = make(); wrote[i] = Date.now(); mark_ += PAY; tally.rec = (tally.rec || 0) + 1; Sound.put(); buzz([10, 30, 14]); say(`${text(rec[i])}。マークを${PAY}もらった`, 5.5); if (!told.mark) { told.mark = 1; setTimeout(() => { if (mode === 'play' && !People.chat) say('マークは、小壺商人のバザーで使える', 4.5); }, 5800); } save(); }
   const see = SPOT.map(([x, z], i) => ({ g: 'hama', x, z, y: .32, r: 1.25, now: 1, on: () => on() && !!rec[i], get t() { return rec[i]?.[0] ? '書き替える' : '読む'; }, see: 1, run() { if (rec[i][0]) job = { i, t: 0, n: 0 }; else { me.nod = .5; say(text(rec[i]), 5); } } }));
   function effects(F, fx) { if (!World.open('hama') || Math.hypot(me.x, me.z - 12) > 15) return; for (const [i, [x, z]] of SPOT.entries()) { const y = Nav.h(x, z) + .22, p = dot(x, y, z, RT), q = dot(x, y, z, UP), w = dot(x, y, z, FW), l = rec.length ? LV[i] : 1, a = .45 + .55 * l; if (l > .02) fx(F, 1, p, q, .62 * a, .46 * a, w - .5, [i * 1.7, 0, 1 - l]); for (let j = 0; j < 3; j++) { if (l < .3 + j * .2 && j) continue; const u = (T * .16 + j / 3 + i * .21) % 1; fx(F, 14, p + Math.sin(i * 3 + j * 2.4 + u * 2) * .42, q - .05 + u * .75, .055, .055, w - .9, [(j * .33 + i * .2) % 1]); } if (rec[i]?.[0]) for (let j = 0; j < 3; j++) { const b = j * 2.1 + i; fx(F, 14, p + Math.cos(b) * .30, q + .04 + Math.sin(b) * .18, .13, .13, w - .9, [(j * .33 + T * .1) % 1, 1]); } } }
   const goal = () => { if (!on() || !rec.length) return null; const L = SPOT.filter((s, i) => rec[i][0]).sort((a, b) => Math.hypot(a[0] - me.x, a[1] - me.z) - Math.hypot(b[0] - me.x, b[1] - me.z))[0]; return L ? { t: '勝者の記録を、書き替える', grp: 'kiroku', x: L[0], y: .9, z: L[1] } : null; };
   const ash = () => SPOT.flatMap(([x, z], i) => [x, z, rec.length ? 1 - LV[i] : 0, Nav.h(x, z)]); // 灰色のこさ（地面の絵の計算へ）
-  return { SPOT, see, step, effects, ash, goal, old, text, on, stop() { job = null; }, get busy() { return !!job; }, get rec() { return rec; }, skip(h) { if (next) next -= h * HOUR; }, pack: () => ({ r: rec, n: next, u: used, m: mark_ }), load(o) { job = null; rec = Array.isArray(o?.r) && o.r.length === 6 ? o.r : []; next = o?.n || 0; used = o?.u || 0; mark_ = o?.m | 0; rec.forEach((r, i) => LV[i] = r[0] ? 0 : 1); } };
+  return { SPOT, see, step, effects, ash, goal, old, text, on, stop() { job = null; }, get busy() { return !!job; }, get rec() { return rec; }, skip(h) { if (next) next -= h * 3600e3; }, pack: () => ({ r: rec, n: next, u: used, m: mark_, w: wrote }), load(o) { job = null; rec = Array.isArray(o?.r) && o.r.length === 6 ? o.r : []; next = o?.n || 0; used = o?.u || 0; mark_ = o?.m | 0; wrote = Array.isArray(o?.w) && o.w.length === 6 ? o.w : [0, 0, 0, 0, 0, 0]; rec.forEach((r, i) => LV[i] = r[0] ? 0 : 1); } };
 })();
 // ── 小壺商人のバザー ──
 const Mise = (() => {
