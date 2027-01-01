@@ -24,8 +24,8 @@ const Music = (() => {
     // 伴奏の形：[拍, 何番目の音, 強さ]
     const PAT = { harp: [[0, 0, .50], [1, 1, .30], [1.5, 2, .27], [2, 3, .30]], flow: [[0, 0, .50], [.5, 1, .25], [1, 2, .29], [1.5, 3, .27], [2, 2, .25], [2.5, 1, .22]], rest: [[0, 0, .46], [.06, 1, .26], [1.5, 2, .22], [1.56, 3, .22]] };
     // 1回ぶん（約3分20秒）を、音の一覧にする。k＝何回目か。2回目からは、ふしの下に和声の音を足したり、伴奏の形を変えたりする
-    function pass(k, rnd = Math.random) {
-      const E = [], beat = .90, odd = k % 2, order = [['intro', 'flow'], ['a', 'harp'], ['a2', 'flow'], ['b', 'flow'], ['a3', 'rest'], ['end', 'rest']]; let t = 0;
+    function pass(k, rnd = Math.random, order = [['intro', 'flow'], ['a', 'harp'], ['a2', 'flow'], ['b', 'flow'], ['a3', 'rest'], ['end', 'rest']]) {
+      const E = [], beat = .90, odd = k % 2; let t = 0;
       order.forEach(([s, p0], si) => {
         const { c, m } = SONG[s], M = m.split('|');
         c.forEach((cn, bi) => {
@@ -95,7 +95,7 @@ const Music = (() => {
     }
     return { name: 'めぐる席', C, SONG, pass };
   })();
-  const SONGS = { seki, meguru };
+  const SONGS = { seki, meguru }, MORE = { owari: { pass: (k, r) => k ? { E: [], len: 60 } : seki.pass(0, r, [['intro', 'flow'], ['a', 'harp'], ['a2', 'flow'], ['end', 'rest']]) } }; // owari＝エンディング用に、みじかくした1回（約2分）。そのあとは、波の音だけ
   // ── 鳴らす ──  dest＝出口・hall＝石の広間のひびき
   function player(ac, dest, hall) {
     const bus = ac.createGain(), warm = ac.createBiquadFilter(), wet = ac.createGain(), room = ac.createConvolver(), rg = ac.createGain(); const LEVEL = .44;
@@ -115,7 +115,7 @@ const Music = (() => {
         if (i < P.E.length && t0 + P.E[i].t < t - .12) t0 = t - P.E[i].t + .05; // 画面が止まっていた時は、続きから
         while (i < P.E.length && t0 + P.E[i].t < t + .30) { const e = P.E[i++], at = Math.max(t, t0 + e.t); note(e, at); } if (i >= P.E.length && t > t0 + P.len) { k++; P = null; }
       },
-      pick(id, t) { const s = SONGS[id]; if (!s || s === song) return; song = s; k = 0; P = null; voice.gain.setTargetAtTime(0, t, .22); voice = ac.createGain(); voice.connect(bus); }, // 曲をかえる：前の曲はすっと消えて、新しい曲が頭から
+      pick(id, t) { const s = SONGS[id] || MORE[id]; if (!s || s === song) return; song = s; k = 0; P = null; voice.gain.setTargetAtTime(0, t, .22); voice = ac.createGain(); voice.connect(bus); }, // 曲をかえる：前の曲はすっと消えて、新しい曲が頭から
       rest(t, sec) { hush = t + sec; bus.gain.cancelScheduledValues(t); bus.gain.setTargetAtTime(0, t, .28); }, // 短い曲（全部直した時・庭が戻った時）の間は休む
       dip(t, sec, v) { if (hush) return; bus.gain.cancelScheduledValues(t); bus.gain.setTargetAtTime(LEVEL * v, t, .12); bus.gain.setTargetAtTime(LEVEL, t + sec, .7); } };
   }

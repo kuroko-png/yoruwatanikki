@@ -55,14 +55,15 @@ const Tales = (() => {
   // おなじ出撃の話で、ことばがかぶらないように見くらべる言葉
   const KEY = ['七人', '三', '眠', '寝', 'うとうと', 'くらげ', '取引', '話が長', '魔法陣', '山羊', '霧', '凍', 'かじか', '冷気', '膝', '大剣', '亡者', '柱', '腐', '槍', '消え', '白い', 'まっ白', '見とれ', '火', '炎', '焦げ', '毒', '粉', '蛾', '蠍', '雷', '放電', '顎', 'かみつ', '口', '光の剣', 'まぶし', '蹄', '踏', '数', '名前', '名', '鎖'];
   const keys = s => KEY.filter(w => s.includes(w)), last_ = {}; let last = -1; // last_＝人と相手ごとに、前に話したほう
-  const ok = t => !!t && !!BOSS[t.b] && Array.isArray(t.m), pick = (a, n) => a[(n | 0) % a.length];
+  const ok = t => Ake.is(t) || !!t && !!BOSS[t.b] && Array.isArray(t.m), pick = (a, n) => a[(n | 0) % a.length];
   // L（出撃した人）が帰ってきた：相手と勝ち負けをひとつ決めて、それぞれに持たせる。e＝自分の話、j・f＝だれの、どちらの活躍か
-  function trip(L, b_, w_) { // b_・w_＝相手と勝ち負けが、もう決まっている時。ナメレスの名前は、あの夜（seki.js の Yoru）を越えるまで出さない
-    let b = b_; if (b === undefined) do b = rnd() * BOSS.length | 0; while (b === last || b === 7 && !told.yoru); last = b; const w = w_ ?? (rnd() < .6 ? 1 : 0), ev = Miyage.EVER(b) && rnd() < .3 ? 1 : 0, o = {}, used = []; const s = rnd() * 60 | 0;
+  function trip(L, b_, w_) { // b_・w_＝相手と勝ち負けが、もう決まっている時。ナメレスは、たおすと夜が終わる相手なので、あの夜（seki.js の Yoru）の三人の話にだけ出る
+    let b = b_; if (b === undefined) do b = rnd() * BOSS.length | 0; while (b === last || b === 7); last = b; const w = w_ ?? (rnd() < .6 ? 1 : 0), ev = Miyage.EVER(b) && rnd() < .3 ? 1 : 0, o = {}, used = []; const s = rnd() * 60 | 0;
     L.forEach((k, i) => { const v = VOICE[k]; if (!v) return; const id = k + '_' + b, bad = e => keys(v.ep[b][e] + MIYAGE[k].e2[b][e]).filter(x => used.includes(x)).length * 4 + (last_[id] === e ? 3 : 0) + rnd(), e = bad(0) <= bad(1) ? 0 : 1; last_[id] = e; used.push(...keys(v.ep[b][e] + MIYAGE[k].e2[b][e])); const j = L.length > 1 ? L[(i + 1) % L.length] : -1, fd = j + '_' + w, f = last_['f' + fd] === undefined ? rnd() * 2 | 0 : 1 - last_['f' + fd]; last_['f' + fd] = f; o[k] = { b, w, v: ev, m: L.filter(q => q !== k), n: s + i, e, j, f }; }); return o;
   }
   // x＝おなじ出撃の話を、もうだれかに聞いた、v＝常夜だった。人形のもてなし → 夜の話 → 仲間の話 → 勝ち負け → 人形への言葉（miyage.js）
   function tell(k, t) {
+    if (Ake.is(t)) return Ake.tell(k, t); // 出撃のない日の話（ake.js）
     const v = VOICE[k], M = t.m.filter(j => FEAT[j]), nm = j => People.WHO[j].n, ev = t.v && Miyage.EVER(t.b) ? 1 : 0, b = Miyage.name(t.b, ev), solo = !M.length, L = [Mote.ask(t.n + k)];
     if (solo) L.push(...Senseki.split(Senseki.V[k].solo(b))); else L.push([1, t.x ? pick(v.next, t.n) : pick(v.open, t.n)(b, M.map(nm).join('と'))]);
     if (ev && !t.x) L.push(Miyage.dusk(k, t.n)); L.push(...Miyage.story(k, { b: t.b, v: ev, e: t.e ? 1 : 0, solo }));

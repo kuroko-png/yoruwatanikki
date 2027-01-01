@@ -118,7 +118,11 @@ function makeSound(ac, clock) {
   const hyoshi = () => { const t = now(); wood(150, .10, t, .1, .8, .3); noise(t + .05, .9, out(t + .05, .055, .40, .48, .3, -.1), 'lowpass', 380, .6, 760); };
   const mekuru = () => { const t = now(); noise(t, .55, out(t, .060, .22, .32, .25, .1), 'bandpass', 620, .7, 1250); noise(t + .34, .34, out(t + .34, .034, .10, .24, .25, -.3), 'bandpass', 1050, .8, 560); };
   const oku = () => { const t = now(); osc(104, t, .16, out(t, .20, .003, .15, .2, -.4), 'sine', 58, .12); wood(138, .10, t, -.4, .9, .3); };
-  return { shutter, hyoshi, mekuru, oku, music, patter, smash, knock, door, pour, plant, sprout, flap, garden, master, amb, tick, step, pick, fit, put, swing, hit, bloom, flower, all, crash };
+  // ── 崩れる音（1/2）：石が、ぴしりと鳴る・遠くで、ごろごろと崩れていく。どちらも低く、やわらかく ──
+  const kishimi = (p = 1) => { const t = now(); noise(t, .06, out(t, .17 * p, .001, .05, .6), 'bandpass', 520, .9, 260); wood(118, .16 * p, t, 0, .7, .5); osc(62, t + .02, .9, out(t + .02, .20 * p, .07, .75, .3), 'sine', 40, .7); for (let i = 0; i < 4; i++) { const a = t + .16 + i * .11 + rnd() * .08; noise(a, .04, out(a, .045 * p, .002, .05, .5, rnd() * 1.2 - .6), 'bandpass', 380 + 260 * rnd(), 1.1); } };
+  function kuzure(sec = 5, p = 1) { const t = now(), s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = soft; s.loop = true; f.type = 'lowpass'; f.frequency.setValueAtTime(130, t); f.frequency.linearRampToValueAtTime(210, t + sec * .6); f.frequency.linearRampToValueAtTime(90, t + sec + 1); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.55 * p, t + Math.min(1.6, sec * .4)); g.gain.setValueAtTime(.55 * p, t + sec * .7); g.gain.linearRampToValueAtTime(0, t + sec + 1.2); s.connect(f); f.connect(g); g.connect(master); s.start(t, rnd() * 3); s.stop(t + sec + 1.3);
+    for (let a = .3; a < sec; a += .24 + .34 * rnd()) { const q = t + a, x = rnd() * 1.4 - .7, v = p * (.05 + .07 * rnd()) * Math.min(1, a / 1.2); osc(84 + 30 * rnd(), q, .26, out(q, v, .004, .24, .45, x), 'sine', 42, .2); noise(q, .09, out(q, v * .55, .003, .11, .5, x), 'bandpass', 210 + 240 * rnd(), .8, 150); } }
+  return { kishimi, kuzure, shutter, hyoshi, mekuru, oku, music, patter, smash, knock, door, pour, plant, sprout, flap, garden, master, amb, tick, step, pick, fit, put, swing, hit, bloom, flower, all, crash };
 }
 const Sound = (() => {
   const LV = .85; let ac = null, S = null, on = true; let song = 'seki'; try { on = localStorage.getItem('shitsuji-oto') !== '0'; song = localStorage.getItem('shitsuji-kyoku') || song; } catch { } if (!Music.SONGS[song]) song = 'seki';
@@ -133,7 +137,7 @@ const Sound = (() => {
   const keep = (k, v) => { try { localStorage.setItem(k, v); } catch { } }, sw = v => { on = v; if (S) S.master.gain.setTargetAtTime(on ? LV : 0, ac.currentTime, .05); keep('shitsuji-oto', on ? '1' : '0'); };
   const api = { start, loudly() { api.choose(song); }, get on() { return on; }, get ac() { return ac; }, get S() { return S; }, get loud() { return loud; }, get out() { return on && (IOS ? loud : ac?.state === 'running'); }, // いま、たしかに音が出ているか（iPhone は、マナーモードかどうかを知れないので、ボタンで出した時だけ）
      get still() { return still; }, get song() { return on ? song : ''; }, // いま選ばれている曲（消している時は空）
-    choose(id) { manner(!!id); if (!id) return sw(false); song = id; keep('shitsuji-kyoku', id); sw(true); S?.music?.pick(id, ac.currentTime); } };
-  for (const n of ['shutter', 'hyoshi', 'mekuru', 'oku', 'patter', 'smash', 'knock', 'door', 'pour', 'plant', 'sprout', 'flap', 'garden', 'tick', 'step', 'pick', 'fit', 'put', 'swing', 'hit', 'bloom', 'flower', 'all', 'crash']) api[n] = (...a) => { if (S && on && ac.state === 'running') try { S[n](...a); } catch (e) { console.warn(e); } };
+    choose(id) { manner(!!id); if (!id) return sw(false); song = id; keep('shitsuji-kyoku', id); sw(true); S?.music?.pick(id, ac.currentTime); }, kyoku(id) { S?.music?.pick(id, ac.currentTime); } }; // kyoku＝えらんだ曲はそのままで、いまだけ、べつの曲にする（エンディング）
+  for (const n of ['kishimi', 'kuzure', 'shutter', 'hyoshi', 'mekuru', 'oku', 'patter', 'smash', 'knock', 'door', 'pour', 'plant', 'sprout', 'flap', 'garden', 'tick', 'step', 'pick', 'fit', 'put', 'swing', 'hit', 'bloom', 'flower', 'all', 'crash']) api[n] = (...a) => { if (S && on && ac.state === 'running') try { S[n](...a); } catch (e) { console.warn(e); } };
   return api;
 })();

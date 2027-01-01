@@ -81,10 +81,10 @@ const Hagaki = (() => {
 // ならびは、夜を越えた3人（Yoru.win）だけで決まる ＝ Xのカードの絵（3人の選びかた120とおり）と、いつも同じ
 const Minna = (() => {
   const S = k => 10 + k, TALL = [5, 2, 8, 1, 9, 3, 7, 10, 4, 6], C = [-1.16, -20.42], G = [FW[0] / .896, FW[2] / .896], CARD = 'https://yoruwatanikki-shitsuji.yoruwatari-card.workers.dev/p/'; // TALL＝背の高い順、C＝人形の立つ所
-  const INV = [[1, '人形さん。……もうひとつだけ、おねがいが、あるのです'], [1, 'みんなが、そろっている。……それが、うれしくて'], [1, 'この朝を、一枚、のこしておきませんか'], [1, '場所は、出撃の丘。……いつも、見送ってくれた、あの場所です'], [0, '人形は、こくりとうなずいた', 'nod']];
+  const INV = [[1, '人形さん。……ふしぎですね。みんなで、ならびたい気がするのです'], [1, '一枚、いかがですか。……場所は、出撃の丘です'], [0, '人形は、こくりとうなずいた', 'nod']]; // エンディングのあとの誘い（すわる前は、seki.js の SASOI）
   const OKA = [[S(4), '人形さんは、まんなかへ。……そこが、あなたの場所です'], [S(5), 'わりいな、うしろに立つぜ。……おれが前だと、みんな、かくれちまう'], [S(8), '……わたしも、入るのか。……描くほうが、性に合うのだが'], [S(6), '動くな。……わたしは、もう、動いていない'], [S(9), '十人が、そろって目をあけている確率は、……いや、計算は、やめておこう'], [S(1), '……人形。いい朝だな']];
   let st = 0, P = null, was = null, wt = 0, first = 0; // st＝1 レディが呼びに来る 2 呼びかけ 3 丘へうつる・丘で話す 4 枠を合わせている
-  const at_ = (a, d) => [C[0] + RT[0] * a + G[0] * d, C[1] + RT[2] * a + G[1] * d], team = () => Yoru.win, here = () => TALL.every(k => People.here(k)), ok = () => !!told.yoru && !!told.seki && TALL.every(k => People.came.includes(k));
+  const at_ = (a, d) => [C[0] + RT[0] * a + G[0] * d, C[1] + RT[2] * a + G[1] * d], team = () => Yoru.win, here = () => TALL.every(k => People.here(k)), ok = () => !!told.yoru && !!told.seki && !Owari.on && TALL.every(k => People.came.includes(k));
   const calm_ = () => mode === 'play' && !st && here() && !Yoru.on() && !Yoru.lock && !Ame.on && Seki.st !== 1 && Seki.st !== 2 && !People.scene && !People.busy && !People.chat && !People.actors.length && !Care.busy && !Bag.busy && !Bag.open && !Niwa.tool && !Kiki.isOpen;
   function line(T_) { // だれが、どこに立つか：[よこ, おく, だれ]。いちばん前＝人形の両どなりに、夜を越えた3人のうちの2人
     const t = TALL.filter(k => T_.includes(k)), L = TALL.filter(k => !T_.includes(k)); return [[-.94, 2.1, L[0]], [.94, 2.1, L[1]], [-.47, 1.05, t[0]], [.47, 1.05, L[2]], [-1.42, 1.05, L[3]], [1.42, 1.05, L[4]], [-.92, 0, t[1]], [.92, 0, t[2]], [-1.86, .1, L[5]], [1.86, .1, L[6]]]; }
@@ -97,12 +97,12 @@ const Minna = (() => {
   function step(dt) {
     if (P) for (const k in P) { const p = P[k]; if (p.hop > 0) p.hop -= dt; p.y = p.y0 + (p.hop > 0 && !calm ? Math.abs(Math.sin(p.hop / .42 * Math.PI)) * .09 : 0); }
     if (st === 1) { if (People.rest[4] && !People.actors.length && !People.chat && !People.busy && !Bag.open && !Bag.busy && !Care.busy && cam.view < 2 && !Hagaki.on && !Kiki.isOpen) { if (room !== 'entaku') { st = 0; delete People.rest[4]; People.settle(); } else { st = 2; People.guest(4, INV.map(l => [...l]), () => go(1)); } } else if (!People.rest[4] && !People.actors.length && !People.busy) st = 0; return; }
-    if (told.minna || st || !ok() || !calm_() || room !== 'entaku' || Seki.party || !chairs.every(c => c.ok) || carry.length || People.thx || People.untold().length || sayT > 0 || Hagaki.on || cam.view > 1 || cam.wide > 0) { wt = 0; return; } if ((wt += dt) > 2.4) { wt = 0; st = 1; People.visit(); say('レディが、やってきたようだ', 3.6); }
+    if (told.minna || !Ake.turns /* エンディングのあと、だれかが帰ってきてから */ || st || !ok() || !calm_() || room !== 'entaku' || Seki.party || !chairs.every(c => c.ok) || carry.length || People.thx || People.untold().length || sayT > 0 || Hagaki.on || cam.view > 1 || cam.wide > 0) { wt = 0; return; } if ((wt += dt) > 2.4) { wt = 0; st = 1; People.visit(); say('レディが、やってきたようだ', 3.6); }
   }
   const ev = (e, c) => { const p = P && P[c.k]; if (p && c.L[c.i][0]) p.hop = .42; };
   const view = () => { if (st !== 3 || !P) return null; const c = top(); return { s: Math.min(W / 5.6, H / 8.6), x: dot(...c, RT), y: dot(...c, UP), up: 78 }; };
   const effects = (F, fx) => { if (P) { const c = [-1.0, Nav.h(...C) + 1.0, -26.2]; fx(F, 15, dot(...c, RT), dot(...c, UP), 7.5, 5.2, dot(...c, FW) + 1, [.5]); } };
-  const hide = (x, z, big) => { if (!P) return false; const dx = x - C[0], dz = z - C[1], a = dx * RT[0] + dz * RT[2], d = dx * G[0] + dz * G[1]; return Math.abs(a) < (big ? 3.1 : 2.3) && d > (big ? -8.5 : -.45) && d < 2.8; }; // ならぶ所にある物は、写す間だけ、よけておく
+  const hide = (x, z, big) => { if (Owari.hide(x, z)) return true; if (!P) return false; const dx = x - C[0], dz = z - C[1], a = dx * RT[0] + dz * RT[2], d = dx * G[0] + dz * G[1]; return Math.abs(a) < (big ? 3.1 : 2.3) && d > (big ? -8.5 : -.45) && d < 2.8; }; // ならぶ所にある物は、写す間だけ、よけておく
   const key = (T_ = team()) => [...T_].sort((a, b) => a - b).map(k => k.toString(11)).join('');
   function post() { told.mx = 1; save(); const a = document.createElement('a'); a.href = `https://x.com/intent/post?text=${encodeURIComponent(`島に、朝が来た。\n10人みんなで、集合写真。\n\n#執事人形の1日 #夜渡り日記 #ナイトレイン\n${CARD}${key()}`)}`; a.target = '_blank'; a.rel = 'noopener'; document.body.append(a); a.click(); a.remove(); }
   return { go, end, step, ev, view, frame, post, key, effects, hide, stand, texts: () => [INV, OKA], files: () => st > 1 || P ? [...TALL.flatMap(k => [`r${k}`, `r${k}_d`])] : st ? ['r4', 'r4_d'] : [], at: k => P && P[k], load() { st = 0; P = null; wt = 0; }, get ok() { return ok(); }, get on() { return st > 0; }, get st() { return st; }, get sky() { return P ? 7 : null; } };
@@ -120,7 +120,7 @@ const Kazoe = (() => {
   function look() { // 1秒に1回：日が変わったか・何分遊んだか・何人来たか
     if (!v) { try { v = JSON.parse(localStorage.getItem(K)); } catch { } if (!v || typeof v !== 'object' || !v.q) v = { f: '', d: '', m: 0, s: 0, q: {} }; }
     const d = ymd(now()); let hit = 0; if (v.d !== d) { const g = v.d ? Math.round(num(d) - num(v.d)) : 30; v.d = d; v.m = 0; if (!v.f) { v.f = d; add('new'); } add('day'); add('c:' + week(v.f)); add('gap:' + Math.max(1, Math.min(30, g))); hit = 1; }
-    v.m++; if (v.m % 60 === 0 && MIN.includes(v.m / 60)) { add('t:' + v.m / 60); hit = 1; } const n = People.came.filter(k => k).length; while (v.s < n) { add('s:' + ++v.s); hit = 1; } const y = told.yoru ? 2 : Yoru.st ? 1 : 0; while ((v.y | 0) < y) { v.y = (v.y | 0) + 1; add('y:' + v.y); hit = 1; } const z = told.mx ? 2 : tally.minna ? 1 : 0; while ((v.p | 0) < z) { v.p = (v.p | 0) + 1; add('p:' + v.p); hit = 1; } if (hit || v.m % 10 === 0) keep();
+    v.m++; if (v.m % 60 === 0 && MIN.includes(v.m / 60)) { add('t:' + v.m / 60); hit = 1; } const n = People.came.filter(k => k).length; while (v.s < n) { add('s:' + ++v.s); hit = 1; } const y = told.owari ? 3 : told.yoru ? 2 : Yoru.st ? 1 : 0; while ((v.y | 0) < y) { v.y = (v.y | 0) + 1; add('y:' + v.y); hit = 1; } const z = told.mx ? 2 : tally.minna ? 1 : 0; while ((v.p | 0) < z) { v.p = (v.p | 0) + 1; add('p:' + v.p); hit = 1; } if (hit || v.m % 10 === 0) keep();
   }
   function flush() { if (!on || !v || !navigator.onLine) return; const t = num(ymd(now())); for (const d of Object.keys(v.q)) { const c = v.q[d]; delete v.q[d]; if (Object.keys(c).length && t - num(d) < 3 && t >= num(d)) { keep(); if (on) post({ type: 'views', day: d, counts: c, clientId: 'views' }); } } keep(); } // 送ったことにしてから送る（二重に数えないほうを優先）。3日より前の分は、受け取り口が数えないので捨てる
   document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); }); addEventListener('pagehide', flush);
